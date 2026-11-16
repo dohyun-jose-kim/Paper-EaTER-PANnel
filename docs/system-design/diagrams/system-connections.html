@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>System connections · design draft 0.1</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5fbfb;color:#192b8b;font:16px/1.55 system-ui,sans-serif}header,footer{padding:24px 28px;background:white}h1{font-size:28px;margin:0 0 8px}p{max-width:1150px}nav,.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}a{color:#192b8b}button,.download{font:inherit;padding:8px 12px;border:1px solid #76d1d1;border-radius:7px;background:white;color:#192b8b;cursor:pointer;text-decoration:none}label{display:flex;align-items:center;gap:8px}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #3d6ed4;outline-offset:3px}.viewport{padding:20px;overflow:auto;border-block:1px solid #b5d9e8}.viewport svg{display:block;max-width:none;height:auto}.statuses{display:flex;flex-wrap:wrap;gap:12px;margin:18px 0}.statuses span{padding:7px 12px;border-radius:6px}.confirmed-key{background:#9ae6e5;border:2px solid #192b8b}.proposed-key{background:#eef3fc;border:2px dashed #3d6ed4}.unresolved-key{background:#fefcc6;border:2px dotted #192b8b}table{border-collapse:collapse;max-width:1250px;width:100%;margin:20px 0}th,td{border:1px solid #b5d9e8;text-align:left;vertical-align:top;padding:10px 12px}th{background:#edfafa}@media print{nav,.controls{display:none}.viewport{overflow:visible}.viewport svg{width:100%!important}header,footer{padding:12px}}
+</style></head><body><header><h1>System connections · design draft 0.1</h1><p>The user authorized system design. Existing requirements remain <strong>Confirmed</strong>; the architecture below is <strong>Proposed</strong>. <strong>Unresolved</strong> identifies an answer that still needs evidence or a product decision. Diagram appearance does not approve the mechanisms.</p><div class="statuses" aria-label="Design status legend"><span class="confirmed-key">Confirmed · existing decision</span><span class="proposed-key">Proposed · concrete answer for review</span><span class="unresolved-key">Unresolved · incomplete answer / evidence</span></div><nav aria-label="Related documents"><a href="../README.md">Design summary</a><a href="../architecture.md">Architecture and scenarios</a><a href="../requirements.md">Requirements</a><a href="../local-runtime-spec.md">Local runtime</a><a href="../../diagrams/app-data-flow-v2.3.html">V2.3 frontend baseline</a><a href="../../diagrams/review-workflow.html">Detailed review flow</a></nav><div class="controls"><button id="fit" type="button">Fit width</button><button id="actual" type="button">100%</button><label>Zoom <input id="zoom" type="range" min="10" max="150" value="100"><output id="scale" aria-live="polite">100%</output></label><a class="download" href="system-connections.svg" download>Download SVG</a></div></header><main class="viewport" id="viewport"><svg xmlns="http://www.w3.org/2000/svg" id="system-connections" width="1960" height="1580" viewBox="0 0 1960 1580" role="img" aria-labelledby="connections-title connections-desc">
+<title id="connections-title">System connections — design draft 0.1</title>
+<desc id="connections-desc">Confirmed requirements: local macOS browser use, user approvals, Codex CLI and Claude Code routes, retained per-paper files. Proposed architecture: TypeScript and React browser UI, one Go backend, independent CLI processes, loopback JSON and SSE, SQLite operational storage, paper files for domain history, and approved Apply publication. Unresolved boundaries include CLI isolation, PDF fidelity, database driver, recovery, voting scope, distribution, and resource defaults. All new connections are proposed.</desc>
+<defs><marker id="flow-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#3d6ed4"/></marker><marker id="control-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#192b8b"/></marker></defs>
+<style>
+svg{background:#f5fbfb;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}text{fill:#192b8b}.title{font-size:32px;font-weight:750}.heading{font-size:22px;font-weight:700}.body{font-size:18px;fill:#263f78}.small{font-size:16px;fill:#263f78}.status{font-size:14px;font-weight:750;letter-spacing:.7px}.lane{font-size:18px;font-weight:750;letter-spacing:1px}.edge{fill:none;stroke:#3d6ed4;stroke-width:2.8;marker-end:url(#flow-arrow)}.control{stroke:#192b8b;marker-end:url(#control-arrow)}.branch{fill:none;stroke:#3d6ed4;stroke-width:2.8}.label{font-size:15px;fill:#263f78;paint-order:stroke;stroke:#f5fbfb;stroke-width:6px;stroke-linejoin:round}.proposed{stroke:#3d6ed4;stroke-width:2;stroke-dasharray:10 5}.confirmed{stroke:#192b8b;stroke-width:2}.unresolved{stroke:#192b8b;stroke-width:2;stroke-dasharray:3 5}
+</style>
+<text x="40" y="52" class="title" >System connections · draft 0.1</text>
+<text x="40" y="86" class="body" >A proposed local architecture within the accepted V2.3 behavior. All new connections are Proposed.</text>
+<rect x="40" y="111" width="28" height="22" rx="5" fill="#9ae6e5" class="confirmed" />
+<text x="80" y="128" class="small" >Confirmed requirement</text>
+<rect x="330" y="111" width="28" height="22" rx="5" fill="#eef3fc" class="proposed" />
+<text x="370" y="128" class="small" >Proposed design</text>
+<rect x="580" y="111" width="28" height="22" rx="5" fill="#fefcc6" class="unresolved" />
+<text x="620" y="128" class="small" >Unresolved answer / evidence</text>
+<text x="1060" y="128" class="small" >Approval status is separate from implementation verification.</text>
+<rect x="30" y="180" width="1550" height="1185" rx="18" fill="#edfafa" class="" stroke="#b5d9e8" stroke-width="1.5"/>
+<rect x="1620" y="180" width="310" height="900" rx="18" fill="#eff1f9" class="" stroke="#b5d9e8" stroke-width="1.5"/>
+<text x="60" y="217" class="lane" >USER’S MAC · CONFIRMED LOCAL BOUNDARY</text>
+<text x="1650" y="217" class="lane" >EXTERNAL SERVICES</text>
+<text x="1650" y="247" class="small" >Selected account / models</text>
+<rect x="60" y="250" width="330" height="125" rx="14" fill="#fefcc6" class="confirmed" />
+<text x="80" y="278" class="status" >CONFIRMED · USER</text>
+<text x="80" y="309" class="heading" >Decide and approve</text>
+<text x="80" y="339" class="body" >Execution plan · review input</text>
+<text x="80" y="365" class="body" >Final Yes / No · override</text>
+<rect x="60" y="455" width="330" height="210" rx="14" fill="#eef3fc" class="proposed" />
+<text x="80" y="483" class="status" >PROPOSED · P-01 / P-08</text>
+<text x="80" y="514" class="heading" >TypeScript + React</text>
+<text x="80" y="544" class="body" >Review workspace</text>
+<text x="80" y="570" class="body" >Final confirmation · summary</text>
+<text x="80" y="596" class="body" >PDF.js source display</text>
+<text x="80" y="622" class="body" >Built assets served locally</text>
+<text x="80" y="695" class="small" >V2.3 behavior remains the baseline.</text>
+<rect x="60" y="785" width="330" height="155" rx="14" fill="#fefcc6" class="unresolved" />
+<text x="80" y="813" class="status" >UNRESOLVED · U-02</text>
+<text x="80" y="844" class="heading" >PDF preparation</text>
+<text x="80" y="874" class="body" >Extraction · mapping · OCR</text>
+<text x="80" y="900" class="body" >Source fidelity not established</text>
+<text x="80" y="926" class="body" >Display does not prove delivery</text>
+<rect x="460" y="250" width="680" height="720" rx="18" fill="#ffffff" class="proposed" />
+<text x="490" y="286" class="lane" >PROPOSED · P-02 / P-07 · ONE GO BACKEND</text>
+<rect x="500" y="315" width="600" height="95" rx="14" fill="#9ae6e5" class="proposed" />
+<text x="520" y="343" class="status" >PROPOSED · P-03 / P-07</text>
+<text x="520" y="374" class="heading" >HTTP gateway · session guard</text>
+<rect x="500" y="500" width="260" height="150" rx="14" fill="#9ae6e5" class="proposed" />
+<text x="520" y="528" class="status" >PROPOSED · P-02</text>
+<text x="520" y="559" class="heading" >Review responses</text>
+<text x="520" y="589" class="body" >Retain selections</text>
+<text x="520" y="615" class="body" >Freeze approval preview</text>
+<text x="520" y="641" class="body" >No → retain selections</text>
+<rect x="840" y="500" width="260" height="150" rx="14" fill="#9ae6e5" class="proposed" />
+<text x="860" y="528" class="status" >PROPOSED · P-02 / P-04</text>
+<text x="860" y="559" class="heading" >Execution scheduler</text>
+<text x="860" y="589" class="body" >Approved plan only</text>
+<text x="860" y="615" class="body" >Calls ≠ concurrency</text>
+<text x="860" y="641" class="body" >Go CLI adapters</text>
+<rect x="500" y="745" width="260" height="150" rx="14" fill="#9ae6e5" class="proposed" />
+<text x="520" y="773" class="status" >PROPOSED · P-06</text>
+<text x="520" y="804" class="heading" >Apply coordinator</text>
+<text x="520" y="834" class="body" >Validate frozen scope</text>
+<text x="520" y="860" class="body" >Stage · publish · record</text>
+<text x="520" y="886" class="body" >Failure ≠ completion</text>
+<rect x="840" y="745" width="260" height="150" rx="14" fill="#9ae6e5" class="proposed" />
+<text x="860" y="773" class="status" >PROPOSED · P-02</text>
+<text x="860" y="804" class="heading" >Validate and compare</text>
+<text x="860" y="834" class="body" >Structure → content</text>
+<text x="860" y="860" class="body" >Generate review items</text>
+<text x="860" y="886" class="body" >Ready candidates first</text>
+<text x="500" y="942" class="small" >Canonical file publisher + serialized DB writer · internal modules</text>
+<path d="M225 375 V455" class="edge control"/>
+<text x="80" y="426" class="label" >input / approval</text>
+<path d="M390 495 H430 V350 H500" class="edge control"/>
+<text x="290" y="425" class="label" >JSON commands</text>
+<path d="M500 385 H450 V595 H390" class="edge"/>
+<text x="398" y="682" class="label" >SSE /</text>
+<text x="398" y="704" class="label" >snapshots</text>
+<path d="M630 410 V500" class="edge control"/>
+<text x="642" y="462" class="label" >responses</text>
+<path d="M970 410 V500" class="edge control"/>
+<text x="982" y="462" class="label" >approved plan</text>
+<path d="M630 650 V745" class="edge control"/>
+<text x="646" y="704" class="label" >Yes / frozen set</text>
+<path d="M840 795 H790 V590 H760" class="edge"/>
+<text x="807" y="725" class="label" transform="rotate(-90 807 725)">review items</text>
+<rect x="1190" y="475" width="350" height="440" rx="15" fill="#eef3fc" class="proposed" />
+<text x="1210" y="505" class="status" >PROPOSED · P-04 · CLI PROCESSES</text>
+<text x="1210" y="533" class="heading" >Codex CLI / Claude Code¹</text>
+<rect x="1235" y="560" width="275" height="100" rx="10" fill="#ffffff" class="proposed" />
+<text x="1252" y="589" class="heading" >Call 1</text>
+<text x="1252" y="619" class="body" >Route · model · staging</text>
+<text x="1252" y="644" class="small" >Independent provider session</text>
+<rect x="1235" y="710" width="275" height="100" rx="10" fill="#ffffff" class="proposed" />
+<text x="1252" y="739" class="heading" >Calls 2–N, if approved</text>
+<text x="1252" y="769" class="body" >Separate sessions / staging</text>
+<text x="1252" y="794" class="small" >N = 1, 3, or 5 planned calls</text>
+<path d="M1190 575 H1210 V755" class="branch"/>
+<path d="M1210 605 H1235" class="edge"/>
+<path d="M1210 755 H1235" class="edge"/>
+<path d="M1510 605 H1525 V845 H1210 V835" class="branch"/>
+<path d="M1510 755 H1525" class="branch"/>
+<path d="M1210 835 H1190 V825 H1100" class="edge"/>
+<path d="M1100 575 H1190" class="edge control"/>
+<text x="1115" y="557" class="label" >launch</text>
+<text x="1114" y="810" class="label" >outputs</text>
+<text x="1210" y="888" class="small" >¹ Initial routes are Confirmed.</text>
+<rect x="1190" y="980" width="350" height="115" rx="14" fill="#fefcc6" class="unresolved" />
+<text x="1210" y="1008" class="status" >UNRESOLVED · U-01</text>
+<text x="1210" y="1039" class="heading" >Permission isolation</text>
+<text x="1210" y="1069" class="body" >Working directory ≠ sandbox</text>
+<rect x="1650" y="540" width="250" height="230" rx="14" fill="#eef3fc" class="confirmed" />
+<text x="1670" y="568" class="status" >CONFIRMED · ROUTES</text>
+<text x="1670" y="599" class="heading" >Account / models</text>
+<text x="1670" y="629" class="body" >Selected inputs</text>
+<text x="1670" y="655" class="body" >Approved model calls</text>
+<text x="1670" y="681" class="body" >Provider responses</text>
+<path d="M1540 595 H1650" class="edge"/>
+<text x="1553" y="578" class="label" >inputs</text>
+<path d="M1650 705 H1540" class="edge"/>
+<text x="1553" y="689" class="label" >responses</text>
+<text x="1650" y="814" class="small" >No automatic paid fallback.</text>
+<text x="1650" y="844" class="small" >Exact capabilities: U-01.</text>
+<path d="M550 970 V1125" class="edge"/>
+<text x="490" y="1031" class="label" >queue / leases</text>
+<path d="M685 1125 V970" class="edge"/>
+<text x="660" y="1081" class="label" >state</text>
+<path d="M965 970 V1125" class="edge"/>
+<text x="870" y="1031" class="label" >history / approved publish</text>
+<path d="M1090 1125 V970" class="edge"/>
+<text x="1083" y="1081" class="label" >source / records</text>
+<rect x="500" y="1125" width="260" height="170" rx="14" fill="#eef3fc" class="proposed" />
+<text x="520" y="1153" class="status" >PROPOSED · P-05</text>
+<text x="520" y="1184" class="heading" >SQLite app store</text>
+<text x="520" y="1214" class="body" >Queue · lease · session</text>
+<text x="520" y="1240" class="body" >Derived review indexes</text>
+<text x="520" y="1266" class="body" >DB is not disposable</text>
+<text x="500" y="1325" class="small" >U-03 driver · U-04 recovery</text>
+<rect x="840" y="1125" width="700" height="170" rx="14" fill="#9ae6e5" class="proposed" />
+<text x="860" y="1153" class="status" >CONFIRMED FILE BASELINE · PROPOSED P-05 / P-06 AUTHORITY</text>
+<text x="860" y="1184" class="heading" >Per-paper workspace</text>
+<text x="860" y="1214" class="body" >source/ · runs/&lt;run-id&gt;/calls/&lt;call-id&gt;/result/ · current/ · review/</text>
+<text x="860" y="1240" class="body" >Files own source, candidates, decisions, and Apply history.</text>
+<text x="860" y="1266" class="body" >Document: summary + references. Full history: separate files.</text>
+<text x="840" y="1325" class="small" >Current publication: approved Apply only · revision and recovery details remain U-04.</text>
+<rect x="30" y="1400" width="590" height="125" rx="14" fill="#fefcc6" class="unresolved" />
+<text x="50" y="1428" class="status" >UNRESOLVED · U-05</text>
+<text x="50" y="1459" class="heading" >Voting edge cases</text>
+<text x="50" y="1489" class="body" >Cross-run pool · query 1 unavailable</text>
+<rect x="650" y="1400" width="610" height="125" rx="14" fill="#fefcc6" class="unresolved" />
+<text x="670" y="1428" class="status" >UNRESOLVED · U-06</text>
+<text x="670" y="1459" class="heading" >Distribution and supported platforms</text>
+<text x="670" y="1489" class="body" >Package · macOS / architectures · dependency licenses</text>
+<rect x="1290" y="1400" width="640" height="125" rx="14" fill="#fefcc6" class="unresolved" />
+<text x="1310" y="1428" class="status" >UNRESOLVED · U-07</text>
+<text x="1310" y="1459" class="heading" >Operational defaults</text>
+<text x="1310" y="1489" class="body" >Measured concurrency · timeout · usage / cost</text>
+<text x="40" y="1562" class="small" >Design artifact only. No application, model execution, database, or recovery behavior has been implemented or verified.</text>
+</svg>
+</main><footer><p><strong>Reading the connections.</strong> All new component connections are Proposed. The Go box contains internal modules in one application backend. CLI processes are separate approved calls; their count and concurrency are different settings. Review can begin with ready candidates. The file publisher owns canonical state publication; CLI processes write only to permitted staging. The exact permission profile is unresolved.</p><table><thead><tr><th>Authority</th><th>Proposed owner</th><th>Important boundary</th></tr></thead><tbody><tr><td>Source, candidates, review decisions, Apply history</td><td>Per-paper files</td><td>Store immutable payloads and the review event before acknowledging a saved decision. This is separate from approval and Apply.</td></tr><tr><td>Queue, execution leases, application sessions</td><td>SQLite operational tables</td><td>These records are not disposable. Lost operational state does not authorize automatic model reruns.</td></tr><tr><td>Search and review projections</td><td>Derived SQLite indexes</td><td>Rebuild from paper files. An index lag must not erase a saved selection.</td></tr><tr><td>Approved current result</td><td>Backend Apply coordinator</td><td>Freeze the displayed content and names, check the base revision, record intent, then publish. Partial failure remains explicit; no cross-store atomicity is claimed.</td></tr></tbody></table><p><strong>Verification boundary.</strong> Official documentation and local CLI help support the design investigation. No application behavior, model call, database, or recovery experiment was implemented here. Static SVG inspection and document checks do not establish browser behavior or runtime feasibility. Browser interaction remains unverified. The V2.3 frontend baseline is unchanged.</p></footer><script>
+const svg=document.getElementById('system-connections'),viewport=document.getElementById('viewport'),slider=document.getElementById('zoom'),scale=document.getElementById('scale');
+const intrinsicWidth=svg.viewBox.baseVal.width;
+function setZoom(value){const zoom=Math.max(10,Math.min(150,value));svg.style.width=(intrinsicWidth*zoom/100)+'px';slider.value=String(zoom);scale.textContent=Math.round(zoom)+'%'}
+function fit(){setZoom((viewport.clientWidth-40)/intrinsicWidth*100)}
+document.getElementById('fit').addEventListener('click',fit);document.getElementById('actual').addEventListener('click',()=>setZoom(100));slider.addEventListener('input',()=>setZoom(Number(slider.value)));fit();
+</script></body></html>

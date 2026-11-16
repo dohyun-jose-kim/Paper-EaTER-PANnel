@@ -13,7 +13,36 @@ At the user's request, begin the next project session by showing these two click
 - [Application data flow and wireframe V2.3](diagrams/app-data-flow-v2.3.html)
 - [Detailed review, override, and termination flow](diagrams/review-workflow.html)
 
-V2.3 is now the final frontend planning baseline for this stage. It includes the responsibilities and accepted transitions of Review workspace, Final confirmation, and Review summary. Pause detailed frontend work until actual screen design. Earlier V2.2 changes were committed in `4e6e21c`; consult Git history and working-tree status for subsequent changes. No push has been requested.
+V2.3 is the final frontend planning baseline for this stage. It includes the responsibilities and accepted transitions of Review workspace, Final confirmation, and Review summary. Detailed screen work remains paused. The user subsequently authorized system design, now recorded as [draft 0.1](system-design/README.md). Continue by reviewing its Confirmed / Proposed / Unresolved distinctions. V2.2 was committed in `4e6e21c` and the V2.3 frontend documents in `8689f8f`; system-design work remains separate. No push has been requested.
+
+## System design draft 0.1 — 2026-11-16
+
+Status: a concrete assistant proposal for review, following the user's explicit system-design request. [Draft 0.1](system-design/README.md) replaces the preparation-only agenda. It distinguishes existing decisions, proposed answers, and answers that remain incomplete. The V2.3 frontend baseline is unchanged. Implementation and model evaluation remain outside this work.
+
+| Work area | Current artifact | Next review or evidence |
+|---|---|---|
+| Requirements | [Requirements](system-design/requirements.md) | Check traceability and proposed validation targets. Do not treat targets as completed tests. |
+| Stack and local components | [Local runtime specification](system-design/local-runtime-spec.md) | Review P-01/P-02/P-08: TypeScript/React, Go backend/adapters, embedded assets, PDF.js display. Exact extraction and installation dependencies remain unresolved. |
+| Persistence | [Local runtime specification](system-design/local-runtime-spec.md) | Review P-05: files own domain history; SQLite owns operational state and derived indexes. Select a driver only after build/backup evidence. |
+| Interfaces and Apply | [Architecture and scenarios](system-design/architecture.md) | Review P-03/P-04/P-06/P-07 using durable selection, No return, partial Apply, interruption, and restart scenarios. |
+| System connection view | [HTML](system-design/diagrams/system-connections.html) / [SVG](system-design/diagrams/system-connections.svg) | Inspect component boundaries and authority. All new connections are Proposed. |
+
+### Unresolved design work
+
+| ID | Incomplete answer | What resolves it |
+|---|---|---|
+| U-01 | CLI input delivery, permission isolation, cancellation, and resume profiles | Documentation-informed fixtures and controlled permission/process checks. Working directory selection is insufficient evidence. |
+| U-02 | Source-faithful PDF extraction, mapping, alignment, and OCR | Representative source fixtures and explicit fidelity criteria. PDF.js display does not settle extraction. |
+| U-03 | SQLite driver/version, schema migration, and supported build | Driver/API/build comparison, supported versions, and backup capability evidence. |
+| U-04 | Crash/durability, partial content/rename, backup, and manual deletion recovery | Concrete crash-point traces, filesystem evidence, and review of user-visible recovery choices. |
+| U-05 | Cross-run voting and missing-query-1 automatic fallback | One focused product scenario at a time. Do not reopen the accepted denominator or explicit human selection. |
+| U-06 | Distribution, macOS/architecture support, installation/update, and dependency licenses | A target support matrix and packaging proposal. |
+| U-07 | Concurrency, timeout, usage/cost, and performance defaults | Authorized measurements and route/account-specific evidence. Do not invent numerical limits. |
+
+The immediate review is P-01/P-02/P-08 as one runtime boundary, then P-05/P-06 through the recorded scenarios. The user can approve a subset or request revisions. No blanket approval of the architecture or historical workflow is implied. Keep decisions in [design status](design-status.md#system-design-draft-01--2026-11-16); the system documents hold the detailed proposals.
+
+<a id="system-design-preparation--2026-11-16"></a>
+The former preparation section was reorganized into these documents at the user's request. Its preparation-only boundary is superseded by the later system-design authorization, not by implicit acceptance of a proposal.
 
 ## Current follow-up — 2026-11-16
 
@@ -23,7 +52,7 @@ The [review-policy answers](design-status.md#review-policy-clarifications--2026-
 
 Strict majority must exceed one half of the planned calls in the compared run; missing outputs stay in that denominator. A / A / missing / missing / missing is 2/5, not 2/2. Treat this scenario as an overall failed outcome and disclose the two available and three missing outputs. Preserve the available candidates and let the user inspect the original screenshot and select A despite its 2/5 agreement. Record human selection separately from agreement and the failed outcome. The user may instead provide input or request an approved rerun. Cross-run voting scope and the unavailable-query-1 fallback remain open. No model execution is authorized.
 
-These requirements are now consolidated in the V2.3 frontend baseline. Detailed screen design is paused until actual screen design. Freeze/write-protection mechanisms, recovery, cross-run voting scope, and aggregate completion labels remain open.
+These requirements are consolidated in the V2.3 frontend baseline. Detailed screen design is paused. The linked system-design draft now proposes freeze/write-protection and recovery mechanisms; those mechanisms remain unapproved. Cross-run voting scope and aggregate completion labels remain open.
 
 ### What needs a decision, a design draft, or a visual review
 
@@ -111,7 +140,7 @@ Remaining naming design: replacement vocabulary, target-filesystem validation, c
 
 The [technical refinement draft](design-status.md#technical-refinement-draft-naming-revisions-comparison-and-review) supplies concrete proposals for Unicode/filename handling, mapping versions, collision/length validation, stable IDs and immutable revisions, approval scope and stale-result checks, structural alignment, content comparison, figure coverage, and UI/state separation. It also defines the investigation boundaries for CLI adapters, security, and acceptance examples.
 
-These are reviewable engineering proposals, not newly accepted decisions or implemented capabilities. Naming conversion always retains the already accepted user-confirmation requirement. The mapping JSON now carries proposed categories, ordering, approval fields, and design examples; it is not an executable converter. Remaining backlog: detailed validation rules for the selected conservative portability policy and name-token vocabulary (name-first/code-point-second precedence is confirmed), topic-suffix rules, and revision/approval granularity. Detailed frontend work is deferred beyond the V2.3 baseline until actual screen design. CLI integration feasibility and security mechanisms still need focused research. Deferred export/recovery topics have not been silently settled.
+These are reviewable engineering proposals, not newly accepted decisions or implemented capabilities. Naming conversion always retains the already accepted user-confirmation requirement. The mapping JSON now carries proposed categories, ordering, approval fields, and design examples; it is not an executable converter. Remaining backlog: detailed validation rules for the selected conservative portability policy and name-token vocabulary (name-first/code-point-second precedence is confirmed), topic-suffix rules, and revision/approval granularity. These now feed the linked system-design draft. CLI integration feasibility and security mechanisms still need focused verification. Proposed recovery mechanisms do not settle every recovery choice; downstream export remains deferred.
 
 ## Confirmed fallback precedence
 
@@ -159,7 +188,7 @@ Confirmed: provide one-stop termination choices, informing users that closing th
 
 Provisionally accepted: group necessary linked changes when separate application would break content/relationship consistency; show grouping reasons and included items for user confirmation. See the [2026-11-15 decision record](design-status.md#follow-up-decision-override-help-termination-choices-and-provisional-dependencies).
 
-The V2.3 frontend baseline includes the accepted Yes/No gate, override/help, joint content/rename approval, separate completion levels, and termination choices. Detailed screen work is deferred until actual screen design. Freeze/write-protection/transaction and recovery details remain open; the termination choices alone do not settle them.
+The V2.3 frontend baseline includes the accepted Yes/No gate, override/help, joint content/rename approval, separate completion levels, and termination choices. Detailed screen work is deferred until actual screen design. The system-design draft proposes freeze/write-protection and Apply mechanisms, with recovery evidence still incomplete. The termination choices alone do not settle these mechanisms.
 
 ## Current checkpoint
 
@@ -226,7 +255,7 @@ The user subsequently authorized publication: comments were posted on #1–13 an
 
 The user accepted V2.1 and its connector cleanup as the visual baseline on 2026-11-15. The current [V2.3 responsibility diagram](diagrams/app-data-flow-v2.3.html) / [standalone SVG](diagrams/app-data-flow-v2.3.svg) preserve that layout and geometry, update decision annotations, and use the fourth palette from the supplied reference image. V2.3 replaces the active V2.2 files; earlier versions remain in Git history. The requested V2.1 label followed V3 chronologically. The later Yes/No interaction is separately user-confirmed. Layout acceptance does not settle freeze, write-protection, or recovery mechanisms.
 
-V2.3 consolidates that earlier wireframe-first sequence into the frontend baseline; detailed screen work is deferred until actual screen design. The 2026-11-16 decision permits figure-review bypass through explicit override after warning. The planned-call denominator and explicit selection at 2/5 agreement are accepted. Remaining decisions include unavailable-query-1 handling, cross-run voting scope, overridden completion status, provenance summary/history fields and reference mechanisms, selection persistence and protection across shutdown/resume, and partial content/rename application failure. Include time and contemporaneous settings metadata, with comprehensive initial process history. Detailed schema/alignment and CLI/authentication feasibility remain technical design work. No product implementation is authorized by the diagrams.
+That earlier wireframe-first sequence is superseded by the V2.3 frontend baseline and the system-design draft review above. The 2026-11-16 decision permits figure-review bypass through explicit override after warning. The planned-call denominator and explicit selection at 2/5 agreement are accepted. Remaining decisions include unavailable-query-1 handling, cross-run voting scope, overridden completion status, provenance summary/history fields and reference mechanisms, selection persistence and protection across shutdown/resume, and partial content/rename application failure. Include time and contemporaneous settings metadata, with comprehensive initial process history. Detailed schema/alignment and CLI/authentication feasibility remain technical design work. No product implementation is authorized by the diagrams.
 
 ## Historical memo reconciliation — 2026-11-15
 

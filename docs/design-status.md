@@ -1,18 +1,38 @@
 # Design status
 
-Status: Confirmed requirements recorded; detailed design remains open.
+Status: Confirmed requirements recorded; system design draft 0.1 is proposed for review.
 
 Updated: 2026-11-16.
 
 Project version: `v0.2.1`.
 
-## V2.3 frontend baseline — 2026-11-16
+## System design draft 0.1 — 2026-11-16
 
-Status: user-directed scope and work order. V2.3 consolidates the accepted review decisions as the final frontend planning baseline for this stage. Detailed screen placement, widgets, and controls are deferred until actual screen design. This closes the present frontend-planning iteration; it does not approve every proposed backend mechanism or the historical six-stage state machine.
+Status: the user now authorizes system design and requests three explicit categories: **Confirmed**, **Proposed**, and **Unresolved**. This supersedes the earlier preparation-only boundary. It does not approve the assistant's technical proposals or authorize product implementation or model evaluation.
+
+- **Confirmed:** carry forward the existing product decisions with their original scope. V2.3 remains the final frontend planning baseline for this stage. Item-by-item review, retained selections, the final Yes/No gate, explicit override, failure disclosure, planned-call denominator, user choice, and provenance placement remain accepted. The complete historical six-stage workflow remains unapproved.
+- **Proposed:** [system design draft 0.1](system-design/README.md) specifies P-01–P-08: TypeScript/React/Vite UI; one Go backend and Go CLI adapters; loopback HTTP JSON and SSE; independent approved call processes and staging; SQLite operational state with derived indexes; per-paper files as domain-history authority; immutable approval snapshots and staged Apply; local request protection; and embedded frontend assets with PDF.js source display. These are concrete assistant proposals, not new user decisions.
+- **Unresolved:** U-01–U-07 identify incomplete answers: CLI input/isolation/cancellation profiles; source-faithful PDF extraction/OCR/alignment; SQLite driver/build details; crash/durability/rename/backup/deletion recovery; cross-run voting and missing-query-1 fallback; distribution support; and measured operational defaults. Each entry states the reason, needed evidence or decision, and affected capability.
+- **Authority boundary:** the proposed SQLite database owns queue/lease/app-session state and also contains derived indexes. It is not wholly disposable. Per-paper files own source, candidates, review decisions, and actual Apply history. A saved review response is distinct from final approval and successful Apply. No transaction across SQLite, JSONL, assets, and filesystem renames is guaranteed by this draft.
+- **Current artifacts:** [requirements](system-design/requirements.md), [local runtime specification](system-design/local-runtime-spec.md), [architecture and scenarios](system-design/architecture.md), and [proposed connection diagram](system-design/diagrams/system-connections.html) / [SVG](system-design/diagrams/system-connections.svg). These replace the earlier pending connection template. Keep detailed proposals here and outstanding review/evidence in [open design](open-design.md#system-design-draft-01--2026-11-16).
+
+Follow-up technology review: the user requested the responsibilities and alternatives behind TypeScript/React + Go, and an applicability check of GoogleChrome/modern-web-guidance-src. The [runtime rationale](system-design/local-runtime-spec.md#stack-rationale-and-alternatives--2026-11-16) now compares Go with TypeScript/Node.js, Python, and Rust. The [guidance assessment](system-design/local-runtime-spec.md#modern-web-guidance-applicability--2026-11-16) proposes targeted frontend reference use. Node.js remains a viable backend alternative; a CLI wrapper is proposed as an internal adapter, not another language or service. This research adds no stack approval, skill installation, or implementation authorization.
+
+Evidence boundary: official technical documentation and local CLI version/help output informed the draft. Observed local versions are not supported-version pins. No project model call, database, implementation, recovery experiment, or authentication change was performed. Local document/SVG checks and static rendering inspect design artifacts only; browser interaction remains unverified. Technology capability evidence is not product approval.
+
+## V2.3 frontend baseline and system-design preparation — 2026-11-16
+
+Status: historical preparation scope, followed by the system-design authorization above. V2.3 consolidates the accepted review decisions as the final frontend planning baseline for this stage. Detailed screen placement, widgets, and controls are deferred until actual screen design. This closes the present frontend-planning iteration; it does not approve every proposed backend mechanism or the historical six-stage state machine.
 
 - **Current artifact:** [V2.3 application flow and three-screen wireframe](diagrams/app-data-flow-v2.3.html), with separate [overview SVG](diagrams/app-data-flow-v2.3.svg) and [wireframe SVG](diagrams/review-wireframe-v2.3.svg). The [detailed review flow](diagrams/review-workflow.html) remains the companion artifact. Existing overview boxes and connector geometry are retained. The three-screen wireframe specifies information and accepted transitions, not a final pixel layout.
 - **Included decisions:** item-by-item source/candidate inspection, retained responses, unchanged-result approval, rejection remaining unresolved, joint content/rename approval, Yes → Apply, No → review with selections retained, explicit figure override, user choice for missing candidates, 2/5 failure disclosure followed by human selection, and separate processing/review/Apply/provenance records. The earlier detailed records remain authoritative for their scope.
-- **Frontend pause:** do not continue designing alternative frontend layouts or frameworks in this iteration. Revisit detailed screen decisions when actual screen design resumes. The English UI and local macOS browser baseline remain in force.
+- **Frontend pause:** defer alternative screen layouts and detailed controls until actual screen design resumes. The later system-design authorization permits technology proposals within this baseline. The English UI and local macOS browser requirement remain in force.
+- **Next preparation:** identify the backend responsibilities, frontend language/framework decision, execution-layer language decision, and CLI adapter/wrapper boundaries. A CLI wrapper and a desktop application shell are different roles; neither a second wrapper language nor a desktop shell is selected.
+- **Local-system review:** prepare an inventory of what is installed or stored on the user's computer, which component reads or writes each category, and what selected inputs leave the computer. Retain the accepted per-paper workspace and file formats. Specific app-data locations, transport, process topology, and packaging remain unselected.
+- **SQL and logs:** evaluate whether a small local SQL database is needed for internal state, indexes, and/or logs. This is a requested investigation, not approval of SQLite, a schema, or a replacement for the accepted JSON/JSONL/Markdown history files. Distinguish process provenance, operational state, diagnostic logs, and rebuildable caches.
+- **Initial preparation boundary:** the user first requested the points needed to finish system design. The subsequent authorization above now permits concrete design proposals in [the system-design documents](system-design/README.md). Product implementation and model evaluation remain outside this task.
+
+Documentation organization: the user first requested separate preparation documents under [docs/system-design/](system-design/README.md). The later design authorization develops those same documents and replaces the pending diagram with a proposed connection view. This file remains the decision record and open-design.md remains the work tracker. Reorganization or a completed draft does not approve an architecture.
 
 Validation for V2.3: preserved all existing overview and detailed-flow boxes, connector paths, and viewBoxes. Checked both embedded/standalone SVG pairs, SVG XML/IDs/references, HTML IDs, local links/anchors, and JavaScript syntax. Inspected static SVG renders of the overview, review area, and new three-screen wireframe. Browser navigation to the local HTML was blocked by browser URL policy; zoom, navigation, and download behavior have not been verified in a browser. The pre-existing optional sibling-project README remains unavailable locally. No application implementation, database creation, model execution, commit, push, or publication was performed in this update.
 
@@ -54,7 +74,7 @@ These outcomes are now included in the V2.3 frontend baseline. When actual scree
 
 ### Working proposal: observable outcomes and majority fallback
 
-Status: accepted rules and remaining proposals are identified below. No CLI capability has been verified.
+Status: accepted rules and remaining proposals are identified below. CLI behavior in this project workflow remains unverified; later documentation and local-help evidence are recorded in the [runtime draft](system-design/local-runtime-spec.md#cli-adapter-and-runtime-evidence).
 
 Separate an observed execution event (for example, an error exit and no output file), a structurally unreadable output (for example, invalid JSON under a required JSON contract), an absent element, a still-running call, and a readable candidate that disagrees with another candidate. Record only what is observed. An error exit does not by itself invalidate an existing partial candidate. Structural validity does not establish scientific correctness; a missing aligned element may be a content omission rather than an execution failure.
 
@@ -232,7 +252,7 @@ This document describes the current understanding. It is not an implementation s
 | Status | Meaning |
 |---|---|
 | Established direction | A direction accepted by the user. Details can remain open. |
-| Confirmed evidence | A local observation with a stated scope. It does not establish product capability beyond that scope. |
+| Observed / documented evidence | A local observation or documented capability with a stated scope. It is distinct from a Confirmed product decision and does not establish project integration. |
 | Provisional design | A proposal for further discussion. It is not a selected implementation. |
 | Open decisions | Product design details that still need a decision or supporting information, such as defaults, supported ranges, or implementation mechanisms. This status does not mean that user choice is undecided. |
 
@@ -505,7 +525,7 @@ The display proposal must expose the accepted separate processing, review, and A
 
 ### Adapter, security, and evaluation design backlog
 
-Propose a common CLI adapter contract: availability/authentication check, model selection, one-paper input manifest, execution request, output collection, structured validation, and capability/error reporting. This is a required-capability list, not verified behavior of Codex CLI or Claude Code. Compare both CLIs using official documentation before selecting invocation or authentication mechanisms. No API fallback, credential format, model catalog, or transport has been chosen.
+Propose a common CLI adapter contract: availability/authentication check, model selection, one-paper input manifest, execution request, output collection, structured validation, and capability/error reporting. This is a required-capability list, not verified behavior of Codex CLI or Claude Code. The later [runtime draft](system-design/local-runtime-spec.md#cli-adapter-and-runtime-evidence) records official documentation and local-help evidence, with exact launch and permission profiles still unresolved. No API fallback, credential format, or model catalog is approved; proposed local transport is described in the system-design draft.
 
 The browser/server boundary should be designed around local access, workspace-scoped file operations, source-aware sanitization, and redacted logs. A local browser connection does not authorize arbitrary filesystem access. Propose avoiding shell interpolation of paper metadata and treating extracted HTML/Markdown as untrusted display data. Credential storage and encryption need a separate threat model and platform review; no encryption claim is established here.
 

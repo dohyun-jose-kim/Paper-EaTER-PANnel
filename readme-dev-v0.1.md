@@ -16,7 +16,9 @@ Current frontend baseline: [V2.3 application flow and three-screen wireframe](do
 
 The user designated V2.3 as the final frontend planning baseline for this stage. It consolidates Review workspace, Final confirmation, and Review summary responsibilities and accepted transitions. Detailed screen layout and controls are deferred until actual screen design. Existing flowchart geometry and the supplied blue/aqua/yellow palette are retained. Open backend mechanisms and the historical six-stage state machine are not thereby approved.
 
-Latest [review-policy decisions](docs/design-status.md#review-policy-clarifications--2026-11-16) include retained selections, joint content/rename approval, explicit overrides, and missing-output handling. The document contains a provenance summary and references to full history in separate workspace files.
+Current work: [system design draft 0.1](docs/system-design/README.md) and the [system connection diagram](docs/system-design/diagrams/system-connections.html). The user authorized design with three explicit categories: Confirmed requirements, Proposed answers, and Unresolved answers/evidence. The assistant proposes a TypeScript/React frontend, one Go backend and CLI adapters, loopback JSON/SSE, and SQLite operational state alongside per-paper history files. These proposals are not approved or implemented. Review the runtime boundary first, then storage and Apply/recovery scenarios. Detailed frontend layout remains deferred.
+
+Latest [review-policy decisions](docs/design-status.md#review-policy-clarifications--2026-11-16) include retained selections, joint content/rename approval, explicit overrides, and missing-output handling. The document contains a provenance summary and references to full history in separate workspace files. Optional SQL storage must be assessed against this accepted file/history baseline rather than silently replacing it.
 
 Review detail: [interactive HTML/SVG flowchart](docs/diagrams/review-workflow.html). It separates accepted requirements from provisional/open transitions. [Issue update publication record](docs/design-status.md#issue-publication-and-vector-flowchart--2026-11-15).
 
