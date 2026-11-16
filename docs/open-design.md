@@ -10,10 +10,10 @@ Project version: `v0.2.1`.
 
 At the user's request, begin the next project session by showing these two clickable links:
 
-- [Application data flow V2.2](diagrams/app-data-flow-v2.2.html)
+- [Application data flow and wireframe V2.3](diagrams/app-data-flow-v2.3.html)
 - [Detailed review, override, and termination flow](diagrams/review-workflow.html)
 
-The conversation can end at this checkpoint. No further user answer is required before drafting the next wireframes: Review workspace, Final confirmation, and result/review summary. Use the accepted decisions below, including the disclosed 2/5 failure followed by original-screenshot comparison and explicit human selection. The user will review concrete artifacts and remaining policy proposals afterward. Product implementation and model evaluation remain outside the authorized scope. The user subsequently requested one commit containing these documentation and diagram changes; no push was requested. Consult Git history and working-tree status for the current commit state.
+V2.3 is now the final frontend planning baseline for this stage. It includes the responsibilities and accepted transitions of Review workspace, Final confirmation, and Review summary. Pause detailed frontend work until actual screen design. Earlier V2.2 changes were committed in `4e6e21c`; consult Git history and working-tree status for subsequent changes. No push has been requested.
 
 ## Current follow-up — 2026-11-16
 
@@ -23,9 +23,11 @@ The [review-policy answers](design-status.md#review-policy-clarifications--2026-
 
 Strict majority must exceed one half of the planned calls in the compared run; missing outputs stay in that denominator. A / A / missing / missing / missing is 2/5, not 2/2. Treat this scenario as an overall failed outcome and disclose the two available and three missing outputs. Preserve the available candidates and let the user inspect the original screenshot and select A despite its 2/5 agreement. Record human selection separately from agreement and the failed outcome. The user may instead provide input or request an approved rerun. Cross-run voting scope and the unavailable-query-1 fallback remain open. No model execution is authorized.
 
-Next: design review-to-final-confirmation wireframes with accumulated selections, No returning with those selections retained, unchanged-result approval, rejection remaining unresolved, and user-directed handling of missing candidates. Include failure disclosure, original-screenshot comparison, and explicit human selection at 2/5 agreement. Draft the review summary and its provenance references, using an unreviewed-figure override at time t as a concrete example. Preserve the V2.2 diagram layout. Freeze/write-protection mechanisms, recovery, cross-run voting scope, and aggregate completion labels remain open.
+These requirements are now consolidated in the V2.3 frontend baseline. Detailed screen design is paused until actual screen design. Freeze/write-protection mechanisms, recovery, cross-run voting scope, and aggregate completion labels remain open.
 
 ### What needs a decision, a design draft, or a visual review
+
+The distinctions below remain valid, but their frontend tasks are deferred beyond the V2.3 baseline until actual screen design. They are not the immediate next-work order.
 
 | Work type | Next work |
 |---|---|
@@ -109,7 +111,7 @@ Remaining naming design: replacement vocabulary, target-filesystem validation, c
 
 The [technical refinement draft](design-status.md#technical-refinement-draft-naming-revisions-comparison-and-review) supplies concrete proposals for Unicode/filename handling, mapping versions, collision/length validation, stable IDs and immutable revisions, approval scope and stale-result checks, structural alignment, content comparison, figure coverage, and UI/state separation. It also defines the investigation boundaries for CLI adapters, security, and acceptance examples.
 
-These are reviewable engineering proposals, not newly accepted decisions or implemented capabilities. Naming conversion always retains the already accepted user-confirmation requirement. The mapping JSON now carries proposed categories, ordering, approval fields, and design examples; it is not an executable converter. Remaining backlog: detailed validation rules for the selected conservative portability policy and name-token vocabulary (name-first/code-point-second precedence is confirmed), topic-suffix rules, and revision/approval granularity. These do not replace the current wireframe-first work order. CLI integration feasibility and security mechanisms still need focused research. Deferred export/recovery topics have not been silently settled.
+These are reviewable engineering proposals, not newly accepted decisions or implemented capabilities. Naming conversion always retains the already accepted user-confirmation requirement. The mapping JSON now carries proposed categories, ordering, approval fields, and design examples; it is not an executable converter. Remaining backlog: detailed validation rules for the selected conservative portability policy and name-token vocabulary (name-first/code-point-second precedence is confirmed), topic-suffix rules, and revision/approval granularity. Detailed frontend work is deferred beyond the V2.3 baseline until actual screen design. CLI integration feasibility and security mechanisms still need focused research. Deferred export/recovery topics have not been silently settled.
 
 ## Confirmed fallback precedence
 
@@ -157,7 +159,7 @@ Confirmed: provide one-stop termination choices, informing users that closing th
 
 Provisionally accepted: group necessary linked changes when separate application would break content/relationship consistency; show grouping reasons and included items for user confirmation. See the [2026-11-15 decision record](design-status.md#follow-up-decision-override-help-termination-choices-and-provisional-dependencies).
 
-The integrated V2.2 flowchart is available. Next: review-to-final-confirmation wireframes and UX scenarios, preserving the accepted Yes/No gate and the open freeze/write-protection/transaction details. Include override/help, dependencies, joint content/rename approval, separate completion levels, and termination choices. Detailed recovery was previously deferred; this follow-up opens the termination-choice requirements without settling all recovery mechanisms.
+The V2.3 frontend baseline includes the accepted Yes/No gate, override/help, joint content/rename approval, separate completion levels, and termination choices. Detailed screen work is deferred until actual screen design. Freeze/write-protection/transaction and recovery details remain open; the termination choices alone do not settle them.
 
 ## Current checkpoint
 
@@ -222,9 +224,9 @@ The user subsequently authorized publication: comments were posted on #1–13 an
 
 ## Current visual checkpoint — 2026-11-15
 
-The user accepted V2.1 and its connector cleanup as the visual baseline on 2026-11-15. The current [V2.2 responsibility diagram](diagrams/app-data-flow-v2.2.html) / [standalone SVG](diagrams/app-data-flow-v2.2.svg) preserve that layout and geometry, update decision annotations, and use the fourth palette from the supplied reference image. V2.2 replaces the active V2.1 files; earlier versions remain in Git history. The requested V2.1 label followed V3 chronologically. The later Yes/No interaction is separately user-confirmed. Layout acceptance does not settle freeze, write-protection, or recovery mechanisms.
+The user accepted V2.1 and its connector cleanup as the visual baseline on 2026-11-15. The current [V2.3 responsibility diagram](diagrams/app-data-flow-v2.3.html) / [standalone SVG](diagrams/app-data-flow-v2.3.svg) preserve that layout and geometry, update decision annotations, and use the fourth palette from the supplied reference image. V2.3 replaces the active V2.2 files; earlier versions remain in Git history. The requested V2.1 label followed V3 chronologically. The later Yes/No interaction is separately user-confirmed. Layout acceptance does not settle freeze, write-protection, or recovery mechanisms.
 
-Next: develop review-to-final-confirmation wireframes and inspect user scenarios. Then refine result acceptance boundaries. The 2026-11-16 decision permits figure-review bypass through explicit override after warning. Remaining decisions include missing-call/query-1 handling, overridden completion status, provenance summary/history fields and reference mechanisms, selection persistence and protection across shutdown/resume, and partial content/rename application failure. Include time and contemporaneous settings metadata, with comprehensive initial process history. Detailed schema/alignment and CLI/authentication feasibility remain technical design work. No product implementation is authorized by the diagrams.
+V2.3 consolidates that earlier wireframe-first sequence into the frontend baseline; detailed screen work is deferred until actual screen design. The 2026-11-16 decision permits figure-review bypass through explicit override after warning. The planned-call denominator and explicit selection at 2/5 agreement are accepted. Remaining decisions include unavailable-query-1 handling, cross-run voting scope, overridden completion status, provenance summary/history fields and reference mechanisms, selection persistence and protection across shutdown/resume, and partial content/rename application failure. Include time and contemporaneous settings metadata, with comprehensive initial process history. Detailed schema/alignment and CLI/authentication feasibility remain technical design work. No product implementation is authorized by the diagrams.
 
 ## Historical memo reconciliation — 2026-11-15
 

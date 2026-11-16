@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Paper-EaTER-PANnel · Review flow V2.2</title>
+<title>Paper-EaTER-PANnel · Review flow V2.3</title>
 <style>
 :root{color-scheme:light;--ink:#192b8b;--muted:#263f78;--line:#b5d9e8;--bg:#f5fbfb;--paper:#fff;--accepted:#192b8b;--provisional:#192b8b;--open:#192b8b}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,sans-serif}header,main,footer{max-width:1240px;margin:auto;padding:28px}header{padding-top:44px}h1{font-size:34px;line-height:1.2;margin:10px 0}h2{font-size:24px;margin:0}p{margin:8px 0}.eyebrow{font-size:12px;letter-spacing:.12em;font-weight:700;color:var(--accepted)}.sub{max-width:850px;color:var(--muted)}nav,.controls,.legend{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}a{color:#192b8b}nav a,button{background:var(--paper);border:1px solid #76d1d1;border-radius:8px;color:var(--ink);padding:9px 13px;font:inherit;text-decoration:none;cursor:pointer}button:hover,nav a:hover{background:#e5f7f7}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #3d6ed4;outline-offset:3px}button[aria-pressed=true]{background:var(--ink);color:white}.legend span{font-size:13px;padding:5px 10px;border-radius:5px}.a{background:#9ae6e5}.p{background:#76d1d1}.o{background:#fefcc6}section{margin:0 0 28px;background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden;scroll-margin-top:20px}.section-head{padding:24px 26px;border-bottom:1px solid var(--line)}.section-head .controls{margin-top:10px}.diagram{overflow:auto;padding:16px}svg{width:100%;min-width:900px;height:auto;display:block}.node rect{fill:#9ae6e5;stroke:#3d6ed4;stroke-width:1.4}.node.provisional rect{fill:#76d1d1;stroke:#192b8b;stroke-dasharray:7 3}.node.open rect{fill:#fefcc6;stroke:#3d6ed4;stroke-dasharray:3 4}.node text{fill:#192b8b;font-family:system-ui,-apple-system,sans-serif}.badge{font-size:10px;font-weight:700;letter-spacing:1px}.node-title{font-size:18px;font-weight:650}.node-copy{font-size:13px}.edge{fill:none;stroke:#3d6ed4;stroke-width:1.7}.edge.unsettled{stroke-dasharray:5 5}.edge-label{fill:#263f78;font:12px system-ui,sans-serif}.node.highlight rect{stroke:#192b8b;stroke-width:4}.notice{padding:16px 20px;background:#e5f7f7;border-left:4px solid #3d6ed4;border-radius:6px;margin-top:18px}.scenario{min-height:90px}.scenario strong{display:block}.scenario p{margin:3px 0}details{margin:16px 26px;padding:14px 18px;background:#f1fafa;border-radius:8px}summary{cursor:pointer;font-weight:600}details p,details li{max-width:900px}.questions{padding:0 26px 20px}.questions li{margin:9px 0}.small{font-size:13px;color:var(--muted)}footer{padding-top:0}.help{border-radius:50%;padding:4px 8px;margin-left:8px} @media(max-width:650px){header,main,footer{padding:18px}h1{font-size:28px}.section-head{padding:18px}.diagram{padding:8px}}@media print{body{background:white}header,main,footer{max-width:none;padding:12px}.controls,nav,.help{display:none}section{break-before:page;border:0}svg{min-width:0}details{display:block}.notice{background:white} .diagram{overflow:visible}}
 </style>
 </head>
 <body>
 <header>
-<div class="eyebrow">PAPER-EATER-PANNEL / DESIGN REVIEW V2.2 / 2026-11-16</div>
+<div class="eyebrow">PAPER-EATER-PANNEL / DESIGN REVIEW V2.3 / 2026-11-16</div>
 <h1>From candidates to a reviewed document</h1>
-<p class="sub">Inspect the flow before choosing the final interaction. This is a design artifact, not an application or an approved state machine. English labels represent the intended UI; Korean notes support this design review.</p>
+<p class="sub">V2.3 is the frontend baseline for this planning stage. Detailed screen design is deferred. The accepted Yes/No gate remains in force; freeze, write protection, transactions, and recovery still require system design. This artifact does not approve a complete state machine.</p>
 <div class="legend" aria-label="Decision status">
 <span class="a">Accepted requirement · solid border</span>
 <span class="p">Provisional policy · long dashes</span>
@@ -22,7 +22,7 @@
 <a href="#main-flow">01 Review flow</a>
 <a href="#override-flow">02 Pending override</a>
 <a href="#termination-flow">03 Termination</a>
-<a href="#review-questions">Review questions</a>
+<a href="app-data-flow-v2.3.html#wireframe">V2.3 wireframe</a><a href="#review-questions">Deferred detail</a>
 </nav>
 <div class="notice">검토 중인 문서는 보호합니다. 후보 생성·비교·선택·rerun은 가능하지만 Apply는 차단합니다. 아래 연결선은 검토용 배치이며, 특히 점선 전환은 승인된 동작이 아닙니다.</div>
 </header>
@@ -334,9 +334,9 @@
 </section>
 <section id="review-questions">
 <div class="section-head">
-<div class="eyebrow">NEXT / SCENARIO REVIEW FIRST</div>
-<h2>Decisions this flow should help us make</h2>
-<p>이 flowchart와 이후 wireframe을 검토한 다음, 결과 허용 기준을 결정합니다.</p>
+<div class="eyebrow">V2.3 BASELINE / DETAILS FOR LATER REVIEW</div>
+<h2>Details deferred beyond this frontend baseline</h2>
+<p>Frontend planning stops at the V2.3 baseline. Keep these details open for actual screen design or later system-design scenarios; they do not block this baseline.</p>
 </div>
 <ol class="questions">
 <li>The Yes/No gate is accepted. When is the approved set fixed, and how does document protection permit only its Apply?</li>
@@ -349,7 +349,7 @@
 </section>
 </main>
 <footer>
-<p>Sources: <a href="app-data-flow-v2.2.html">Application flow V2.2</a> · <a href="../design-status.md">Design decision record</a> · <a href="../open-design.md">Open design / issue audit</a> · <a href="https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/15">Naming & workspace issue #15</a>
+<p>Sources: <a href="app-data-flow-v2.3.html">Application flow V2.3</a> · <a href="../design-status.md">Design decision record</a> · <a href="../open-design.md">Open design / issue audit</a> · <a href="https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/15">Naming & workspace issue #15</a>
 </p>
 <p class="small">Local, self-contained HTML with inline SVG. No external scripts, model calls, document writes, or approval actions. The buttons only explore this diagram or download a vector copy.</p>
 </footer>

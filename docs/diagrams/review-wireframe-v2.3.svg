@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="review-wireframe-v23" viewBox="0 0 1680 970" width="1680" height="970" role="img" aria-labelledby="wf-title wf-desc">
+<title id="wf-title">V2.3 frontend wireframe baseline</title>
+<desc id="wf-desc">Three screen responsibilities: Review workspace, Final confirmation, and Review summary. This is an information and transition wireframe, not a final screen layout. Users inspect source evidence and candidates one item at a time. A failed run with two available outputs out of five still permits explicit human selection. Responses accumulate. No returns with selections retained; Yes approves content and names for Apply. Summary separates processing, human review, override, unresolved items, and actual application outcomes. Technical write and recovery mechanisms remain open.</desc>
+<style>
+#review-wireframe-v23{background:#f5fbfb;font-family:system-ui,-apple-system,sans-serif}
+.wf-title{font-size:30px;font-weight:700;fill:#192b8b}.wf-heading{font-size:24px;font-weight:700;fill:#192b8b}.wf-label{font-size:18px;font-weight:650;fill:#192b8b}.wf-copy{font-size:17px;fill:#263f78}.wf-small{font-size:15px;fill:#263f78}.wf-white{fill:white}.wf-frame{fill:#eef3fc;stroke:#3d6ed4;stroke-width:2}.wf-panel{fill:white;stroke:#b5d9e8;stroke-width:1.5}.wf-user{fill:#fefcc6;stroke:#192b8b;stroke-width:1.5}.wf-edge{fill:none;stroke:#192b8b;stroke-width:2.6}.wf-open{fill:#fefcc6;stroke:#3d6ed4;stroke-width:2;stroke-dasharray:7 5}
+</style>
+<defs><marker id="wf-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9" fill="#192b8b"/></marker></defs>
+<text x="30" y="43" class="wf-title">V2.3 · Frontend baseline for this stage</text>
+<text x="30" y="75" class="wf-copy">Information and accepted transitions are fixed here. Detailed screen layout and controls come later.</text>
+<path d="M275 150 V118 H840 V150" class="wf-edge" marker-end="url(#wf-arrow)"/>
+<text x="423" y="108" class="wf-small">Accumulated content + naming proposals</text>
+<rect x="30" y="150" width="490" height="640" rx="18" class="wf-frame"/>
+<text x="54" y="193" class="wf-heading">01  Review workspace</text>
+<text x="54" y="225" class="wf-copy">Title first · one item at a time</text>
+<rect x="595" y="150" width="490" height="640" rx="18" class="wf-frame"/>
+<text x="619" y="193" class="wf-heading">02  Final confirmation</text>
+<text x="619" y="225" class="wf-copy">Inspect the complete proposed change set</text>
+<rect x="1160" y="150" width="490" height="640" rx="18" class="wf-frame"/>
+<text x="1184" y="193" class="wf-heading">03  Review summary</text>
+<text x="1184" y="225" class="wf-copy">Keep execution, review, and Apply distinct</text>
+<rect x="54" y="250" width="208" height="180" rx="12" class="wf-panel"/>
+<text x="70" y="281" class="wf-label">Source evidence</text>
+<text x="70" y="313" class="wf-copy">Original screenshot</text>
+<text x="70" y="341" class="wf-copy">Page / region link</text>
+<text x="70" y="382" class="wf-small">Figure + caption</text>
+<text x="70" y="406" class="wf-small">Inspect together</text>
+<rect x="278" y="250" width="218" height="180" rx="12" class="wf-panel"/>
+<text x="294" y="281" class="wf-label">Current + candidates</text>
+<text x="294" y="313" class="wf-copy">A · calls 1, 2</text>
+<text x="294" y="341" class="wf-copy">Missing · calls 3–5</text>
+<text x="294" y="382" class="wf-label">Agreement: 2/5</text>
+<text x="294" y="406" class="wf-small">Human selection: A</text>
+<rect x="54" y="448" width="442" height="98" rx="12" class="wf-user"/>
+<text x="72" y="476" class="wf-label">Run outcome: Failed</text>
+<text x="72" y="503" class="wf-copy">Disclose 2 available / 5; preserve outputs.</text>
+<text x="72" y="528" class="wf-copy">Source inspection → user may still select A.</text>
+<rect x="54" y="564" width="442" height="98" rx="12" class="wf-panel"/>
+<text x="72" y="592" class="wf-label">Record the response</text>
+<text x="72" y="619" class="wf-copy">Approve unchanged / select / reject / edit.</text>
+<text x="72" y="644" class="wf-copy">Rerun is available with execution approval.</text>
+<text x="72" y="694" class="wf-copy">Selections accumulate; current stays protected.</text>
+<text x="72" y="723" class="wf-copy">Reject → unresolved. No candidate → user decides.</text>
+<text x="72" y="759" class="wf-small">Example data only; this is not an evaluated result.</text>
+<rect x="619" y="250" width="442" height="94" rx="12" class="wf-panel"/>
+<text x="637" y="278" class="wf-label">Selected content</text>
+<text x="637" y="305" class="wf-copy">Current → proposed; include related elements.</text>
+<rect x="619" y="362" width="442" height="94" rx="12" class="wf-panel"/>
+<text x="637" y="390" class="wf-label">File / folder names</text>
+<text x="637" y="417" class="wf-copy">Current → proposed; approved with content.</text>
+<rect x="619" y="474" width="442" height="98" rx="12" class="wf-user"/>
+<text x="637" y="502" class="wf-label">Remaining review information</text>
+<text x="637" y="529" class="wf-copy">Show unresolved items and explicit overrides.</text>
+<text x="637" y="554" class="wf-copy">Do not imply that every item was reviewed.</text>
+<rect x="619" y="594" width="204" height="66" rx="12" class="wf-user"/>
+<text x="640" y="633" class="wf-label">Yes · approve set</text>
+<rect x="841" y="594" width="220" height="66" rx="12" class="wf-user"/>
+<text x="860" y="633" class="wf-label">No · return to review</text>
+<text x="637" y="694" class="wf-copy">Yes → Apply only the displayed approved set.</text>
+<text x="637" y="723" class="wf-copy">No → keep prior selections selected.</text>
+<text x="637" y="759" class="wf-small">No itself does not reject or clear the set.</text>
+<rect x="1184" y="250" width="442" height="94" rx="12" class="wf-panel"/>
+<text x="1202" y="278" class="wf-label">Processing</text>
+<text x="1202" y="305" class="wf-copy">Example: Failed · 2 available / 5.</text>
+<rect x="1184" y="362" width="442" height="98" rx="12" class="wf-panel"/>
+<text x="1202" y="390" class="wf-label">Review</text>
+<text x="1202" y="417" class="wf-copy">Human selection: A; retain the 2/5 basis.</text>
+<text x="1202" y="442" class="wf-copy">Show human-reviewed, overridden, unresolved.</text>
+<rect x="1184" y="478" width="442" height="98" rx="12" class="wf-panel"/>
+<text x="1202" y="506" class="wf-label">Apply</text>
+<text x="1202" y="533" class="wf-copy">Report the actual outcome separately.</text>
+<text x="1202" y="558" class="wf-copy">Approval does not establish write success.</text>
+<rect x="1184" y="594" width="442" height="98" rx="12" class="wf-panel"/>
+<text x="1202" y="622" class="wf-label">Provenance</text>
+<text x="1202" y="649" class="wf-copy">Decision time + settings + source / run links.</text>
+<text x="1202" y="674" class="wf-copy">Document summary → separate full-history files.</text>
+<text x="1202" y="729" class="wf-copy">Retain missing-output and earlier failure records.</text>
+<text x="1202" y="759" class="wf-small">Do not collapse these dimensions into one badge.</text>
+<path d="M770 790 V832 H275 V790" class="wf-edge" marker-end="url(#wf-arrow)"/>
+<text x="380" y="822" class="wf-small">No · return with selections retained</text>
+<path d="M900 790 V870" class="wf-edge" marker-end="url(#wf-arrow)"/>
+<text x="913" y="842" class="wf-small">Yes</text>
+<rect x="765" y="870" width="280" height="76" rx="12" class="wf-open"/>
+<text x="784" y="900" class="wf-label">Apply approved change set</text>
+<text x="784" y="927" class="wf-small">Freeze / write / recovery open</text>
+<path d="M1045 908 H1405 V790" class="wf-edge" marker-end="url(#wf-arrow)"/>
+<text x="1110" y="897" class="wf-small">Actual outcome</text>
+</svg>

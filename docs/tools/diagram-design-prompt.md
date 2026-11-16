@@ -1,6 +1,6 @@
 # Reusable prompt for clear system diagrams
 
-Use this prompt to create or update responsibility, data-flow, and workflow diagrams. It captures the visual and communication conventions of the [V2.2 reference HTML](../diagrams/app-data-flow-v2.2.html) and [standalone SVG](../diagrams/app-data-flow-v2.2.svg). The prompt is self-contained; those files are optional visual references, not required inputs in another project.
+Use this prompt to create or update responsibility, data-flow, and workflow diagrams. It captures the visual and communication conventions of the [V2.3 reference HTML](../diagrams/app-data-flow-v2.3.html) and [standalone SVG](../diagrams/app-data-flow-v2.3.svg). The prompt is self-contained; those files are optional visual references, not required inputs in another project.
 
 Replace the bracketed inputs below, then copy the complete prompt block into the target conversation. Supply the target system's decisions and any existing diagram. When updating a diagram, identify the layout that must be preserved. Style reuse does not transfer the reference project's product requirements or approval decisions.
 
