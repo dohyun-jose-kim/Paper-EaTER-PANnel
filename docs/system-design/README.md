@@ -1,68 +1,85 @@
-# System design — draft 0.1
+# System design — draft 0.2
 
-Status: a concrete design proposal for review. The user authorized system design on 2026-11-16. The proposed stack and mechanisms are not yet approved. No application implementation or model evaluation is included.
+Updated: 2026-11-17.
 
-Updated: 2026-11-16.
+The user delegated design review and engineering refinement, requested five status categories, and expressed a tentative preference for Go. This draft adopts the reviewed engineering core as **LLM-Confirmed**. It preserves user decisions and keeps human preferences and missing empirical evidence explicit. Application implementation and model evaluation have not started.
 
-Start with the [system connection diagram — HTML](diagrams/system-connections.html) / [SVG](diagrams/system-connections.svg). It separates existing product constraints, proposed components and connections, and unresolved implementation boundaries. The [V2.3 application flow and review wireframe](../diagrams/app-data-flow-v2.3.html) remains the frontend planning baseline. Detailed screen design is deferred. The [companion review flow](../diagrams/review-workflow.html) remains the reference for review, override, and termination.
+Read the [connection diagram — HTML](diagrams/system-connections.html) / [SVG](diagrams/system-connections.svg), [review and improvement inventory](review-improvements.md), [requirements](requirements.md), [architecture](architecture.md), [runtime specification](local-runtime-spec.md), and [shared contracts](contracts.md). The [V2.3 frontend baseline](../diagrams/app-data-flow-v2.3.html) and [companion review flow](../diagrams/review-workflow.html) remain the frontend references. Detailed screen design is deferred.
 
-## How to read the status
+## Five statuses and separate evidence
 
-| Status | Meaning in this draft |
+| Status | Authority and required basis |
 |---|---|
-| **Confirmed** | An existing user decision. Follow its link to the decision record. A technology's documented capability is not a confirmed product decision. |
-| **Proposed** | A concrete answer supplied by the assistant for review. The proposed design can be assessed now, although feasibility evidence may still be incomplete. |
-| **Unresolved** | A required part of the design does not yet have an adequate answer. Each entry states what is missing, why it is missing, and what would resolve it. This is distinct from a complete proposal awaiting approval. |
-| **Provisionally accepted / Deferred** | Preserve these existing statuses where applicable. Do not turn a provisional dependency group or a postponed screen decision into a confirmed requirement. |
+| **Confirmed** | An explicit user decision, with its original scope and source. The user's Go preference is tentative; it does not confirm the whole stack. |
+| **LLM-Confirmed** | An engineering design selected by the assistant under the 2026-11-17 delegation. Record its scope, rationale, constraints, and remaining validation gates. This is not user approval, tested runtime behavior, or proof of source fidelity/security. |
+| **Proposed** | A product-policy or preference proposal retained for human judgment. State the concrete alternatives and their consequence. Do not decide it merely to increase the status count. |
+| **LLM-Proposed** | A concrete assistant candidate for a previously incomplete detail. Evidence or a human choice is still needed before engineering acceptance. |
+| **Unresolved** | No adequate answer or observation exists yet. Name the missing fact, affected capability, and required evidence or decision. |
 
-## Confirmed — constraints carried into this design
+These categories identify authority and design maturity. They are not measured confidence scores. Keep implementation evidence as a separate field: documented capability, design-reviewed contract, or executed verification. None of the runtime gates below has executed verification. Existing **provisionally accepted** and **deferred** qualifications remain attached to their original decisions. The complete historical six-stage workflow is not promoted as a package.
 
-| Existing decision | Consequence for system design |
-|---|---|
-| Local macOS browser application; English UI; Codex CLI and Claude Code as initial routes | Keep a local application boundary and route-specific adapters. See [confirmed requirements](../design-status.md#decisions-confirmed-on-2026-11-14). |
-| Approved execution scope; 1/3/5 total calls; per-call route/model choices | Separate the execution plan from concurrent scheduling. A retry that creates another model call needs its own authorization. See [rerun decisions](../design-status.md#pending-rerun-options-clarified-on-2026-11-14). |
-| Source fidelity, structured results, and separate retained candidates | Compare corresponding source elements; agreement is not source verification. See [representation](../design-status.md#accepted-internal-representation). |
-| Item responses accumulate; final Yes approves the shown set for Apply; No returns with selections retained | Save review responses separately from approval and actual Apply outcomes. See [review transitions](../design-status.md#item-by-item-review-and-yesno-confirmation). |
-| Rejection leaves an item unresolved; explicit selection may follow a disclosed 2/5 failure; missing-content decisions belong to the user | Preserve failure, agreement, human selection, override, and unresolved information separately. See [review policy](../design-status.md#review-policy-clarifications--2026-11-16). |
-| Accepted per-paper files; manual output deletion; document summary and references with separate full history | Preserve portable paper records. A database must not silently replace them. See [workspace](../design-status.md#naming-convention-and-proposed-workspace-structure), [retention](../design-status.md#result-retention-clarified-on-2026-11-14), and [provenance](../design-status.md#initial-provenance-placement-and-next-scenario). |
+## Confirmed constraints carried forward
 
-These constraints do not approve the complete historical six-stage workflow. The full traceability table, including provisionally accepted linked changes, is in [requirements](requirements.md).
+[Requirements](requirements.md) traces the accepted baseline to [design status](../design-status.md). It includes local macOS/browser and English UI, Codex CLI/Claude Code routes, approved 1/3/5 independent calls, source fidelity, structured comparison, item responses, final Yes/No, explicit override, failure disclosure, manual output deletion, and separate processing/review/Apply history.
 
-## Proposed — concrete design supplied in this draft
+The review also restores missing traceability: edited-content inclusion/exclusion and effective rerun scope; naming/bibliographic decisions; mandatory figure inspection and override help; optional review conversation; one configured workspace root and ABOUT/setup; equal human/LLM consumer priority; manual handoff and the three deliverable modes. Restoring these records does not add new user requirements or mandate implementation of every future mode now.
 
-| ID | Proposed answer | Reason and detailed specification |
+## Promotion ledger — engineering core
+
+P identifiers are stable references inherited from draft 0.1. Their prefix no longer describes their current status. All eight cores below move from Proposed to LLM-Confirmed under the user's delegation. Each promotion has a bounded claim and an explicit residual gate.
+
+| ID | LLM-Confirmed selection and reason | Boundary that is not promoted |
 |---|---|---|
-| P-01 | TypeScript + React frontend, built with Vite | Keep the V2.3 review views in an application-specific UI. Treat assistant-ui as an optional conversation component. LibreChat remains a comparison alternative, not a dependency of this proposal. See [local runtime](local-runtime-spec.md). |
-| P-02 | One Go backend with internal modules and Go CLI adapters | Centralize scheduling, validation, review state, and canonical file publication. Separate CLI processes do the approved model work. No separate wrapper language or desktop shell is required by this proposal. See [architecture](architecture.md). |
-| P-03 | Loopback HTTP JSON commands and SSE notifications | Use durable command acknowledgments, request identifiers, and authoritative snapshots on reconnect. SSE supplies notifications; it does not guarantee durable delivery. See [architecture](architecture.md). |
-| P-04 | One independently configured provider session per approved call, with a dedicated staging area | Preserve call identity and candidate isolation. Validate outputs before publication. A working directory alone does not establish filesystem protection; U-01 remains a release blocker for execution. See [local runtime](local-runtime-spec.md). |
-| P-05 | SQLite for operational state and derived indexes; per-paper files for domain history | Queue/lease/session records require DB recovery. Only derived indexes can be rebuilt from files. Serialize writes and propose explicit rollback-journal settings. See [local runtime](local-runtime-spec.md). |
-| P-06 | Immutable approval snapshot, staged result revisions, and an Apply intent journal | Bind final approval to the exact displayed content and names. Retain prior results and record partial failures. This does not promise atomicity across all files and SQLite. See [architecture](architecture.md). |
-| P-07 | Loopback-only server, per-launch session token, Origin/Host checks, scoped paths, and CLI-managed authentication | Limit local application commands and keep credentials out of paper provenance. Actual CLI permission isolation remains U-01. See [architecture](architecture.md). |
-| P-08 | Embed built frontend assets in the Go application; use PDF.js for browser source display | Avoid a separate Node runtime for the application UI. Required CLI/PDF dependencies remain separate. PDF text extraction and OCR are not selected. See [local runtime](local-runtime-spec.md). |
+| P-01 | TypeScript + React + Vite for application-specific review views. Keep presentation state separate from durable backend state. | Detailed layout, modal choice, and summary wording remain H-04. Runtime/browser behavior needs EV-05/EV-06. |
+| P-02 | One Go backend with internal modules and Go CLI adapters. Centralize scheduling and canonical state publication. This follows the user's tentative Go preference. | A final user language endorsement is not claimed. CLI capability remains EV-01. |
+| P-03 | Loopback HTTP JSON commands and authenticated fetch-based SSE. Stable command IDs, version conflicts, epoch/cursor resync, and authoritative acknowledgements define consistency. | Transport/reconnect and authentication tests remain EV-05. |
+| P-04 | Independent provider sessions and separate staging for each approved call; immutable input/profile manifests and fail-closed capability checks. | Exact route profiles are LLM-Proposed. Staging or process separation does not prove isolation; EV-01 is required. |
+| P-05 | SQLite owns operational queue/lease/session facts; paper files own source/results/decisions/outcomes. Only derived indexes are rebuildable. | Preferred driver is LLM-Proposed; build, backup, and durability evidence remain EV-03/EV-04. |
+| P-06 | Version-bound immutable approval; explicit Apply phases; staged revision/internal names, external naming operations, active pointer publication last, then durable outcome. | Files/DB/renames are not one atomic transaction. Empirical recovery evidence remains EV-04; destructive repair choices remain H-02. |
+| P-07 | Protected loopback API/assets, scoped backend file access, untrusted-content rendering rules, and CLI-owned credentials. | No sandbox or confidentiality guarantee is inferred. Actual enforcement is EV-01/EV-05; encryption policy remains H-06. |
+| P-08 | Embed built frontend assets in the Go executable; PDF.js displays source. Use Modern Web Guidance as a targeted implementation reference. | Extraction is a separate LLM-Proposed pipeline. Distribution/support and its verification remain H-03/EV-06. No guidance skill was installed. |
 
-The connection diagram visualizes these proposals. Component boundaries, API contracts, storage authority, and six end-to-end scenarios are specified in [architecture](architecture.md). Local paths, languages, formats, database roles, CLI evidence, and dependency boundaries are specified in [local runtime](local-runtime-spec.md).
+Further LLM-Confirmed contracts address response concurrency, schema identity, durable event acknowledgement, naming authority, review-chat scope, job/termination state, backup/migration, and deletion bookkeeping. They are specified in [contracts](contracts.md), [architecture](architecture.md), and [runtime](local-runtime-spec.md), with review findings in [R-01–R-22](review-improvements.md).
 
-## Unresolved — parts that are not yet adequately specified
+## Previously unresolved areas — concrete answers now available
 
-| ID | Missing design answer | Why it is not filled in | Evidence or decision needed; affected area |
-|---|---|---|---|
-| U-01 | Exact CLI launch, input, permissions, cancellation, and resume profiles | Official documentation and local help show capabilities, but do not prove isolation or complete input delivery in this workflow. | Verify each route against controlled fixtures and forbidden paths. This gates CLI execution and current-document protection. |
-| U-02 | Source-faithful PDF extraction, coordinate mapping, alignment, and OCR path | A PDF viewer or readable text output does not establish preservation of source order, line breaks, notation, figures, or captions. | Compare candidate tools against representative source fixtures and define fidelity checks. This gates source preparation and reliable comparison. |
-| U-03 | Go SQLite driver, supported runtime versions, migration and build details | No driver/build combination has been selected or tested on the intended macOS architectures. | Check driver APIs, bundled SQLite version, build requirements, and backup support. This gates an installable persistence layer. |
-| U-04 | Complete crash recovery, directory durability, partial rename, backup, and deletion rules | The draft supplies write ordering and recovery records, not verified filesystem guarantees or every user recovery action. | Trace crash points and external edits; define consistency watermarks and missing-file/deletion handling. This gates reliable Apply and restart. |
-| U-05 | Cross-run voting eligibility and unavailable-query-1 automatic fallback | These are remaining product policies. The accepted planned-call denominator does not settle either case. | Review one concrete scenario at a time with the user. Explicit human selection and missing-content choice remain available under accepted rules. |
-| U-06 | Distribution package, supported macOS/architectures, installation and update path | No support matrix, signed package, or dependency/license inventory has been chosen. | Review the intended user environment and packaging options, including signing/notarization. This gates distribution. |
-| U-07 | Initial concurrency, timeout, usage/cost, and performance defaults | No project measurements or account-specific entitlement evidence support numerical defaults. | Gather authorized measurements and distinguish observed, estimated, and unknown usage. This gates operational defaults, not the accepted 1/3/5 call choices. |
+The U identifiers preserve draft 0.1 traceability. Each domain is split into a design answer and its remaining human/evidence boundary. No domain is declared experimentally solved.
 
-U-05 needs product judgment. U-01–U-04 and U-06–U-07 primarily need engineering evidence; recovery behavior and distribution support can also require user choices. Listing a gap does not authorize model calls or implementation experiments.
+| Former area | Advanced design answer | Remaining boundary |
+|---|---|---|
+| U-01: CLI integration | LLM-Confirmed adapter, profile, input, result, and cancellation contracts; LLM-Proposed route-specific launch profiles. | EV-01: actual allowed/forbidden access, delivery, cancellation, and provider-session behavior. |
+| U-02: extraction/OCR | LLM-Proposed Poppler native text/layout and rendering, with conditional Tesseract sidecars. LLM-Confirmed separation of original evidence, raw extraction, and normalized comparison views. | EV-02: coordinate transforms, layout/notation/table/equation fidelity, actual model input delivery. |
+| U-03: SQLite/build | LLM-Proposed modernc.org/sqlite as first driver candidate, with a CGO alternative. LLM-Confirmed dedicated writer, connection settings, schema/version checks, and migration boundary. | EV-03: exact pinned dependency/build, backup API, migration, cancellation and effective PRAGMAs. |
+| U-04: recovery | LLM-Confirmed phase/reconciliation, backup, migration and tombstone protocols. Restore/replay cannot authorize a new model call or arbitrary current-document writes. | EV-04: Darwin crash/directory durability, partial rename, disk exhaustion, and restore; H-02: destructive repair/deletion choices. |
+| U-05: voting edge cases | LLM-Proposed run-scoped cohort, conservative item-equivalence profile and explicit new-result acknowledgement policy. Preserve accepted strict-majority, original-query-1, 2/5 disclosure, and human-selection precedence. | H-01: equivalence acceptance, cross-run eligibility and unavailable-query-1 fallback; EV-02: alignment fixtures. No silent automatic policy promotion. |
+| U-06: distribution | LLM-Proposed executable/launcher package and browser compatibility profile; LLM-Confirmed local path/credential/cache and version-manifest contracts. | H-03: support/install/startup choices; EV-06: signed package, supported versions, dependency/license inventory. |
+| U-07: resources | LLM-Confirmed bounded queue, pipe draining, backpressure and observable overflow; LLM-Proposed conservative configurable initial limits. | EV-07: measured resource/usage/timeout behavior; H-05: account and user-facing defaults. |
 
-## Document authority and next review
+## Human decisions intentionally retained
 
-[Design status](../design-status.md#system-design-draft-01--2026-11-16) records the user's design authorization and the unapproved proposal boundary. [Open design](../open-design.md#system-design-draft-01--2026-11-16) tracks the next decisions and evidence. Detailed documents develop the design without duplicating the complete product specification.
+| ID | Status and concrete proposal to review | Why human judgment remains |
+|---|---|---|
+| H-01 | **Proposed:** keep automatic votes within one approved run; compare reruns side by side. Review the LLM-Proposed conservative item-equivalence profile. For missing query 1, retain the earlier earliest-available candidate proposal versus requiring explicit choice. | Equivalence, automatic fallback and cross-run eligibility affect result acceptance. The accepted denominator, human choice, and no-candidate decision authority are unchanged. |
+| H-02 | **Proposed:** offer explicit continuation of unchanged approved operations where preconditions still match; require a new preview for altered paths/content. Block deletion of referenced assets until a dependency-aware choice is made. The LLM-Proposed default uses recoverable quarantine, with purge as an explicit disposition. | Destructive repair, rollback, cascade deletion, quarantine/purge defaults, and backup destination have user-visible data consequences. No automatic cascade/rollback is selected. |
+| H-03 | **Proposed:** distribute a local executable/launcher package, without launch-at-login or automatic update by default. | Supported macOS/architectures/browsers, installation experience, and default close/quit behavior need user preferences and compatibility evidence. |
+| H-04 | **Proposed / deferred screen detail:** retain the V2.3 information structure; display independent review facts and explicit approval. | Modal versus page, exact labels, warning density, and how to request renewed inspection require actual screen review. |
+| H-05 | **LLM-Proposed:** begin with global concurrency 1, no automatic replacement calls, and a configurable stop/replay profile. | Preferred routes/models, concurrency, waiting tolerance, and account budgets are user choices. Numeric values are not measured recommendations. |
+| H-06 | **Unresolved:** identify the required encryption threat model and key-recovery expectations before selecting app-managed encryption. | OS account protections, encrypted backup, protection from other local users, and protection from a compromised account are different expectations. CLI-provider retention is not controlled by local history policy. |
 
-Review P-01/P-02/P-08 as the proposed runtime boundary first. Then inspect P-05/P-06 through saved selection, final-confirmation No, Apply failure, and restart scenarios. Record any accepted subset explicitly. Do not use approval of the diagram's appearance as approval of every mechanism.
+## Unresolved empirical gates
 
-## Validation boundary
+| ID | Evidence still required | What a design promotion does not prove |
+|---|---|---|
+| EV-01 | Version-specific CLI isolation, input delivery, cancellation, session/resume, and output fixtures. | No supported CLI execution profile is release-verified. |
+| EV-02 | Scientific source fixtures for text/line breaks/notation, layout, figures/captions, tables/equations, transforms, and model delivery. | No extractor, alignment threshold, or fidelity guarantee is verified. |
+| EV-03 | Pinned Go/SQLite driver builds, connection settings, migrations, backup and cancellation tests. | No database/runtime dependency set is installed or validated by this design. |
+| EV-04 | Crash-point matrix, torn records, directory sync, partial rename, external edits, disk full, backup/restore and deletion tests. | No global atomicity or durability guarantee is established. |
+| EV-05 | Browser auth/bootstrap, untrusted content, path access, multi-tab conflicts, snapshot/SSE resync, and accessibility fixtures. | The HTML diagrams and documented primitives are not a security or UI behavior test. |
+| EV-06 | Installation/update/signing, dependency notices, minimum OS/architecture/browser support, and startup fixtures. | A candidate package is not a distributable verified release. |
+| EV-07 | Representative sizes, memory/disk/latency, concurrency/cancellation, usage and account entitlement observations. | Proposed numeric defaults are not benchmark results or verified cost estimates. |
 
-Primary technical documentation and local CLI version/help output inform this draft. No model calls, application implementation, database creation, or recovery experiments were performed. Local documentation checks and static diagram inspection validate the artifacts only. Browser interaction is unverified because local HTML navigation was blocked by browser URL policy. V2.3 remains the unchanged frontend baseline.
+## Authority, scope, and validation
+
+[Design status](../design-status.md#delegated-system-design-review--2026-11-17) records the delegation and promotion boundaries. [Open design](../open-design.md#system-design-review--2026-11-17) tracks H-01–H-06 and EV-01–EV-07. Detailed documents implement the design decisions; they do not invent user approvals.
+
+The [review ledger](review-improvements.md) records what changed and what remains. Static artifact checks cover links, SVG consistency/geometry, and viewer syntax. Browser interaction remains unverified because local HTML navigation was previously blocked by browser URL policy. No model evaluations, product implementation, database creation, package installation, or push is included in this revision. The user subsequently authorized a local checkpoint commit.

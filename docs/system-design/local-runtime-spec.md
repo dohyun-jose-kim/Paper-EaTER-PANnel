@@ -1,39 +1,43 @@
-# Local runtime specification — design draft 0.1
+# Local runtime specification — design draft 0.2
 
-Updated: 2026-11-16.
+Updated: 2026-11-17.
 
 Scope: system design only. This document creates no application runtime, database, user data, or model evaluation. The V2.3 frontend planning baseline remains unchanged.
 
 | Status | Meaning in this document |
 |---|---|
-| **Confirmed** | An existing accepted product constraint. Technical observations are labeled separately as Observed or Documented evidence; they do not approve a product design or establish working project integration. |
-| **Proposed by us** | A concrete design for review. Proposal IDs P-01–P-08 identify the shared design across these documents. |
-| **Unresolved / unfilled proposal** | A necessary choice or guarantee lacks evidence. U-01–U-07 identify the reason and required follow-up. |
+| **Confirmed** | A user-approved requirement or decision. Technical documentation and local help are evidence, not user approval. |
+| **LLM-Confirmed** | An engineering design choice accepted by the agent under the delegated design review. It is not an implementation or verification result. |
+| **Proposed** | A human policy or preference awaiting user judgment. |
+| **LLM-Proposed** | A concrete agent candidate that still needs evidence or a choice. |
+| **Unresolved** | A necessary answer or observation is still missing. |
 
-Accepted product decisions remain authoritative in [design-status.md](../design-status.md). See [requirements](requirements.md) for constraints and [architecture](architecture.md) for transport, component ownership, and recovery flows. Earlier provisional decisions retain their qualification; this draft does not approve the whole six-stage workflow.
+The [system-design README](README.md) owns the shared status legend and evidence gates. Accepted product decisions remain authoritative in [design-status.md](../design-status.md). See [requirements](requirements.md), [architecture](architecture.md), and the canonical [data and interface contracts](contracts.md). The recorded [review inventory](review-improvements.md) precedes this revision. Earlier provisional decisions retain their qualification; this draft does not approve the entire six-stage workflow.
+
+The user has expressed a tentative preference for Go. P-02 is now **LLM-Confirmed** as the working engineering design; this does not turn that preference into final user confirmation. P-01–P-08 core choices below are LLM-Confirmed. Their implementation evidence and candidate dependencies have separate statuses.
 
 ## Existing baseline and open technology choices
 
 **Confirmed product constraints:** local macOS browser UI, English interface, Codex CLI and Claude Code as initial access routes, source preservation, and explicit approval before current-document Apply. Sources: [confirmed requirements](../design-status.md#decisions-confirmed-on-2026-11-14), [access preference](../design-status.md#access-preference), and [review lock](../design-status.md#confirmed-single-instance-execution-and-review-lock).
 
-| Proposal | Concrete runtime design | Status and boundary |
+| Design ID | Concrete runtime design | Status and boundary |
 |---|---|---|
-| P-01 | TypeScript + React UI, built with Vite into static assets. | **Proposed by us.** Build-time tooling does not imply a Node.js runtime on the user's machine. Detailed screens remain deferred. |
-| P-02 | Go backend with internal Go adapters that launch the selected CLIs as subprocesses. | **Proposed by us.** No additional Python runtime, separate SDK language, or desktop shell is required by this draft. |
-| P-03 | Backend serves the UI and loopback HTTP JSON APIs; SSE carries progress events. | **Proposed by us.** See [architecture](architecture.md) for connection and event contracts. |
-| P-04 | One subprocess and staging area per approved independent call. | **Proposed by us.** Working directories do not prove filesystem isolation; launch profiles remain U-01. |
-| P-05 | SQLite owns app operational state and derived indexes; paper files own domain history. | **Proposed by us.** The whole database is not disposable. Driver and build choices remain U-03. |
-| P-06 | Frozen approval preview, staged current revisions, and an Apply intent. | **Proposed by us.** No cross-store atomicity guarantee is claimed. See the persistence sequence below. |
-| P-07 | Loopback token, Origin and path checks, and CLI-managed authentication. | **Proposed by us.** Provider credentials stay outside paper files and diagnostics. |
-| P-08 | Embed built frontend assets in the Go binary; use PDF.js for source display. | **Proposed by us.** PDF extraction/OCR and release packaging remain unresolved. |
+| P-01 | TypeScript + React UI, built with Vite into static assets. | **LLM-Confirmed.** Build-time tooling does not imply a Node.js runtime on the user's machine. Detailed screens remain deferred. |
+| P-02 | Go backend with internal Go adapters that launch the selected CLIs as subprocesses. | **LLM-Confirmed.** No additional Python runtime, separate SDK language, or desktop shell is required by this draft. |
+| P-03 | Backend serves the UI and loopback HTTP JSON APIs; SSE carries progress events. | **LLM-Confirmed.** See [architecture](architecture.md) for connection and event contracts. |
+| P-04 | One subprocess and staging area per approved independent call. | **LLM-Confirmed.** Working directories do not prove filesystem isolation; versioned launch profiles remain LLM-Proposed; execution evidence is EV-01. |
+| P-05 | SQLite owns app operational state and derived indexes; paper files own domain history. | **LLM-Confirmed.** The whole database is not disposable. The driver candidate and build evidence are specified below. |
+| P-06 | Frozen approval preview, staged current revisions, and an Apply intent. | **LLM-Confirmed.** No cross-store atomicity guarantee is claimed. See the persistence sequence below. |
+| P-07 | Loopback token, Origin and path checks, and CLI-managed authentication. | **LLM-Confirmed.** Provider credentials stay outside paper files and diagnostics. |
+| P-08 | Embed built frontend assets in the Go binary; use PDF.js for source display. | **LLM-Confirmed.** Extraction/OCR and release packaging candidates remain LLM-Proposed. |
 
 The comparison of LibreChat and assistant-ui remains recorded in [technology candidates](../design-status.md#technology-candidates). Optional assistant-ui can support later conversation controls; it is not a foundation requirement. LibreChat remains a whole-application alternative, not an assumed drop-in component of this stack.
 
 ### Stack rationale and alternatives — 2026-11-16
 
-Status: assistant rationale and documented evidence, not a stack approval. The user requested a comparison of frontend, backend, and CLI-wrapper responsibilities. No framework, package, skill, or runtime was installed for this review.
+Historical rationale retained from 2026-11-16. P-01/P-02/P-08 are now LLM-Confirmed engineering choices under the 2026-11-17 delegation. Alternatives remain documented for reconsideration. No framework, package, skill, or runtime was installed for this review.
 
-| Layer | Proposed responsibility | Boundary |
+| Layer | LLM-Confirmed responsibility | Boundary |
 |---|---|---|
 | Frontend: TypeScript / React | Display source/candidates, collect item responses, show the final approval scope and separate processing/review/Apply outcomes. | Browser code sends commands and displays acknowledged state. React state is not the durable review record. |
 | Backend: Go | Own approved execution plans, scheduling, canonical file publication, SQLite operational state, review persistence, Apply, and recovery. | Runs locally. Browser lifetime and job lifetime are separate. The language does not supply approval or recovery guarantees. |
@@ -43,15 +47,15 @@ Example: selecting candidate A sends a frontend command to the backend, which du
 
 TypeScript is the source language, React is the UI library, and Vite is the build tool. Browser execution uses the built JavaScript/CSS/HTML. TypeScript provides static checking, not runtime validation of external JSON. The React choice is motivated by component/state coordination across source, candidate, selection, and confirmation views, plus the optional assistant-ui conversation path. These are design judgments, not evidence that other UI libraries cannot implement the workflow. See [TypeScript](https://www.typescriptlang.org/docs/handbook/intro.html), [React build-tool guidance](https://react.dev/learn/build-a-react-app-from-scratch), and [assistant-ui custom runtime](https://www.assistant-ui.com/docs/runtimes/custom/overview).
 
-React's documentation generally favors frameworks for common application concerns. A Vite client application leaves routing, data fetching, and state synchronization to us. The proposed local browser application currently has no established server-rendering or public-search requirement; that makes a static frontend with a separately owned local backend a reasonable proposal. It does not remove the need to design reconnection, loading, errors, accessibility, or runtime schema validation. [Vite builds](https://vite.dev/guide/build) produce static assets; their build toolchain need not be the installed application's server runtime.
+React's documentation generally favors frameworks for common application concerns. A Vite client application leaves routing, data fetching, and state synchronization to us. The local browser application currently has no established server-rendering or public-search requirement. The agent therefore selects a static frontend with a separately owned local backend. It does not remove the need to design reconnection, loading, errors, accessibility, or runtime schema validation. [Vite builds](https://vite.dev/guide/build) produce static assets; their build toolchain need not be the installed application's server runtime.
 
-Go is proposed because the current backend primarily coordinates external calls and local state, and because [Go embed](https://pkg.go.dev/embed) supports including built UI assets in the executable. [Go os/exec](https://pkg.go.dev/os/exec) supplies subprocess primitives. This is a packaging and maintenance judgment, not a measured performance advantage. Go still requires a TypeScript/Go contract, a selected SQLite driver, tested shutdown behavior, and any CLI/PDF dependencies. A single application binary does not mean a dependency-free installation. Command cancellation does not automatically terminate every descendant or enforce a sandbox.
+Go is selected at the LLM-Confirmed design level because the current backend primarily coordinates external calls and local state, and because [Go embed](https://pkg.go.dev/embed) supports including built UI assets in the executable. [Go os/exec](https://pkg.go.dev/os/exec) supplies subprocess primitives. This is a packaging and maintenance judgment, not a measured performance advantage. Go still requires a TypeScript/Go contract, a selected SQLite driver, tested shutdown behavior, and any CLI/PDF dependencies. A single application binary does not mean a dependency-free installation. Command cancellation does not automatically terminate every descendant or enforce a sandbox.
 
 | Backend alternative, retaining the browser UI | When it becomes attractive | Cost or evidence to examine |
 |---|---|---|
-| Go — current P-02 proposal | Executable-centered local distribution and explicit backend ownership receive priority, and maintaining Go is acceptable. | Two languages/toolchains; JSON contract synchronization; SQLite build and process-lifecycle verification. |
+| Go — current P-02 design | Executable-centered local distribution and explicit backend ownership receive priority, and maintaining Go is acceptable. | Two languages/toolchains; JSON contract synchronization; SQLite build and process-lifecycle verification. |
 | TypeScript / Node.js — closest alternative | One implementation language and frequent coordinated UI/workflow changes receive priority. Shared types can reduce duplicated declarations. | Runtime validation remains necessary. Packaging, native dependencies, durable jobs, and shutdown still need design. Node supports asynchronous CLI processes and single-executable packaging; user-installed Node is not an unavoidable requirement. |
-| Python | An evaluated Python PDF/OCR library becomes central to source preparation, or Python maintenance expertise provides a concrete advantage. | Extraction is still U-02. Interpreter/native-library packaging and per-platform verification remain necessary; they can be bundled rather than imposed on users. |
+| Python | An evaluated Python PDF/OCR library becomes central to source preparation, or Python maintenance expertise provides a concrete advantage. | Extraction fidelity remains EV-02. Interpreter/native-library packaging and per-platform verification remain necessary; they can be bundled rather than imposed on users. |
 | Rust | Native components or team expertise justify it within the required local application. | Ownership/memory safety does not implement CLI isolation or Apply recovery. Current requirements do not demonstrate a need for this additional design/maintenance commitment. |
 
 Primary capability references: [Node child processes](https://nodejs.org/api/child_process.html), [Node single-executable applications](https://nodejs.org/api/single-executable-applications.html), [PyInstaller operating model](https://pyinstaller.org/en/stable/operating-mode.html), and [Rust ownership](https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html). Relative development effort and suitability above are our inferences. No project benchmark or packaging test was run.
@@ -62,7 +66,7 @@ Frontend alternatives are a separate decision. Vue or Svelte can be assessed aga
 
 The user supplied [GoogleChrome/modern-web-guidance-src](https://github.com/GoogleChrome/modern-web-guidance-src). It is the source repository for authoring and evaluating coding-agent guidance. The consumption repository is [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance). Treat it as a frontend development reference, not an application framework, backend choice, or runtime dependency. Its authoring environment is not a requirement for app users.
 
-**Proposed use:** consult relevant browser-platform guides when detailed screen implementation is authorized. The guidance can inform React-generated HTML/CSS/browser behavior. Adapt examples to React lifecycle and DOM ownership. It does not define React application state, CLI permissions, storage authority, or Apply recovery.
+**LLM-Confirmed reference use:** consult relevant browser-platform guides when detailed screen implementation is authorized. The guidance can inform React-generated HTML/CSS/browser behavior. Adapt examples to React lifecycle and DOM ownership. It does not define React application state, CLI permissions, storage authority, or Apply recovery.
 
 | Project use | Relevant guide | Limit |
 |---|---|---|
@@ -73,24 +77,27 @@ The user supplied [GoogleChrome/modern-web-guidance-src](https://github.com/Goog
 | Job and review status | [Progress](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/ui-components/progress.md) | Domain rules still distinguish processing, review, and successful Apply. |
 | Large review collections | [Break up long tasks](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/performance/break-up-long-tasks.md) | Frontend responsiveness and model-call concurrency are separate concerns. |
 
-The guidance uses Baseline Widely available by default and supports fallbacks for less widely available features. Choose our supported browser/version matrix under U-06 and validate those paths; macOS alone does not establish Safari/Chrome equivalence. See the [official compatibility policy](https://developer.chrome.com/blog/cross-browser-by-default). Built-in AI guidance does not change the selected CLI routes. Upstream evaluations do not validate this application's source fidelity, accessibility, or recovery. Installation and adoption as a project skill have not occurred.
+The guidance uses Baseline Widely available by default and supports fallbacks for less widely available features. Resolve the user support scope and verify the browser/version matrix under EV-06. macOS alone does not establish Safari/Chrome equivalence. See the [official compatibility policy](https://developer.chrome.com/blog/cross-browser-by-default). Built-in AI guidance does not change the selected CLI routes. Upstream evaluations do not validate this application's source fidelity, accessibility, or recovery. Installation and adoption as a project skill have not occurred.
 
 ## Local inventory
 
-These locations are **Proposed by us**, not installed paths or newly created files. The user selects the existing paper workspace location; the app does not move it into app support storage.
+**LLM-Confirmed path authority:** use the locations below for the non-sandboxed local application design. Resolve the user Library directory through platform-aware APIs rather than assuming a particular home path. One configured workspace root contains the user-selected paper directories; the app does not move them into app support storage. These are design paths, not newly created files.
 
-| Location or category | Proposed content and ownership |
+| Location or category | LLM-Confirmed content and ownership |
 |---|---|
-| Application binary | Go backend with embedded static frontend. The launcher opens the local browser. Installation destination is U-06. |
+| Application binary | Go backend with embedded static frontend. The launcher opens the local browser. Distribution and installation profile remain LLM-Proposed. |
 | User-installed CLI tools | Codex CLI and Claude Code, discovered by configured binary path or PATH. Availability is checked without reading credentials. |
-| `~/Library/Application Support/Paper-EaTER-PANnel/settings.json` | Versioned app preferences, configured workspace roots, CLI paths, and non-secret route settings. |
+| `~/Library/Application Support/Paper-EaTER-PANnel/settings.json` | Versioned app preferences, one configured workspace root, CLI paths, and non-secret route settings. |
 | `~/Library/Application Support/Paper-EaTER-PANnel/app.sqlite` | Jobs, leases, app sessions, and derived paper/review indexes. Backend is the writer. |
-| `~/Library/Logs/Paper-EaTER-PANnel/` | Redacted diagnostic logs: failures, timing, and recovery observations. Exact rotation/deletion policy is U-04. |
+| `~/Library/Logs/Paper-EaTER-PANnel/` | Redacted diagnostic logs: failures, timing, and recovery observations. Rotation/deletion policy remains Proposed for human review. |
 | `~/Library/Caches/Paper-EaTER-PANnel/` | Reconstructible display assets only. Source evidence, accepted revisions, and uncommitted operation evidence do not belong here. |
-| User-selected paper workspace | Accepted source, call results, current result, review history, and proposed per-call work artifacts listed below. |
+| User-selected paper workspace | Accepted source, call results, current result, review history, and the per-call work artifacts listed below. |
+| `<workspace-root>/.paper-eater-quarantine/<operation-id>/` | Reserved removal staging/retention governed by the deletion intent. Excluded from paper discovery and automatic cleanup. Reject an existing unmanaged collision; default removal disposition remains H-02. |
 | Credentials | Existing CLI-managed authentication. No copied token store, credential inspection, or paper-level secret fields. |
 
 Transient request buffers and subprocess pipes are memory state. Staging needed for an incomplete call or Apply is recovery evidence, not automatically a disposable temporary file. A retained source screenshot is also not a cache merely because it can be displayed again.
+
+A paper ID resolves to a path beneath the configured root. The backend rejects traversal and unauthorized symlink resolution. A changed source/base fingerprint blocks use as the approved input or revision and blocks publication against that base. It does not forbid scoped, read-only recovery inspection: expose the changed bytes as quarantined evidence with their own observed digest, under the same path and untrusted-content controls. Do not overwrite the approved identity or silently adopt the changed file. A configuration edit does not silently adopt a second root or move papers. App support, logs, and reconstructible caches remain separate from portable paper history. Apple's [filesystem guidance](https://developer.apple.com/library/archive/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html) supports this directory-purpose split; it does not validate this application's path checks.
 
 ## Accepted per-paper layout and formats
 
@@ -100,7 +107,7 @@ Transient request buffers and subprocess pipes are memory state. Staging needed 
 |---|---|
 | `source/` | Original input PDF and source evidence. |
 | `runs/<run-id>/calls/<call-id>/result/` | Independently retained call results. Incoming candidates remain separate from the current document. |
-| `current/` | Current approved result. The exact revision/snapshot mechanism is still a proposal. |
+| `current/` | Current approved result. Its accepted purpose is unchanged; the revision mechanism below is LLM-Confirmed. |
 | `review/` | Review proposals and decision/application history. |
 | `manifest.json` | Stable paper identifiers and path mappings. |
 | `run.json` | Run scope, configuration, and status. |
@@ -114,7 +121,7 @@ The common result layout includes these formats:
 | Result entry | Accepted content and boundary |
 |---|---|
 | `<paper-name>.md` | Whole-paper document beginning with the title. |
-| `document.json` | Section and paragraph hierarchy, stable element IDs, source mapping, relationships, and uncertainty. Exact fields remain open. |
+| `document.json` | Section and paragraph hierarchy, stable element IDs, source mapping, relationships, and uncertainty. Shared field definitions are maintained in [contracts](contracts.md). |
 | `bibliography.json`, `citation.bib` | Bibliographic fields and evidence; BibTeX is generated from confirmed bibliographic information. |
 | `sections/<section-id>.md` | Section text with individually addressable paragraphs. Separate files for each paragraph are not the default. |
 | `figures/<figure-id>/` | Figure image, `caption.md`, and `figure.json`. Preserve original image formats where feasible; rendered PDF regions use PNG. |
@@ -127,13 +134,15 @@ Approval records identify the selected run/call, result revision, element scope,
 
 ### Proposed additions to the accepted layout
 
-| Entry | Proposal and purpose |
+Historical anchor retained. These P-04/P-05/P-06 additions are now **LLM-Confirmed**. Shared identities, timestamps, digests, schema versions, and coordinate references use [contracts](contracts.md), rather than independent definitions here.
+
+| Entry | Engineering design and purpose |
 |---|---|
 | Per-call `input-manifest.json` | P-04: exact input paths, source hashes, page/region references, prompt/schema versions, approved call scope, and CLI capability snapshot. |
-| Per-call `work/` | P-04: isolated candidate work and staged artifacts. Successful collection creates the retained `result/`; incomplete work remains identifiable. |
+| Per-call `work/` | P-04: separate candidate work and staged artifacts; filesystem isolation remains unverified. Successful collection creates the retained `result/`; incomplete work remains identifiable. |
 | Per-call `events.jsonl` and `stderr.log` | P-04: provider event envelope and redacted diagnostics. Preserve unknown event types; exclude credentials and auth headers. |
 | `current/revisions/<revision-id>/` | P-06: immutable, validated result revisions. The common result layout is stored inside each revision. |
-| `manifest.json` active-revision reference | P-06: identifies the active result revision using stable IDs and relative paths. Its exact schema is proposed. |
+| `manifest.json` active-revision reference | P-06: identifies the active result revision using stable IDs and relative paths. Use the shared contract schema. |
 | `review/responses/<response-id>.json` | P-05/P-06: immutable response payload referenced by a durable review event. |
 | `review/apply/<apply-id>.json` | P-06: immutable intent containing approval reference, base/target revision, staged hashes, and proposed path changes; events record subsequent outcomes. |
 
@@ -141,7 +150,7 @@ These additions refine the [proposed revision contract](../design-status.md#revi
 
 ## Separate state, history, logs, and caches
 
-**Proposed by us (P-05):** assign one authority to each fact. A derived copy can lag its source, but must identify the last indexed event or revision.
+**LLM-Confirmed (P-05):** assign one authority to each fact. A derived copy can lag its source, but must identify the last indexed event or revision.
 
 | Purpose | Authority and writer | Recovery boundary |
 |---|---|---|
@@ -153,79 +162,167 @@ These additions refine the [proposed revision contract](../design-status.md#revi
 
 For a review response, first write and sync its immutable payload, then append and sync the referencing JSONL event. Only then acknowledge the response as saved to the UI. A crash before the event leaves an unacknowledged orphan payload. A crash after the event can leave the database index behind; replay catches it up.
 
-Event IDs and client request IDs support duplicate detection after a lost acknowledgment. Recovery must detect an incomplete final JSONL record and avoid treating it as a committed response. Exact filesystem sync and repair behavior remains U-04; this sequence is a design proposal, not a proven durability guarantee.
+Event IDs and client request IDs support duplicate detection after a lost acknowledgment. Recovery must detect an incomplete final JSONL record and avoid treating it as a committed response. Preserve a damaged final fragment separately before repairing an incomplete JSONL tail. Stop replay on corruption in the middle; do not skip unknown missing history. The protocol is LLM-Confirmed; actual filesystem sync, recovery, and fault behavior remain EV-04.
 
 ## Optional SQL database investigation
 
-The earlier optional-SQL investigation now has a concrete **Proposed by us** choice, P-05: files plus database-owned operational state. File-only storage and files plus a wholly rebuildable database remain alternatives, but are not the active draft. SQLite is not yet user-confirmed or instantiated.
+Historical anchor retained. P-05 is **LLM-Confirmed**: files own domain history; SQLite owns operational state and derived indexes. File-only storage and files plus a wholly rebuildable DB remain alternatives. The entire SQLite database is not disposable. No database has been created.
 
-| Logical table group | Proposed role |
+| Logical table group | Authority and role |
 |---|---|
-| Jobs and call attempts | Approved execution references, queue/dispatch state, and attempt identity. Observed process outcomes reference authoritative per-call provenance; any indexed outcome is a derived copy. |
-| Leases and app sessions | Single-instance coordination, active process ownership, and reconnectable app state. A lease does not prove that a process is alive. |
-| Paper / review indexes | Searchable projections of manifests, revisions, items, responses, and review summaries. These tables are derived. |
-| Schema metadata | Schema version, migration record, and per-paper index watermark. Exact SQL columns and driver remain U-03. |
+| Jobs and call attempts | Approved execution references, queue/dispatch state, and attempt identity. Observed process outcomes refer to authoritative per-call provenance. |
+| Leases and app sessions | Process ownership and reconnectable app state. A lease does not prove a process is alive after restart. |
+| Paper / review indexes | Derived projections of manifests, revisions, responses, and summaries. Rebuild with an event watermark; do not overwrite operational records. |
+| Schema metadata | Schema version, ordered migration history, compatibility range, and projection watermark. Shared identities follow [contracts](contracts.md). |
 
-Propose a single serialized database writer and short transactions. Do not hold a database transaction across CLI execution or filesystem work. Paper-file durability and index updates use explicit intent/outcome records; they do not pretend to share one commit.
+### Connection and driver design
 
-Propose explicit `PRAGMA journal_mode=DELETE` and `PRAGMA synchronous=EXTRA` on the writer connection, then read back the effective values. SQLite documents one writer at a time; EXTRA adds directory synchronization after journal removal in DELETE mode. These settings do not establish cross-store durability or a filesystem guarantee for this app. See [SQLite transactions](https://sqlite.org/lang_transaction.html) and [synchronous](https://www.sqlite.org/pragma.html#pragma_synchronous).
+**LLM-Confirmed:** use one serialized writer service with one dedicated physical connection. The Go `database/sql` handle is a pool; an unrestricted handle is not the promised single writer. Set writer pool capacity to one, keep statements/transactions short, and route all writes through this service. Any later read pool must be bounded and separately configured. See [Go database/sql](https://pkg.go.dev/database/sql#DB.SetMaxOpenConns).
 
-Back up operational SQLite state using a consistent database backup or a verified quiescent-copy procedure. A live `.db` file copy is not the backup design. Coordinate the database snapshot with paper event/revision watermarks and settings; define which jobs restore as interrupted. See [SQLite backup API](https://www.sqlite.org/backup.html). Cross-store backup, restore, and deletion behavior remains U-04.
+The service sets and checks `journal_mode=DELETE`, `synchronous=EXTRA`, and `foreign_keys=ON` on each newly opened writer connection before accepting writes. Use an application-owned DSN and bound SQL parameters; the browser cannot supply DSN or PRAGMA text. Do not hold DB transactions across CLI work or file publication. SQLite supports one simultaneous writer, and EXTRA adds journal-directory synchronization in DELETE mode. These choices do not prove cross-store or hardware durability. See [transactions](https://www.sqlite.org/lang_transaction.html) and [PRAGMAs](https://www.sqlite.org/pragma.html).
 
-For Apply, persist the frozen approval and intent, validate and sync the staged revision, then publish its active-revision reference and record the observed outcome. Naming operations require their own recoverable steps. A partial content/rename outcome must remain visible; it cannot be relabeled as complete. See [architecture](architecture.md) for the full P-06 sequence.
+| Driver | Status and rationale | Remaining evidence |
+|---|---|---|
+| `modernc.org/sqlite` | **LLM-Proposed first candidate.** Its CGo-free driver, documented Darwin arm64/amd64 support, and backup primitives fit the Go packaging direction. | Pin an exact release and its matching `modernc.org/libc` dependency; verify connection setup, cancellation, backup access, binary size, and supported platform builds. |
+| `github.com/mattn/go-sqlite3` | **LLM-Proposed alternative.** It exposes `SQLiteConn.Backup` and uses SQLite through CGO. | Requires a C compiler/CGO build path. Establish linking and cross-build implications before substitution. |
+
+The driver docs identify BSD-3-Clause for modernc and MIT for mattn, with separate SQLite source provenance. These are inventory labels, not a legal compatibility conclusion. Sources: [modernc driver](https://pkg.go.dev/modernc.org/sqlite), [mattn build requirements](https://github.com/mattn/go-sqlite3), and [mattn backup API](https://pkg.go.dev/github.com/mattn/go-sqlite3#SQLiteConn.Backup). Exact version/build selection and observed behavior remain **Unresolved, EV-03**; source documentation is not a project test.
+
+### Backup, migration, and publication
+
+**LLM-Confirmed backup protocol:** hold a coordinated dispatch/publication/mutation/deletion/rename barrier for the entire backup. First acquire the scheduler's claim-to-spawn gate. Settle every pre-barrier dispatch claim with observed launch or no-launch evidence, or mark it `execution_unknown`; no claim may spawn after the barrier is established. Drain the writer and in-progress canonical publication steps before selecting a backup generation. Existing CLI work may continue only in verified isolated staging outside the captured artifact set. If containment cannot be established, wait, use an explicitly authorized stop, or refuse the backup rather than claim consistency.
+
+Capture settings, the consistent SQLite snapshot, included paper event watermarks/byte boundaries, active revisions, referenced immutable artifacts, and deletion/locator bookkeeping. Exclude mutable staging, or label a separately captured incomplete-work snapshot. Copy and validate every captured file before publishing the backup manifest with its digests. Keep the barrier through all copies and successful manifest validation/publication; a fixed file list alone does not permit release. This prevents deletion or rename from invalidating a file while backup copies it. On failure, mark the backup incomplete, preserve the previous valid backup, and release the barrier only after the failed operation has settled.
+
+Use SQLite's backup API or an explicitly verified quiescent-copy path. Do not copy a live `.db` file without a consistency mechanism. SQLite's [backup API](https://www.sqlite.org/backup.html) supplies a database snapshot; the barrier and manifest supply our cross-store coordination. During the barrier, the UI reports maintenance. Newly submitted mutations receive a retryable maintenance result and no saved acknowledgement. Read-only inspection may continue if it cannot change captured state.
+
+Restore into a separate destination. Verify digests, schemas, event boundaries, deletion records, and referenced revisions before switching the app to it. Fence dispatch for **every restored nonterminal job, including `queued`**: execution after the snapshot is unverified, so even a snapshot's queued call may have run later. Retain the snapshot state as evidence and require reconciliation plus an explicit authorized continuation decision. A restored lease cannot resurrect a process. Rebuild derived indexes after restoring authorities, honoring deletion tombstones. Never automatically launch or rerun a restored nonterminal model call.
+
+**LLM-Confirmed migration protocol:** enter maintenance mode, stop new writes/dispatch, check app/DB/paper-schema compatibility, and capture a validated backup before mutation. Apply ordered DB migrations in transactions with checksums and a recorded target version. Stage any paper-format conversion separately and publish it through recoverable file intents. A newer unsupported schema opens without writes or stops with an explanation. Do not silently downgrade or erase the previous usable generation. The specific SQL migrations and filesystem crash evidence remain EV-03/EV-04.
+
+**LLM-Confirmed Apply order:** persist the exact approval and intent; prepare immutable content and its internal names; validate/sync the staged revision; complete approved external naming operations first; publish the manifest active-revision pointer last; then append/sync the terminal outcome. Record actual paths after each external operation. If a step fails, retain protection and report partial or unknown state. See [architecture](architecture.md) for recovery branches. Unchanged content can still require new provenance/summary references; skip publication only when the approved content, names, and required metadata are all unchanged.
+
+Manual deletion remains Confirmed. Dependency handling, destructive-recovery choices, backup destination, and log/cache removal policy remain **Proposed**, H-02. Before any dependent deletion, show affected revisions, references, active jobs, and backups. Do not turn stale leases, old outputs, or orphaned recovery evidence into automatic cleanup authority. Encryption threat model and key recovery remain **Unresolved**, H-06.
+
+### Manual-deletion bookkeeping
+
+**LLM-Confirmed mechanism:** support exact-scoped quarantine and purge intents with distinct observed outcomes. The preview states the selected disposition and affected references. Quarantine retains recoverable bytes and must not be described as permanent erasure. Purge requires explicit authorization for its targets and dependency effects. One approval may authorize both quarantine staging and purge; do not require another confirmation for the same already approved scope. There is no automatic purge, cascade, rollback, or removal from existing backups.
+
+**LLM-Proposed default, H-02:** ordinary removal retains targets in managed quarantine on the same filesystem; permanent purge is a distinct choice. This recoverability/default interaction remains a human policy proposal. The mechanism below does not select it on the user's behalf.
+
+| Phase | Required durable record and permitted action |
+|---|---|
+| Scope | Bind the user's approval to target identities, current digests/paths, the disposition of affected references, and whether the operation is removal or permanent purge. Stop if dependency treatment is unresolved or the approved targets change. Do not infer extra deletions from a parent-folder selection. |
+| Gate / intent | Serialize affected paper mutations and fence dispatch, Apply, rename, and backup. Wait for active users of a target or obtain an authorized stop. Persist the intent and approval reference before moving anything. A backup already holding its barrier delays deletion until backup completes. |
+| Quarantine | Use a reserved, backend-managed quarantine area beneath the configured workspace root. Reject a conflicting unmanaged directory or cross-filesystem operation. Record each source/destination and operation ID, then move only approved targets without overwriting a destination. Record and sync observed progress after each operation. |
+| Verify / tombstone | Check actual absence at every original location and identity/digest at each quarantine destination. Persist a terminal `quarantined` tombstone and outcome before acknowledging removal. Preserve reference history with explicit removed/missing status. This outcome is distinct from `purged`. |
+| Replay / reconciliation | Apply tombstones when rebuilding derived indexes and exclude quarantine from ordinary discovery. After interruption, compare both locations and recorded identities. Reconcile already observed moves; if evidence is incomplete or targets changed, retain a recovery-required state. Do not silently continue new moves or resurrect a deleted entry from an older event. |
+| Explicit purge | Use the approved intent and the same gates. If the original scope authorized only quarantine, obtain an explicit purge decision for a new intent. Otherwise retain the existing authorization. Record per-target removal progress and verify actual absence before a terminal `purged` tombstone. Report partial or unknown outcomes; do not claim secure erasure. |
+
+For removal inside a retained paper, the paper's review history owns the intent, approval, progress, and terminal tombstone. Keep these records outside the selected removal targets. For whole-paper removal, move that full domain history with the paper into quarantine. Before the move, persist an app-level operational locator/intent; afterward retain a minimal operational tombstone outside the paper in SQLite. It records operation/paper identity, approved scope reference, old/quarantine locator, and observed disposition, not a replacement copy of document content or full domain history.
+
+Whole-paper purge can remove the quarantined domain history only when that history is explicitly within the user's approved purge scope. The minimal operational tombstone remains so ordinary scans and index rebuilds do not recreate the paper. Its later removal is another explicit H-02 decision, not a cache cleanup. Backup manifests include the relevant operational tombstones and captured domain records; restore uses the state of that backup and must not pretend to include deletions made after its snapshot. Restoring removed data therefore requires the explicit restore scope and reconciliation already described above.
 
 ## CLI adapter and runtime evidence
 
-**Observed local evidence, 2026-11-16:** version/help commands reported Codex CLI `0.169.0` and Claude Code `2.1.325`. These are observed versions, not supported-version pins. No model call, login, credential inspection, or project integration test was performed. Codex help emitted a PATH-alias permission warning but still returned help.
+**Observed local evidence, 2026-11-16:** help/version commands reported Codex CLI `0.169.0` and Claude Code `2.1.325`. These are observations, not supported-version pins. No model call, login, credential inspection, or integration test was performed. Codex help emitted a PATH-alias permission warning but returned help. The evidence below documents available primitives; it does not confer Confirmed product status.
 
-| Route | Documented / locally observed capability evidence | Unverified project behavior |
+| Capability | Codex CLI evidence | Claude Code evidence |
 |---|---|---|
-| Codex CLI | Local help and official docs show `exec`, `--json` JSONL events, `--output-schema`, `-o` final output, `--image`, and explicit session-ID resume. | Model access, source completeness, output fidelity, cancellation durability, and a restricted launch profile. Direct PDF attachment was not established. |
-| Claude Code | Local help and official docs show `-p`, JSON/stream-json, `--json-schema`, explicit resume, `--restricted`, and `--safe-mode`. | Exact combined launch behavior, inherited policy effects, source completeness, and artifact handling. |
+| Noninteractive execution | `exec`; prompt stdin; JSONL with `--json`. | `-p`; text/JSON/stream-json, with `--verbose` for the documented stream workflow. |
+| Final result structure | `--output-schema` and `-o` final message. | `--json-schema`; structured payload can be absent. |
+| Source access | `--image` confirmed by help. Direct PDF attachment not established. | Read supports images/PDFs; images can be resized and PDF ranges can require `pdftoppm`. |
+| Permissions | Read-only default; sandbox/profile controls have distinct precedence. Other tool surfaces need separate controls. | `--restricted`, `--safe-mode`, tool restrictions, and `--permission-prompts none` are documented. Managed policy remains applicable. |
+| Resume / cancellation | Explicit session-ID resume; complete signal/child-process behavior remains unverified. | Explicit resume; SIGTERM can leave an unfinished turn. It is not equivalent to a successful result. |
 
-Codex runs read-only by default. Permission profiles and legacy sandbox settings do not compose; MCP and other external tool surfaces have separate controls. Working directory selection alone is not an isolation contract. Sources: [noninteractive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [command reference](https://learn.chatgpt.com/docs/developer-commands?surface=cli), and [permissions](https://learn.chatgpt.com/docs/permissions).
+Sources: Codex [noninteractive mode](https://learn.chatgpt.com/docs/non-interactive-mode), [commands](https://learn.chatgpt.com/docs/developer-commands?surface=cli), and [permissions](https://learn.chatgpt.com/docs/permissions); Claude [CLI reference](https://code.claude.com/docs/en/cli-reference), [programmatic execution](https://code.claude.com/docs/en/headless), [Read](https://code.claude.com/docs/en/tools-reference#read-tool-behavior), and [sandbox scope](https://code.claude.com/docs/en/sandboxing).
 
-Claude `--restricted` confines built-in file tools to working directories; `--safe-mode` disables customizations while preserving normal authentication. Managed policy still applies. Bash sandboxing does not cover every tool or integration. Sources: [CLI reference](https://code.claude.com/docs/en/cli-reference) and [sandboxing](https://code.claude.com/docs/en/sandboxing).
+### Versioned route-profile candidates
 
-Claude `--bare` does not use OAuth/keychain login, so it is not the proposed subscription-auth default. `--permission-prompts none` denies unresolved prompts. Structured output can be absent; inspect the final result as well as exit status. SIGTERM leaves an unfinished turn; SIGINT and resume have different semantics. Source: [programmatic execution](https://code.claude.com/docs/en/headless).
+**LLM-Confirmed contract:** a route profile freezes executable/version capabilities, input manifest, permitted tools/paths, environment policy, output schema, session behavior, and cancellation strategy. Require a verified supported profile before enabling execution. Reject unsupported flags, unavailable required tools, or broader effective access; do not silently relax permissions. One call receives only the approved paper/scope. Fields use [contracts](contracts.md).
 
-Claude Read supports images and PDFs. Images may be resized; PDF page-range reads depend on `pdftoppm`, and pages are bounded per read. This does not demonstrate source fidelity for the project. Source: [Read tool behavior](https://code.claude.com/docs/en/tools-reference#read-tool-behavior). Packaging this dependency remains U-02/U-06.
+Immediately before spawning, within the scheduler's claim-to-spawn gate, revalidate the executable identity/version, input digests and resolved paths, and the effective profile against the frozen approval. A successful enqueue-time check is insufficient. Changed binary capabilities, model/account selection, approved scope, or effective permissions block dispatch until the affected approval/profile is reconciled. Use supported non-secret account metadata when available; if account equivalence cannot be established, require explicit account/profile confirmation rather than inspecting credentials. Routine credential renewal for the same approved account is not a scope change. Never persist credentials or their hashes as identity or freshness evidence.
+
+| Profile candidate | LLM-Proposed execution mode | Gate still Unresolved (EV-01) |
+|---|---|---|
+| Codex candidate reader | Fresh `exec` session; prepared text/images; schema-constrained final response collected by Go; read-only source access; no agent-owned current/result publication. Disable unrelated integrations in the effective profile. | Verify settings precedence, allowed reads, denied writes, tool surfaces, complete inputs, and interruption outcomes. No assumed all-purpose PDF flag or approved escalation. |
+| Claude candidate reader | Fresh print session; prepared source files; Read-only tool availability; restricted/customization-disabled profile preserving CLI-managed login; no unresolved permission prompts. Go collects and publishes the result. | Verify the combination of documented restrictions, managed settings, source access, output shape, and process cleanup. This table is not an executable flag recipe. |
+
+Claude `--bare` does not use OAuth/keychain login, so it is not the subscription-auth profile. Working directory selection and separate processes do not establish isolation for either route. CLI-managed credentials remain separate; environment filtering must preserve the chosen auth path without copying secrets into manifests or logs.
 
 ### Proposed Go adapter contract
+
+Historical anchor retained. The following adapter contract is **LLM-Confirmed**; the profile candidates above remain LLM-Proposed.
 
 | Operation | P-02/P-04 contract |
 |---|---|
 | Probe | Report binary/version/capabilities without treating availability as successful authentication. |
-| Prepare | Freeze run/call ID, model route, input manifest, prompt/schema versions, approval reference, staging path, and permission profile. |
-| Start | Launch argv directly with controlled environment and stdin; do not construct a shell command from user text. Start a fresh session for each independent call. |
-| Observe | Consume stdout and stderr separately. Normalize lifecycle events and preserve provider types, session ID, and raw payload references. |
-| Collect | Validate final event, exit status, schema, artifact presence, and permitted paths. Missing output, observable failure, and semantic disagreement remain distinct. |
-| Cancel / resume | Track process ownership, request interruption, and bound escalation. Resume only the recorded provider session; never silently turn recovery into another independent call. |
+| Prepare | Freeze approved run/call scope, input and schema references, route profile, and staging destination. Resolve all paths before launch and validate output paths again before publication. |
+| Start | Revalidate executable, inputs, and effective profile immediately before spawn under the dispatch gate. Launch argv directly with controlled environment and stdin. Do not interpolate a shell command. Use a fresh session for each independent call. |
+| Observe | Drain stdout and stderr concurrently into bounded collectors. Preserve provider event types/session identity, with credential redaction before persistence. Report unsupported or oversized events without silently losing required evidence. |
+| Collect | Check final event, exit status, schema, artifact presence, and source/scope references independently. Classify launch/auth/permission/process failure, missing result, invalid structure, and content disagreement separately. |
+| Cancel / resume | Persist stop intent, signal the tracked process group under the authorized stop, drain and wait, then record the observed outcome. Resume only the recorded session through a verified profile; recovery is not an extra independent call. |
 
-The proposed contract gives candidate-producing processes no write permission to the active document. The backend Apply service owns canonical publication. Before enabling route execution, require a verified input and permission profile; an unsupported profile must not launch with broader access. Exact executable permissions, child-process cleanup, symlink/path enforcement, input limits, and cancellation behavior remain U-01. Do not silently add replacement calls, paid API fallback, or new model routes.
+The backend Apply service alone publishes current content. A candidate process never receives that authority. A nonzero exit, a valid schema, or a stream ending is insufficient on its own to establish scientific correctness or complete output. Unknown remote work after local termination stays unknown. Go [CommandContext](https://pkg.go.dev/os/exec#CommandContext) kills its Process by default and leaves WaitDelay unset; the adapter needs an explicit lifecycle policy rather than relying on that default for descendant cleanup.
 
 ### PDF display and extraction boundary
 
-P-08 proposes PDF.js for source display, page navigation, and region overlays. Its text API normalizes whitespace, and its structure tree can be absent. It therefore does not establish the required lossless document-extraction contract. See [PDFPageProxy](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html).
+**LLM-Confirmed:** PDF.js displays source pages and region overlays using a matching library/worker version. It is not the authoritative extraction layer. Its text API normalizes whitespace and its structure tree may be absent. Sources: [PDFPageProxy](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html) and [PDF.js FAQ](https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions).
 
-Use matching PDF.js library and worker versions in a future build. See the [PDF.js FAQ](https://github.com/mozilla/pdf.js/wiki/Frequently-Asked-Questions). Backend text extraction, reading order, table/equation mapping, crop fidelity, and conditional OCR remain an unfilled proposal, U-02. Do not add a Python dependency or OCR engine without resolving that evidence.
+**LLM-Proposed extraction pipeline:** preserve original bytes, use native text first, collect coordinate evidence, and render source regions for comparison. Use the shared [source/region and raw-versus-normalized contracts](contracts.md); do not define a second coordinate system here.
+
+| Stage | Candidate tool and retained evidence | Limit and gate |
+|---|---|---|
+| Native text and layout | Poppler `pdftotext -layout` plus `-bbox-layout` outputs; retain each raw output and invocation/version. | Physical layout is best effort. Reading order, encodings, hyphens, and whitespace can change; no normalization may replace retained raw evidence. |
+| Source image | Poppler `pdftoppm` PNG rendering with recorded page, box, rotation, resolution, and crop transform. Optional `pdfimages` can retain embedded assets. | An embedded image need not be a complete figure. Raster crop/coordinate fidelity needs fixtures. |
+| Conditional OCR | Tesseract TSV/hOCR sidecar for a page/region with absent or unusable native text, or explicit user request. Retain language/model data and OCR reason. | OCR supplements source/native extraction; it never silently replaces them. Confidence is not correctness, and table/equation structure is not established. |
+| Structural mapping | Go orchestration assembles referenced evidence for selected CLI processing and later review. | General table/math extraction, multi-column order, caption association, and completeness remain EV-02. |
+
+Poppler's developer manual documents best-effort layout and block/line/word boxes. Direct upstream source access failed in this review; the [pdftotext manual hosted by Debian](https://manpages.debian.org/unstable/poppler-utils/pdftotext.1.en.html) and [pdftoppm manual](https://manpages.debian.org/unstable/poppler-utils/pdftoppm.1.en.html) supply the tool documentation. Tesseract documents [TSV/hOCR output](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html) and [table-recognition limitations](https://tesseract-ocr.github.io/tessdoc/ImproveQuality.html).
+
+**Observed host evidence, 2026-11-17:** the Codex-provided environment exposes `pdftoppm 26.05.0` help; `pdftotext`, `pdfimages`, and `tesseract` were not found on PATH. No source PDF was processed. A Codex-managed helper path is not an installed dependency of this application. Exact extractor versions, packaging, OCR triggers beyond explicit absence, and fidelity remain Unresolved. No Python runtime is introduced by this candidate pipeline.
 
 ## Installation and lifecycle evidence still needed
 
-P-08 proposes a Go executable with embedded frontend assets. The user runs the local backend and opens its browser UI. Selected CLIs remain separately installed and authenticated. A separate desktop shell is not required by this draft. Exact install location, supported versions, signing, and update mechanism remain U-06.
+### Distribution and compatibility profile
 
-P-07 proposes loopback binding, a per-launch token, accepted-Origin checks, and backend validation of paper IDs and resolved paths. Browser requests cannot supply unrestricted filesystem paths or command strings. Authentication remains CLI-managed. See [architecture](architecture.md) for transport and access boundaries.
+**LLM-Proposed:** distribute an executable/launcher bundle containing the Go application and embedded UI assets. Consider signing and notarization for distribution; do not select a desktop shell or automatic updater. Keep user-managed CLIs external. PDF/OCR utilities may be external prerequisites initially; bundling remains a separate dependency/license and platform review. Apple documents the [notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution); no signed package or notarization was produced.
 
-| Unresolved ID | Unfilled part and reason | Evidence required before implementation |
+**LLM-Confirmed version contract:** record app build, Go toolchain, frontend lockfile digest, SQLite driver/core, CLI profile/version, PDF renderer/extractor, and OCR language-data versions in a support manifest. Installed versions and upstream latest versions do not become support pins automatically. Compatibility checks run before opening writable state. No automatic upgrade of tools or paper formats is inferred.
+
+Tesseract's [license](https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE) identifies Apache-2.0. Exact Poppler release/dependency license notices were not retrieved from the blocked upstream source and remain a packaging evidence gap. Maintain an inventory of all shipped code, data, and notices; do not infer distribution permission from a tool being separately executable. This is an evidence inventory, not a legal conclusion.
+
+The user's macOS/CPU/browser support, installation/startup experience, and default close/quit behavior remain **Proposed**, H-03. Destructive recovery/deletion and backup destination remain H-02. Encryption expectations remain **Unresolved**, H-06. Exact platform builds, CLI compatibility, and source fidelity are unobserved evidence, not choices that documentation alone can prove. App removal does not delete the operational database or user workspace automatically.
+
+### Resource and lifecycle controls
+
+**LLM-Confirmed:** separate approved call count from active concurrency. Use bounded dispatch, streams, retained-event buffers, and reconnect delivery. Preserve authoritative events even when UI progress is coalesced. Buffer overflow, disk exhaustion, or unavailable durable storage must produce a visible interrupted/error outcome; do not acknowledge unsaved work or erase retained evidence. Browser closure does not terminate backend jobs.
+
+The initial profile below is **LLM-Proposed**, H-05. Account/model choices, waiting tolerance, and preferred concurrency still require user judgment. Numeric candidates do not establish measured limits or account entitlement.
+
+| Setting | LLM-Proposed initial candidate | Remaining evidence |
 |---|---|---|
-| U-01 | CLI launch, input, isolation, and cancellation are documented only in parts. | Verify exact flags with fixtures; demonstrate allowed source access, blocked current writes, complete input delivery, and child-process termination. |
-| U-02 | Extraction/OCR fidelity has no selected implementation. | Define preservation criteria and compare text, reading order, tables, equations, crops, and scanned-page handling when evaluations are authorized. |
-| U-03 | SQLite driver/version/build are not selected. | Compare Go integration and packaging implications; specify supported versions, schema constraints, migration procedure, and checked PRAGMA behavior. |
-| U-04 | Crash durability, rename recovery, backup, and deletion span stores. | Verify Darwin file/directory synchronization, pointer publication, incomplete JSONL recovery, disk exhaustion, restore, and explicit deletion behavior. |
-| U-05 | Cross-run vote grouping and unavailable query-1 fallback remain incomplete. | Define cohort identity and fallback evidence without changing accepted strict-majority or user-choice rules. |
-| U-06 | Distribution, minimum macOS, architectures, signing, and licenses are unselected. | Produce a dependency/license inventory and installation/update matrix, including optional PDF tools. |
-| U-07 | Resource measurements and defaults do not exist. | Measure memory, disk, rendering, CLI concurrency, startup, and interruption behavior when implementation/evaluation is authorized. |
+| Active model-call concurrency | 1 globally, configurable independently from the approved 1/3/5 total. | Parallel throughput and account/resource effects remain EV-07. |
+| Automatic model retries | 0; no automatic paid fallback. | Any future retry policy requires explicit scope and provenance; no extra call is inferred from a process error. |
+| Model-call deadline | No universal hard deadline. Expose an optional per-plan deadline and stalled-progress warning. | Different calls/routes need measurement; lack of events is not proof of failure. |
+| Authorized graceful stop | Request interruption; allow 10 seconds, then TERM for 5 seconds before KILL if still running. Record escalation and uncertain remote state. | Verify each CLI/process-group behavior under EV-01. These durations are configurable candidates, not measured guarantees. |
+| SSE replay | Candidate cap: 2,048 events or 5 minutes, whichever expires first; then require a snapshot. | Follow [architecture](architecture.md) for epoch/cursor consistency and slow-client handling. |
+| Byte, artifact, and queue limits | Bounded and explicit in the eventual profile; concrete values remain Unresolved. | Profile stdout/stderr, source size, memory/disk, and oversized-event behavior under EV-07. |
 
-Browser closure and backend exit are separate events. Preserve the accepted background, force-stop, and orderly-exit choices; do not infer that closing a tab cancels jobs. Update/migration must preserve prior paper files and verify schema compatibility before writes. Removal must distinguish the application, operational database, caches, and user-retained workspaces.
+Orderly exit drains or explicitly stops approved work according to the user's choice, then flushes recorded state. Force termination leaves recoverable evidence and unknown in-flight work; it does not authorize silent re-execution. Backup and migrations use the maintenance/publication controls above.
 
-No automatic cleanup, credential migration, architecture acceptance, or implementation completion follows from this draft. The next review can accept or revise P-01–P-08 and schedule evidence for U-01–U-07 without reopening the accepted frontend or paper-file baseline.
+### Remaining evidence and human decisions
+
+The [README](README.md) owns EV-01–EV-07 and H-01–H-06. Former U-01/U-02/U-03/U-04/U-06/U-07 map to their corresponding evidence groups. Former U-05 voting policy maps to H-01, not EV-05. H-04 preserves deferred screen choices; H-05 contains the initial configurable profile; H-06 remains an unanswered encryption question.
+
+| Evidence group | Design advanced in this revision | Still Unresolved |
+|---|---|---|
+| EV-01 / U-01 | Versioned CLI profiles, fail-closed preflight, result taxonomy, and cancellation phases. | Actual input completeness, settings precedence, path isolation, signals, descendants, and remote-call uncertainty. |
+| EV-02 / U-02 | Poppler/Tesseract candidate pipeline and source contract references. | Extraction choice validated on scientific fixtures, OCR triggers, geometry, table/math mapping, and fidelity. |
+| EV-03 / U-03 | Dedicated DB connection contract and modernc-first driver candidate. | Exact versions/builds, driver backup/cancellation integration, migration SQL, and actual SQLite behavior. |
+| EV-04 / U-04 | Durable acknowledgement, backup/restore, migration, and ordered Apply protocols. | Darwin file/directory durability, crash points, torn-tail recovery, external edits, rename/disk-failure outcomes. |
+| EV-05 | Protected browser commands/assets, path authority, response freshness, and bounded notifications follow [architecture](architecture.md). | Auth/bootstrap, untrusted-content rendering, multi-tab conflicts, path access, snapshot/SSE resync, and accessibility fixtures. |
+| EV-06 / U-06 | Bundle candidate, version manifest, dependency inventory, and path authority. | Supported installation/browser/OS matrix, signed distribution, licenses, update and removal verification. |
+| EV-07 / U-07 | Bounded controls and conservative configurable initial candidates. | Measured throughput, memory/disk, appropriate sizes/timeouts, and account-specific entitlement/usage limits. |
+
+Core engineering design has advanced to LLM-Confirmed; candidate dependencies and unobserved behavior retain their stated limits. No implementation, installation, model evaluation, automatic cleanup, or final user stack approval follows from this document.

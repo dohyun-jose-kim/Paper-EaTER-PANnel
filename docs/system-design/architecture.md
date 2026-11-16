@@ -1,187 +1,260 @@
-# System design draft 0.1
+# System design draft 0.2
 
-Updated: 2026-11-16.
+Updated: 2026-11-17.
 
-Status: **Proposed architecture**, constrained by **Confirmed product decisions** and explicit **Unresolved evidence**. This document authorizes neither implementation nor model evaluations. A complete historical six-stage workflow is not approved by this draft.
+Status: **LLM-Confirmed engineering core**, with **Confirmed product constraints**, **Proposed human policies**, **LLM-Proposed candidates**, and **Unresolved evidence**. [README](README.md) defines these five statuses and the authoritative human-decision/evidence lists. LLM-Confirmed means delegated design acceptance. It does not mean user approval of the stack, implementation, or successful tests.
 
-The [decision record](../design-status.md) owns accepted product behavior. [Requirements](requirements.md) provide traceability. [Local runtime specification](local-runtime-spec.md) owns the language, dependency, file, database, and installation inventory. The [system connection diagram](diagrams/system-connections.html) and [SVG](diagrams/system-connections.svg) visualize this proposal.
+The user tentatively prefers Go. This draft adopts Go as the LLM-Confirmed backend baseline within that delegation. The [decision record](../design-status.md) owns product decisions; [requirements](requirements.md) provide traceability; [contracts](contracts.md) define shared identities, schemas, and freshness fields; [runtime specification](local-runtime-spec.md) owns dependencies, installation, storage, and candidate profiles. [Review inventory](review-improvements.md) records R-01–R-22 before remediation.
 
-The [V2.3 application flow and wireframe](../diagrams/app-data-flow-v2.3.html) remains the frontend planning baseline. The [review workflow](../diagrams/review-workflow.html) records accepted interactions and open mechanisms. Detailed controls and screen layouts remain deferred until actual screen design.
+The [V2.3 frontend baseline](../diagrams/app-data-flow-v2.3.html) and [review workflow](../diagrams/review-workflow.html) retain their scope. This engineering protocol does not approve the historical six-stage workflow as a whole or authorize product implementation/model evaluation. The [system diagram](diagrams/system-connections.html) and [SVG](diagrams/system-connections.svg) describe the current architecture.
 
-## Confirmed constraints
+## Confirmed product boundaries
 
-These constraints summarize existing decisions. They are not new architecture approvals.
-
-| Area | Confirmed boundary |
+| Area | Existing user decision retained |
 |---|---|
-| Local application | A local macOS application presents an English browser interface. One application instance can coordinate concurrent papers and independent calls; this does not require one OS process. |
-| Execution | The user approves the execution plan before calls begin. Plans use 1, 3, or 5 independent calls with selected CLI/model settings. Codex CLI and Claude Code are routes to verify, not already validated integrations. |
-| Source and results | Retain source evidence and candidates. Reuse existing PDF text when suitable; OCR is conditional. Preserve source structure and provenance. Keep outputs until manual deletion. |
-| Review | The program generates items. The user reviews items individually. Responses accumulate without Apply. Candidate rejection leaves the item unresolved. An unchanged result can be approved. |
-| Confirmation | Content and naming changes receive joint approval. Yes permits the approved Apply path. No returns to review with prior selections retained. Application-controlled current-document writes remain protected during active review. |
-| Evidence and override | Majority requires more than half of the planned calls. Missing outputs remain in the denominator. Disclose an overall failed result such as A / A / missing / missing / missing; the user can still inspect the source and select A. Explicit override can proceed after warning. |
-| History | Distinguish human review, override, approval, and actual Apply outcomes. Retain decision time and settings. The document contains a summary and references; separate workspace files retain full history. |
+| Environment | Local macOS browser UI, English interface, one application instance; concurrent papers and CLI processes are allowed. |
+| Execution and scope | Approve 1/3/5 independent processing calls with per-call CLI/model settings. Users select page/element scope or review an app proposal. Requested and effective scope must be visible. Edited portions are included by default for comparison, with per-run exclusion available; preserve the edited current result. |
+| Evidence | Preserve source language, structure, scientific content, figures, captions, relationships, and prior outputs until manual deletion. Reuse PDF text where suitable; conditional OCR remains a technical choice. |
+| Review | Generate items programmatically; accumulate individual human responses. Rejection leaves an item unresolved. An unchanged result can be approved. Selection or conversation alone does not Apply. |
+| Inspection | Content-affecting disagreement remains pending despite majority agreement. Normal review requires each figure's identity, completeness, and caption association to be inspected; explicit override preserves the unreviewed status. |
+| Confirmation | Jointly approve displayed content and naming changes. Yes enters the approved Apply route. No returns with selections retained. Protect current content during active review. |
+| Missing and override | Majority exceeds half of planned calls; missing outputs remain in the denominator. A / A / missing / missing / missing is a disclosed failed outcome with 2/5 agreement. Human selection remains possible. Explicit override can proceed after warning without becoming human inspection. |
+| Review conversation | Optional CLI-based conversation supports source inspection and responses. It is separate from independent processing calls and manual downstream handoff. |
+| Naming and handoff | Bibliography supports reviewed generated-file/folder names. Preserve the accepted naming rules. In-app reading and manual result transfer are both supported; reading in the app is not a prerequisite for handoff. |
+| Provenance and lifetime | Separate processing, review, approval, and Apply outcomes, with time and contemporaneous settings. Document summary/references point to full history files. Preserve background, orderly-exit, and force-stop choices. |
 
-See [responsibility separation](../design-status.md#responsibility-separation-user-frontend-backend-model-service--2026-11-15), [review policy](../design-status.md#review-policy-clarifications--2026-11-16), and [review protection](../design-status.md#confirmed-single-instance-execution-and-review-lock).
+The [responsibility record](../design-status.md#responsibility-separation-user-frontend-backend-model-service--2026-11-15), [review policy](../design-status.md#review-policy-clarifications--2026-11-16), and [naming baseline](../design-status.md#naming-convention-and-proposed-workspace-structure) retain authority. Necessary linked-change grouping retains its original provisional limitations; it is not universal automatic bundling.
 
-## Proposed architecture
+## LLM-Confirmed architecture core
 
-All P-series rows are design proposals. Official documentation establishes available primitives; it does not establish tested application behavior.
+Each P row adopts only the stated engineering scope. Related candidates and capability evidence retain separate statuses.
 
-| ID | Proposed choice | Rationale and boundary |
+| ID | Adopted engineering choice | Boundary |
 |---|---|---|
-| P-01 | TypeScript + React browser UI, built with Vite. | A dedicated interface can express the V2.3 source/review/confirmation workflow. assistant-ui remains an optional chat-panel candidate. React does not supply the review policy or persistence contract. |
-| P-02 | One Go local application with internal modules. | Keep scheduling, review persistence, and Apply ownership in one application. CLI subprocesses remain separate processes. No microservices, desktop shell, or separate Python runtime is assumed. |
-| P-03 | Loopback HTTP JSON commands and snapshots; server-to-client SSE notifications. | Commands receive durable acknowledgements and idempotency handling. SSE signals changes; reconnect uses an authoritative snapshot when replay is unavailable. |
-| P-04 | Go subprocess adapters for the selected CLIs, with call-specific staging. | Each adapter translates one approved request and collects observed outputs. Working-directory isolation is not a sandbox. Actual input, permission, cancellation, and access boundaries require U-01. |
-| P-05 | SQLite with a serialized application writer; explicit DELETE rollback journal and synchronous EXTRA initially. | SQLite owns operational queue/session state. Per-paper review events and immutable payloads own human decisions. Review indexes in SQLite are derived. WAL requires demonstrated need; the whole database is not disposable. Driver and durability verification remain U-03/U-04. |
-| P-06 | Immutable confirmation snapshots and staged result revisions, with an Apply intent journal. | Bind approval to the displayed content, names, dependencies, and base revision. Record actual operations separately. This is a recovery proposal, not cross-file/database atomicity. |
-| P-07 | Local session credential, origin checks, and application path controls; CLI-managed account authentication. | Restrict browser access and app-mediated paths. Do not store provider secrets in app configuration, paper history, or logs. Subprocess enforcement remains unresolved. |
-| P-08 | Bundle built frontend assets into the Go executable; use PDF.js for browser source display. | Runtime Node/Vite is not required by this proposed delivery path. PDF.js display is distinct from canonical extraction, OCR, and alignment, which remain U-02. |
+| P-01 | TypeScript + React static UI, built with Vite. | Preserve V2.3. assistant-ui is an LLM-Proposed optional chat component, not the review workflow. Detailed screen design remains deferred. |
+| P-02 | One Go application with internal domain modules and CLI adapters. | External CLIs are subprocesses. No microservices, desktop shell, or separate Python application runtime is required by the core. |
+| P-03 | Loopback HTTP JSON commands/snapshots and authenticated fetch-based SSE. | Durable command acknowledgement, version conflicts, bounded notifications, and snapshot resync are application contracts. |
+| P-04 | Separate approved call attempts, frozen input manifests, and call-specific staging. | Validate outputs before domain publication. Effective CLI permissions and cancellation need versioned profiles and EV-01 evidence. A working directory is not a sandbox. |
+| P-05 | SQLite operational authority with a dedicated serialized writer; per-paper domain history and immutable payloads. | Explicit DELETE journal and synchronous EXTRA are the initial design settings. Driver/runtime verification remains EV-03/EV-04. Only derived review indexes are rebuildable. |
+| P-06 | Immutable approval snapshot, staged immutable revisions, intent/outcome journal, pointer publication last. | Exact scope and base identity are checked. Cross-store atomicity is not claimed. Failure and interrupted-operation handling are defined below. |
+| P-07 | Per-launch browser credentials, exact origin/host checks, rooted backend paths, safe rendering, CLI-owned account authentication. | No provider secrets in app history or configuration. Browser, filesystem, and CLI controls are separate boundaries requiring evidence. |
+| P-08 | Built frontend assets embedded in Go; PDF.js for source display. | External CLI/PDF tool dependencies remain explicit. Backend extraction/OCR, release packaging, and supported versions are candidate/evidence work. |
 
-Standalone React is the proposed frontend foundation. [assistant-ui custom runtimes](https://www.assistant-ui.com/docs/runtimes/custom/overview) can connect a chat panel to application-owned state; they do not replace the paper-review workflow. [LibreChat](https://www.librechat.ai/docs/local) remains a comparison candidate, but adopting the full application would introduce its own backend and storage assumptions. Neither candidate is silently substituted for the V2.3 requirements.
+[React](https://react.dev/learn/build-a-react-app-from-scratch) and [Vite](https://vite.dev/guide/build) document the build primitives; [Go embed](https://pkg.go.dev/embed) supports embedded assets. This supports the delivery choice, not a tested installation. [assistant-ui](https://www.assistant-ui.com/docs/runtimes/custom/overview) remains a component candidate; [LibreChat](https://www.librechat.ai/docs/local) remains a full-application comparison, with its own backend/storage assumptions. The [runtime rationale](local-runtime-spec.md) preserves alternatives.
 
-## Proposed modules and read/write ownership
+## Modules and read/write ownership
 
-These are internal Go responsibilities unless the actor explicitly names the browser or CLI. A row is not a separate service. Only the local application grants app-mediated writes to protected records.
+Rows are internal responsibilities, not separate services. A browser tab never acquires canonical write authority.
 
-| Actor or module | Reads | Writes and restrictions |
+| Owner | Reads | Writes or authorized actions |
 |---|---|---|
-| Browser UI | Authorized source assets, current/candidate snapshots, review state, job status. | Sends user commands. Holds transient presentation state. Does not directly write workspace files or SQLite. |
-| Source/evidence module | Imported source and extraction artifacts. | Retained source copies, source-region references, and derived display assets. Extraction implementation is unresolved; original evidence remains available. |
-| Execution coordinator | Durable approved plan, CLI capabilities, queue state. | SQLite jobs/attempts/session state; dispatches independent approved calls within configured concurrency. It cannot silently add calls or paid fallbacks. |
-| CLI adapter/subprocess | Explicit call inputs and selected route configuration. | Adapter collects staging output into the call result and provenance. Intended subprocess access is call-scoped; enforceability is U-01. No direct current-document Apply authority. |
-| Result/comparison module | Source references and retained call outputs. | Validated candidate payloads, alignment/comparison records, generated review items. Missing output and substantive disagreement remain distinct. |
-| Review/history module | Candidate identities, source links, review history, current base revision. | Immutable human-decision payloads and append-only review events; derived SQLite review indexes. Retains prior responses when confirmation returns No. |
-| Approval/Apply module | Confirmation snapshot, approval record, dependency set, current base, naming targets. | Apply intent/outcomes, staged result revisions, approved renames, and active manifest reference. Rejects stale or unapproved writes. |
-| Storage/status module | Authoritative files and operational SQLite records. | Single-writer database updates, snapshots, notifications, and redacted diagnostics. Index repair cannot rewrite human decisions. |
+| Browser UI | Authorized snapshots, source/candidate assets, progress, English guidance. | Submits commands; retains transient presentation state. No direct workspace/SQLite writes. |
+| Source/evidence | Imported source and extraction artifacts. | Retained source, region references, display assets. Raw evidence remains available; fidelity is not inferred from successful rendering. |
+| Scope/execution coordinator | User-approved requested/effective scope, exclusions, read-only context, frozen settings. | Durable plan and operational jobs/attempts. Dispatches only approved calls. |
+| CLI adapters | Versioned launch profile, exact approved inputs, account route. | Staging outputs and observed process/provider events. They have no application authority to write current content. |
+| Result/comparison | Retained source and per-call candidates. | Validated candidate records, alignment, comparison findings, generated review items. Compare structure before content. |
+| Bibliography/naming | Source-backed bibliography, accepted mappings, current names. | Naming proposals and validation findings. It cannot invent bibliographic facts or apply names outside final approval. |
+| Review/history | Item/candidate identities, source links, responses, eligibility state. | Immutable response/approval payloads and authoritative paper events; derived review indexes. |
+| Review conversation | Explicit user message and selected same-paper context. | Separate conversation/session history and proposed responses. Chat turns are not votes or approval; rerun requests use the execution-plan gate. |
+| Approval/Apply | Frozen preview, response/eligibility versions, base and proposed operations. | Intent, staged revisions, approved naming, active pointer, observed outcomes. |
+| Handoff | User-selected result revision, assets, history references. | Explicit manual-download artifact. It does not send the result to another service. Exact package format remains deferred human design. |
+| Storage/lifecycle | Paper authorities, operational SQLite, instance ownership. | Serialized DB writes, projections, notifications, redacted diagnostics, backup/recovery coordination. |
 
-The instance guard and review protection cover app-mediated actions. External file edits remain possible. Detect changed bases before Apply; do not describe an application lock as filesystem-wide protection.
+Scope records distinguish requested targets, effective targets, excluded edited elements, and additional read-only context. Resolve overlaps and materialize exact references before execution approval. Context remains within the same paper and does not authorize modification. Fail closed if the adapter cannot deliver the approved scope; do not silently broaden it.
 
-## Proposed persistence and acknowledgement contract
+Bibliographic content, naming metadata, source mapping, provenance, and narrative content are separate fields, not mandatory sequential processing stages. Help explains these distinctions without adding model calls. Manual handoff and optional review conversation remain independent entry paths.
 
-P-05 divides authority by purpose. It does not introduce two interchangeable copies of all application state.
+## Authority, durable saves, and event recovery
 
-| Record | Authority and recovery role |
+Status: **LLM-Confirmed** protocol; actual crash/durability evidence remains EV-04.
+
+| Record | Authority |
 |---|---|
-| SQLite operational records | Authoritative job attempts, queue/dispatch/lease state, and application sessions. Observed call outcomes remain in per-call provenance; an operational record alone does not prove a process is alive or complete. Back up and migrate these records; a review-file scan cannot reconstruct every operational fact. |
-| Per-paper `review/events.jsonl` and immutable referenced payloads | Authoritative human responses, execution/Apply approvals, overrides, and recorded review outcomes. A persisted event identifies its payload, request identity, time, and settings. |
-| SQLite review indexes | Derived navigation/search/status acceleration. Rebuild from valid paper records when behind. Never treat a stale index as loss of an acknowledged response. |
-| Sources, call results, and provenance | Retained evidence, with stable references. A rerun creates separate outputs; it does not replace earlier candidates or pool votes implicitly. |
-| Apply intent and result artifacts | Evidence of approved operations and their observed outcomes. They support reconciliation, but do not alone prove all operations completed. |
+| SQLite operational tables | Queue, dispatch/attempt state, application sessions, process ownership observations, and path-locator maintenance. A lease or PID is not proof that a process is alive. The entire DB is not a cache. |
+| Paper `review/events.jsonl` plus immutable referenced payloads | Human responses, overrides, execution/Apply approvals, review transitions, and actual Apply history. Event sequence provides order; UTC time provides provenance. |
+| Source, candidate files, per-call provenance | Retained evidence and observed call outputs/outcomes. SQLite indexes do not replace these facts. |
+| Immutable current revision plus active manifest reference | Published content identity. `revisionId` identifies immutable content, not a mutable filename or a view counter. |
+| SQLite review indexes and display caches | Derived projections with source event/revision watermarks. Rebuild only these categories. |
 
-For a response save, persist its immutable payload and authoritative event before acknowledging success. Commit the request's idempotency identity with that record. Update the derived index afterward. If indexing fails, return the saved response with index lag disclosed in application status; reads must consult authoritative history or a reconstructed snapshot.
+Save a response through the paper's serialized mutation path: authenticate/validate the request schema → look up the authoritative request identity and payload digest → return an identical persisted result or reject conflicting reuse → check freshness for a new request → write/sync immutable payload → append/sync referencing event → acknowledge. Deduplication precedes compare-and-set, so a lost-ack retry can return its original result even though its expected version is now old.
 
-For execution, durably materialize the approved plan and approval record before queueing dispatch. A queued job references those records. Launch only when both the durable operational job and its approved inputs are present and valid. A gap between file and database writes requires reconciliation; it must not trigger an unapproved or duplicate launch.
+After authoritative commit, notification and derived-index update are independent follow-up paths. An index failure must not suppress the saved acknowledgement or notification. Snapshot reads use authoritative state while projection repair is pending; delivery failure requires reconnect/resync rather than treating an index update as the commit boundary.
 
-Retries with the same request identity and payload return the existing acknowledgement. Reuse of that identity with different content returns a conflict. The single application writer serializes dependent mutations; it does not make arbitrary file and database writes one transaction.
+A crash before the event can leave an orphan payload; retain it as uncommitted evidence, not an accepted response. A crash after the event can leave a stale index; authoritative replay restores the saved response. A lost HTTP acknowledgement does not justify creating a new command identity.
 
-## Proposed browser and adapter contracts
+Replay validates schema, sequence continuity, referenced payload identity, and integrity. Preserve exact damaged bytes before repairing an incomplete final JSONL record; recover only the valid prefix and record the repair. Do not skip middle corruption or a complete record that fails validation. Make the affected paper read-only pending repair. Do not silently delete orphan evidence.
 
-P-03 uses one loopback origin for static assets, commands, snapshots, source access, and SSE. Require an app-issued session credential and validate origin/path access. Bind only to loopback. Session bootstrap and packaged browser behavior still require U-06 verification.
+Operational SQLite reconciliation is separate from review-index rebuild. A damaged or missing operational DB cannot be replaced by a paper scan that claims all queued jobs or process ownership were recovered. Backup, migration, and manual deletion use the coordinated protocols in [runtime specification](local-runtime-spec.md).
+
+## Review concurrency and approval freshness
+
+Status: **LLM-Confirmed** mechanism. Shared field definitions belong to [contracts](contracts.md).
+
+- Serialize paper-domain mutations while allowing unrelated papers and call execution to proceed.
+- Response commands carry `expectedResponseVersion`; compare it after authoritative deduplication and before changing responses. Two new commands using the same version cannot both overwrite the newer response set.
+- Bind preview and approval to `baseRevisionId`, base hash, `responseVersion`, `eligibilityVersion`, source/candidate fingerprints, exact operations, and settings.
+- Increment response version for accepted response changes. Increment the paper's eligibility version for every admitted candidate change and relevant comparison/coverage change. A changed eligibility version requires a fresh preview; the extent of renewed human inspection remains H-04. Ordinary progress messages do not invalidate a preview.
+- Return a conflict with the latest snapshot when a required version or fingerprint differs. Keep the client's unsaved input available for explicit reconciliation; never silently overwrite or merge contradictory choices.
+- No returns to review and retains authoritative selections. An edit invalidates the old preview. A candidate arrival cannot silently alter the displayed approval set.
+- Immediately before the first external naming operation, or pointer write if there is no external naming, acquire the exclusive paper mutation gate and recheck eligibility, response versions, base/source/candidate fingerprints, and operation preconditions as one serialized step. A mismatch requires a refreshed preview and approval before any canonical write. Hold the gate through the durable completed or recovery-required outcome; a failure retains review protection even after the execution gate is released.
+- During that gate, collection may continue only without changing the approved canonical inputs or admitting competing paper-domain changes. Later candidate admission is serialized after the outcome. A paper-root rename has the additional subprocess/collector quiescence requirement below.
+- Results admitted after Apply completes enter subsequent review state. They do not rewrite the recorded approval basis or retroactively change an observed Apply success.
+
+**LLM-Proposed policy:** when a late result creates a genuinely new review obligation, show that obligation and retain the earlier inspection as historical evidence. The precise renewed-inspection action remains H-04 in [README](README.md), following the canonical late-candidate contract. Refreshing an approval snapshot does not by itself prove that new inspection occurred.
+
+Keep pending reasons, inspection, response, selection basis, override, approval, and actual Apply outcome separate as defined in [contracts](contracts.md). Opening a panel is not inspection approval. Human-reviewed, unreviewed, overridden, and unresolved scopes can overlap; they are not exclusive completion percentages.
 
 An illustrative response command is:
 
 ```json
-{"requestId":"req-42","type":"review.response.set","paperId":"paper-1","itemId":"item-7","baseRevisionId":"rev-3","candidateId":"call-2:candidate-7","response":"select"}
+{"schemaVersion":"1.0","requestId":"req-42","type":"review.response.set","paperId":"paper-1","itemId":"item-7","expectedResponseVersion":27,"baseRevisionId":"rev-3","candidateId":"call-2:candidate-7","action":"select"}
 ```
 
-The acknowledgement identifies authoritative persistence, rather than completion of every derived update:
+Its acknowledgement names the authoritative event and saved response version:
 
 ```json
-{"requestId":"req-42","status":"saved","reviewEventId":"event-28","reviewVersion":28,"indexStatus":"pending"}
+{"requestId":"req-42","status":"saved","reviewEventId":"event-28","responseVersion":28,"indexStatus":"pending"}
 ```
 
-An SSE notification identifies a state change; it is not an independent approval or the only saved copy:
+Missing content can be represented by a schema-valid explicit absence with source references, status, and the user's recorded choice. Do not reject the entire structure merely because content is unavailable; do not treat absence as a valid scientific value. Review/override eligibility follows the separate gate contract, not schema validity alone.
+
+## Dispatch, crash uncertainty, and termination
+
+Status: **LLM-Confirmed** control protocol. Exact CLI profiles remain LLM-Proposed; capability tests remain EV-01.
+
+Durably materialize the execution plan, input manifest, and approval before inserting an executable queue entry. The queue references their immutable identities. The scheduler dispatches only when these records are present and valid. A gap between paper and database writes cannot authorize launch.
+
+| State or event | Required behavior |
+|---|---|
+| `queued` | Approved work is durable and has not entered dispatch. A unique call/attempt identity prevents duplicate queue insertion. |
+| `dispatching` | Commit the dispatch claim before process start. Only its current owner may launch this attempt. |
+| `running` | Record observed process identity, start evidence, provider session when available, and staging location. Continue observing rather than inferring success from launch. |
+| Terminal observation | Preserve exit, output presence, validation, and provider outcome separately. Exit zero alone does not establish usable output. |
+| Crash around spawn | If execution cannot be established or excluded, mark `execution_unknown`. Do not automatically start a replacement or claim exactly-once execution. |
+| Restart | Reconcile paper intents, operational records, and safely attributable processes. Pause queued work until restart continuation is explicit. Never kill a process based on a reused PID alone. |
+
+Use process-held instance ownership for the app; a stale PID file is not the instance guard. Serialize operational transitions through the dedicated SQLite writer. Resume a provider conversation only through its recorded matching session and verified profile; do not silently convert resume into another independent processing call.
+
+Browser close and paper switching preserve acknowledged responses and do not imply process termination. Background mode keeps the backend active. Orderly exit stops new dispatch, preserves state, and waits for or requests supported termination of active work. Force stop records the request and whatever termination is actually observed. Neither mode promises that an already transmitted external request was cancelled.
+
+Go supplies subprocess primitives, but `CommandContext` defaults to killing the direct process; process-group cleanup is additional design and verification. See [Go os/exec](https://pkg.go.dev/os/exec). Bounded escalation, pipe/backpressure handling, and startup reconciliation are required; numerical timeouts and queue/buffer limits use the LLM-Proposed U-07 profile until measured.
+
+## Apply phases and protection release
+
+Status: **LLM-Confirmed** protocol. This specifies backend phases, not new frontend controls.
+
+| Phase | Durable facts and permitted actions |
+|---|---|
+| `reviewing` / `previewed` | Responses accumulate; current remains protected. Preview captures the exact set and freshness identities. No returns here without clearing responses. |
+| `approved` | Yes records the immutable approval. Only the associated Apply operation receives scoped write authority; no general unlock occurs. |
+| `prepared` | Persist intent, base/target identities, hashes, and every required operation. Complete and sync the immutable target revision with approved internal filenames. Validate prerequisites, destination collisions, and source identities. |
+| `names_applied` | Execute required separate naming operations and record observed paths/outcomes. Preserve old revisions. Never invent a different suffix, overwrite another artifact, or alter the approved target silently. |
+| `current_published` | After required naming succeeds, publish the active revision reference last. Recheck the approved base and actual prerequisites. Pointer publication is distinct from final history acknowledgement. |
+| `completed` | Record the actual successful outcome durably after all approved operations are verified. Release review protection; ordinary write authorization rules still apply. Derived index lag does not erase completion. |
+| `recovery_required` | A required operation failed or evidence is uncertain. Preserve actual paths and revisions, report the partial/unknown outcome, and retain protection. |
+
+The first canonical-write boundary is the earliest external naming operation, not the later pointer publication. Gate acquisition and freshness/precondition validation occur together before that boundary. Staging alone does not authorize a canonical mutation, and a published pointer alone does not release the gate or review protection.
+
+`current/revisions/<revision-id>/` and the manifest active pointer are LLM-Confirmed engineering extensions of the accepted `current/` baseline. Their compatibility and crash behavior require EV-04. Naming inside a new revision is materialized during staging; it does not mutate a prior immutable revision.
+
+When the paper root itself is renamed, use stable paper identity, the intent's old/new locator, and an open root handle to retain access. Maintain an app-level pending locator record before that rename; after a crash, validate the paper ID at the recorded locations before repair. The locator identifies where to find paper authority; it is not a competing content authority. Never search arbitrary directories and adopt the first matching filename.
+
+An open backend root handle does not preserve an external CLI's absolute input paths. Before root rename, require same-paper subprocess and collector quiescence unless a separately verified delivery profile preserves all required input/output access across that rename. Reserve the paper against new dependent work until the rename outcome is recorded, while allowing existing work and its final collection to drain before the canonical gate. If quiescence is absent, stop preflight before canonical writes; wait or use an explicitly authorized stop, then revalidate the preview. Other papers may continue. No stable-delivery capability is assumed under EV-01.
+
+**LLM-Proposed restriction:** initial Apply supports same-filesystem operations in the registered workspace only. Refuse cross-volume moves as unsupported rather than silently converting them to copy/delete. A broader move protocol and its user-visible consequences need review and evidence.
+
+A genuinely empty operation set can produce a durable `completed_no_content_change` outcome referencing the existing revision; no artificial correction/revision is needed. Perform the same serialized gate/freshness check immediately before that terminal outcome when no canonical file mutation exists. If the review changes the document's provenance summary or references, include those metadata writes in the preview and run the corresponding Apply phases. No scientific correction does not imply no filesystem writes.
+
+Only a durable successful terminal outcome releases this review's protection. No, rejection, an approval record, process exit, or a partial write does not do so. A successful subset Apply records exactly that approved subset; unresolved/unreviewed items remain visible and are not relabeled as completed human review.
+
+## Recovery decision matrix
+
+Status: **LLM-Confirmed** reconciliation rules. Filesystem durability and recovery fixtures remain EV-04; all-store atomicity is not claimed.
+
+| Observed evidence after interruption | Required recovery |
+|---|---|
+| Intent exists; no canonical operation occurred | Keep the prior current revision. Record whether the same approval, base, and operation preconditions still match. The user-facing continuation option remains Proposed/H-02. |
+| Some naming succeeded; pointer remains old | Show actual paths and completed operations; retain protection. No invisible retry or assumed rollback. Under the Proposed/H-02 continuation option, only remaining identical approved operations are eligible after explicit choice and revalidation. |
+| All approved operations match their intended results; terminal event absent | Record a reconciliation outcome from verified evidence. Do not repeat file mutations. Release protection only after that outcome is durable. |
+| Pointer, content hashes, paths, or intent disagree | Preserve evidence and mark `recovery_required`. Changed scope/content/names require a new preview and approval; ambiguous ownership is not repaired by guessing. |
+| External target appeared or changed | Stop before overwrite. Any revised collision suffix or destination must be shown and approved again. |
+| Authoritative save failed or disk is full | Do not report saved/completed. Keep the previous valid authority and explain which operation failed. |
+| Review event saved; derived index failed | Return/reconstruct the acknowledged response from authoritative history and repair the projection. |
+| Operational DB damaged or process state uncertain | Stop affected dispatch, retain files, and expose missing operational knowledge. No automatic rerun to fill the gap. |
+
+Reconciliation may repair bookkeeping from already completed facts. It may not silently perform new canonical operations, discard retained evidence, or turn a partial outcome into success. Backup/restore and migration use the publication barrier and version checks in [runtime specification](local-runtime-spec.md).
+
+Continuation, destructive repair, rollback, and referenced-asset deletion remain subject to H-02. The engineering mechanism determines what still matches the recorded approval; it does not choose a destructive user outcome. Preserve a recovery report even when no safe continuation is available.
+
+## Snapshot and SSE delivery
+
+Status: **LLM-Confirmed** protocol; numerical replay limits and reconnect timing remain LLM-Proposed U-07 choices.
+
+Create a random server epoch at backend start and a monotonically increasing notification sequence within that epoch. A cursor is `epoch:sequence`, separate from paper event sequence, UTC timestamps, response versions, and eligibility versions. Notify only after the authoritative change commits. Notification scheduling does not wait for derived indexing; failed projection updates cannot suppress committed-state notifications.
+
+Create the initial snapshot and its cursor at one consistent publication boundary. The client connects from that cursor; replay covers changes after the snapshot. On epoch change, expired cursor, or overflow, require a fresh snapshot. A bounded per-client queue must trigger resync/connection closure rather than silently lose state changes. Progress may be coalesced when its newest value is sufficient.
 
 ```text
-id: 305
+id: launch-a:305
 event: review.changed
-data: {"paperId":"paper-1","reviewVersion":28,"reviewEventId":"event-28"}
+data: {"paperId":"paper-1","responseVersion":28,"eligibilityVersion":9,"reviewEventId":"event-28"}
 
 ```
 
-The client obtains a snapshot and notification cursor together. It reconnects with the last event ID. The server replays available notifications or requires a fresh snapshot when the cursor is unavailable. UI consumers tolerate duplicate delivery and ignore older versions. A lost HTTP acknowledgement is resolved by retrying the same request identity, not by assuming the save failed.
+Use an authenticated fetch stream and a standards-conforming event parser with explicit reconnect logic. Preserve complete event boundaries; tolerate duplicate delivery and ignore superseded versions. Notifications are hints to authoritative state, not approval or a durable copy. Fetch an authoritative snapshot when a gap cannot be resolved.
 
-SSE also reports job progress, candidate availability, and Apply outcomes. Available candidates can enter review before every independent call completes. The SSE standard supplies reconnection/event IDs; durable application replay and snapshot consistency are our proposed responsibilities.
+The [SSE standard](https://html.spec.whatwg.org/multipage/server-sent-events.html) defines stream framing and event IDs. Its native `EventSource` constructor exposes no custom Authorization-header option. Therefore this bearer profile uses fetch-based SSE; replay, acknowledgement, and snapshot consistency remain our application responsibilities.
 
-The CLI adapter accepts a plan ID, call ID, route/model settings, explicit inputs, and staging destination. It reports process start/exit, observed progress, available artifacts, validation findings, and cancellation observations. Do not equate exit code zero with a usable candidate, or malformed/missing output with scientific disagreement. Route-specific flags, structured output, permissions, and cancellation guarantees remain unverified under U-01.
+## Browser, data, and filesystem boundaries
 
-## Proposed confirmation and Apply sequence
+Status: **LLM-Confirmed** controls; exact bootstrap UX/expiry and browser support are LLM-Proposed. Browser/auth/path verification is EV-05; subprocess restrictions and packaging additionally require EV-01/EV-06.
 
-P-06 implements the accepted Yes/No interaction without inventing a separate user-facing completion control.
+1. Bind to loopback and validate the exact expected Host and port. Serve bootstrap/static assets without paper credentials. All APIs, snapshots, paper bytes, downloads, and SSE require a launch-scoped bearer token, except the narrowly scoped bootstrap-redemption endpoint described next.
+2. The launcher opens a single-use bootstrap code in the URL fragment. The UI removes it from browser history and redeems it in a same-origin POST for the session token. Redemption authenticates with the valid single-use code rather than an existing bearer token and grants no paper access before success. Do not put credentials in URL queries or logs. Expire/reject replayed codes.
+3. Keep the token in browser memory by default. `sessionStorage` for reload continuity is an LLM-Proposed UX option; it is distinct from provider credentials and never becomes a paper-history field. Backend restart invalidates the launch token.
+4. Require exact Origin for mutating requests, including bootstrap redemption, and JSON content type for commands. Reject foreign origins; do not enable permissive CORS. Authenticate reads as well. These checks do not claim protection against hostile software already running as the user.
+5. Fetch source/PDF/image bytes with authorization before rendering; use controlled local/blob resources where an element cannot send the header. Do not embed a bearer token in image or download URLs.
+6. Treat extracted/model Markdown and HTML as untrusted. Disable raw HTML by default; use reviewed sanitization if it is later required. Block active scripts, unsafe URLs, and automatic remote images/fonts or other paper-driven requests.
+7. Apply CSP restricting scripts/workers/connect destinations to the required local application resources; disallow framing and object content. Allow only necessary local/blob display paths. Do not weaken the policy merely to render an arbitrary source asset.
+8. Resolve registered paper IDs to open root-scoped handles. Validate typed relative paths and allowed file roles; do not accept arbitrary client command strings or filesystem paths. Import bytes into owned regular files rather than adopting untrusted hard links, devices, or links in place.
 
-Linked-change grouping remains provisional. Recording dependencies here does not expand which changes are automatically grouped.
+[CSP](https://www.w3.org/TR/CSP3/) supplies resource-execution/fetch restrictions; it does not replace content sanitization. [Go os.Root](https://pkg.go.dev/os#Root) constrains traversal beneath a directory and generally tracks an opened directory across a move. It does not prohibit every filesystem boundary/device access, provide a hard-link policy, or sandbox CLI processes. Do not substitute `DirFS` or a working directory for these controls. macOS behavior and allowed path operations still require fixtures.
 
-1. Accumulate durable item responses while current content remains protected. Rejection leaves the item unresolved; selection alone does not apply a candidate.
-2. Generate an immutable preview snapshot of the proposed content, names, linked dependencies, base revision, review state, and settings. Display that exact snapshot for joint approval.
-3. On No, return to review with responses retained. An edit invalidates the preview. A new candidate does not silently modify an existing snapshot; including it requires a new preview.
-4. On Yes, persist an approval bound to the snapshot and base revision. Issue an Apply authorization tied to that approval. Recheck the base and approved scope before any current-document write.
-5. Persist an Apply intent. Stage immutable result content and history references. Validate required artifacts and target paths, then perform the approved content/publication and naming operations while recording their actual outcomes.
-6. Record final Apply success only after all approved operations succeed. If an operation fails, disclose partial failure and actual paths/revisions. Do not silently retry, claim rollback, or release protection as if success occurred.
+CLI account authentication remains CLI-managed. Record selected input references, requested/effective settings, and observed outputs; exclude provider credentials and authentication headers. Path validation and structured arguments govern app-mediated actions. A CLI launch profile must independently demonstrate its restricted access before execution is enabled.
 
-The proposed result layout `current/revisions/<revision-id>/` plus an active revision reference in `manifest.json` extends the earlier `current/` baseline. It is not an already accepted format. Immutable revisions preserve inspectable content; the manifest identifies the active revision. Compatibility, publication order, partial rename recovery, and exact protection-release timing remain U-04.
+## Six scenarios and concrete traces
 
-Approval and observed Apply outcomes remain separate records. Cross-file, rename, and SQLite operations are not globally atomic. The intent journal supports detection and reconciliation; the exact recovery policy must be tested before it becomes a guarantee.
-
-## Scenario coverage and concrete traces
-
-These six scenarios retain the original preparation coverage. Proposed internal paths do not expand external-call authorization.
-
-| ID | Scenario and proposed trace | Required evidence |
+| ID | Preserved scenario | Added design coverage |
 |---|---|---|
-| SC-01 | First launch/account+CLI setup → source import → execution-plan approval → durable plan/job → independent adapter calls → incremental candidates and review. | Installation, permissions, actual route inputs, staged outputs, concurrency, and notification/snapshot behavior. |
-| SC-02 | A / A / missing / missing / missing → failed overall result and 2/5 disclosure → original screenshot inspection → explicit selection of A. | Planned denominator, missing-output records, retained evidence, and human-selection provenance. |
-| SC-03 | Accumulated responses → confirmation → No → retained responses → revision → Yes → approved content/rename Apply → actual outcome/history. | Durable response acknowledgement, immutable preview scope, stale-base checks, and operation outcomes. |
-| SC-04 | Approved rerun during review → separate old/new candidates → source/provenance comparison. | Plan approval, protected current content, distinct run IDs, and no silent cross-run vote pooling. |
-| SC-05 | Paper switch/browser close/orderly exit/force stop → saved-state and job reconciliation → resumption. | Interface versus process lifetime, acknowledged records, observed subprocess state, and restart policy. Browser closure alone does not prove a job stopped. |
-| SC-06 | Interrupt content/rename or file/SQLite writes → reconcile actual state → truthful current/status → backup/restore/migration. | Intent/outcome evidence, operational database retention, history integrity, partial rename handling, and migration fixtures. |
+| SC-01 | First launch/account setup → source import → approve plan → independent outputs while review begins. | Bootstrap, scope/input manifest, durable dispatch barrier, bounded incremental notifications, and no all-calls-complete review barrier. |
+| SC-02 | A / A / missing / missing / missing → failed outcome and 2/5 → original screenshot inspection → human selects A. | Keep planned denominator and failure history; record human choice separately from majority and usable-output count. |
+| SC-03 | Accumulate responses → confirmation → No → retained selections → edit → Yes → content/naming Apply → actual history. | CAS, response/eligibility freshness, scoped authority, pointer-last phases, and no-change handling. |
+| SC-04 | Approved rerun during review → retain old/new candidates separately → inspect provenance. | Requested/effective scope and edited exclusions; no silent cross-run voting; late relevant findings invalidate a pre-Apply preview. |
+| SC-05 | Paper switch/browser close/orderly exit/force stop → resumption. | Acknowledged state, retained protection, paused startup dispatch, attributable process observations, and explicit continuation. |
+| SC-06 | Interrupted naming/content/file/DB writes → reconciliation → backup/restore/migration. | Intent/actual-state comparison, path locator, terminal outcome, operational DB retention, and derived-index repair. |
 
-**SC-02: 2/5 remains 2/5.** The coordinator records five planned calls. Comparison records two usable agreeing outputs and three missing outputs. It reports no majority and an overall failed result. After source inspection, the user selects A. The review event records a human choice; it does not rewrite agreement to 2/2, remove missing calls, or turn the failed automated result into a successful majority.
+**2/5 trace:** preserve all five planned slots and three missing outcomes. After the user selects A, the response records that choice and source basis. It does not rewrite agreement to 2/2, erase failure, or declare source fidelity proved.
 
-**SC-03: No retains selections.** Responses reach review version 28. Preview S1 captures version 28 and base revision R3. No returns to the workspace with those responses. An edit produces version 29 and invalidates S1. Preview S2 captures the revised set. Yes can authorize S2 only; a stale S1 authorization cannot apply the new set.
+**No and multi-tab trace:** preview S1 captures response version 28. No retains those responses. Another tab saves version 29. A command expecting 28 conflicts; S1 cannot authorize version 29. A late relevant disagreement also changes eligibility version and requires a fresh preview before Apply.
 
-**Save plus index lag.** The review module durably writes event 28 and its payload. The SQLite index update fails. The response is still saved and acknowledged as event 28. Reopened views reconstruct the latest review state from authoritative records while repairing the index. If the authoritative write itself failed, no saved acknowledgement is issued.
+**Save/index-lag trace:** event 28 and its payload persist; the index update fails. Acknowledgement still identifies the saved event. Reopened views replay authoritative history. If payload/event persistence failed, no saved acknowledgement is issued.
 
-## Proposed data and credential boundary
+**Missing-content trace:** a schema-valid absence remains visible with its source scope and unresolved reason. A recorded user decision/override can authorize the displayed result under the review gate; absence is never silently converted into extracted content or completed inspection.
 
-P-07 limits each request to the approved paper/context and selected route. The adapter records the input references and settings sent to that route. It does not implicitly include other papers or unrelated local files. Actual subprocess restrictions require U-01 evidence.
+## Candidate protocols and remaining evidence
 
-The application passes structured arguments rather than interpreting paper metadata as shell commands. It validates application-controlled paths and redacts diagnostics. CLI-managed account state stays outside paper provenance; the app does not copy credentials into its database or retained history.
+U-series areas now have candidate protocols rather than blanket-open architecture questions. [README](README.md) owns the authoritative human-policy list and EV-01–EV-07 gates; [runtime specification](local-runtime-spec.md) supplies candidate detail. Evidence gates are Unresolved even where the design mechanism is LLM-Confirmed.
 
-The accepted termination choices remain background operation, force termination, and preparation for orderly exit. Browser closure, switching papers, and application termination are distinct events. Their exact subprocess and restart behavior remains U-01/U-04.
-
-## Proposed failure handling
-
-| Failure or interruption | Required behavior in this draft | Remaining limit |
+| Area | Candidate or adopted protocol | Remaining evidence or human decision |
 |---|---|---|
-| Command acknowledgement lost | Retry the same identity; return the persisted result if present. | Verify idempotency and interrupted-record detection. |
-| SSE disconnected or cursor expired | Reconnect and replay available notifications, or fetch a fresh snapshot. | Verify snapshot/cursor race handling and replay bounds. |
-| CLI unavailable, permission denied, or output missing | Record observed facts, retain available output, and expose user choices. Do not add a hidden retry or fallback call. | Route signals, termination, and permissions are U-01. |
-| Review index write fails | Keep acknowledged human decisions available from history and mark/repair index lag. | Operational SQLite failures require separate reconciliation; the whole database is not a cache. |
-| Source/current base changes | Reject stale Apply authorization and require a new preview. | External edit detection and source-reference repair need fixtures. |
-| Disk full or authoritative save fails | Do not acknowledge a save that was not durable. Retain previous valid records and report the failed operation. | Interrupted files and intent recovery are U-04. |
-| Content/rename partly completes | Record actual operations, show partial failure, preserve evidence, and prevent a false success summary. | Exact rollback/forward-repair and protection-release policy are U-04. |
-| App exits or force stops | Preserve acknowledged state; reconcile known jobs and Apply intents on restart. | Do not promise resumed subprocesses or automatic re-execution before U-01/U-04. |
+| U-01 | LLM-Proposed versioned CLI profiles within the LLM-Confirmed fail-closed adapter/dispatch contract. | EV-01: actual input, permissions, child-process control, session resume, and provider outcome observation. |
+| U-02 | LLM-Proposed native-text/Poppler plus conditional Tesseract sidecar pipeline; PDF.js display remains separate. | EV-02: source fidelity, OCR triggers, coordinates, reading order, figures/captions, scientific notation, and packaging. |
+| U-03 | LLM-Proposed modernc.org/sqlite first candidate with a CGO alternative; dedicated-writer design is LLM-Confirmed. | EV-03: pinned driver/runtime, platform build, connection settings, migration, backup, and cancellation. |
+| U-04 | LLM-Confirmed phase/reconciliation protocol; recovery UX and broader move/retention policies remain separately labeled. | EV-04: crash matrix, sync/durability, damaged-tail repair, partial rename, restore, migration, and deletion fixtures. |
+| U-05 | LLM-Proposed run-scoped voting cohort; preserve strict majority, original-query-1 boundaries, and human choice. | H-01: cross-run eligibility and unavailable-query-1 fallback; the earlier earliest-available proposal remains Proposed, not an adopted automatic rule. |
+| U-06 | LLM-Proposed executable/launcher distribution and browser profile, within the adopted local credential boundary. | EV-06: supported macOS/architectures/browsers, installation, signing, bootstrap, dependencies, and license checks. |
+| U-07 | LLM-Proposed configurable initial limits within adopted bounded queues/pipes/replay/cancellation mechanisms. | EV-07: representative resource, concurrency, latency, interruption, usage, and cost measurements. |
 
-## Unresolved evidence and decisions
+EV-05 separately validates browser bootstrap/authentication, content/path access, multi-tab conflicts, and snapshot/SSE consistency. H-03–H-06 retain support/startup, screen detail, user-facing resource/account, and encryption preferences as listed in [README](README.md).
 
-| ID | Missing evidence or decision | Impact on the proposed design |
-|---|---|---|
-| U-01 | Version-specific Codex CLI/Claude Code input, output, auth, permission, subprocess access, and cancellation fixtures. | Adapter invocation and effective isolation remain unverified. A staging directory alone cannot enforce protection. |
-| U-02 | Representative PDF fixtures for reading order, paragraphs, equations, figures, captions, coordinates, scanned pages, and extraction/OCR alignment. | Choose extraction/OCR tools only after source-fidelity tests. Browser rendering does not establish canonical extraction correctness. |
-| U-03 | Go SQLite driver selection, supported runtime/package versions, native dependency and migration/backup tests. | Final build reproducibility and local database compatibility remain open. |
-| U-04 | Crash matrix, content/rename interruption fixtures, revision-layout compatibility, protection-release rules, and restart job policy. | Exact recovery guarantees and treatment of incomplete operations cannot yet be promised. |
-| U-05 | Cross-run voting policy and automatic fallback when query 1 has no usable result. | Keep runs distinct and ask the user to choose among available actions; no unapproved automatic voting/fallback rule. |
-| U-06 | macOS/browser support matrix, installation, code signing, session bootstrap, packaged assets, and first-launch tests. | Distribution format and first-use guarantees remain provisional. No desktop wrapper is selected. |
-| U-07 | Representative paper sizes, concurrency/load measurements, storage growth, timeout/cancellation behavior, and model cost/limit evidence. | Performance, resource, concurrency, and cost defaults remain unset. Call count and concurrency remain separate. |
-
-## Documented primitives and validation limits
-
-- [React build-tool guidance](https://react.dev/learn/build-a-react-app-from-scratch) includes TypeScript/Vite setup; [Vite production builds](https://vite.dev/guide/build) produce static hosting assets. This supports P-01, not validation of the paper-review UI.
-- [Go embed](https://pkg.go.dev/embed) provides embedded files; [Go HTTP](https://pkg.go.dev/net/http) supplies HTTP serving and response flushing. These support P-02/P-08 primitives, not a tested installer or SSE implementation.
-- [The SSE standard](https://html.spec.whatwg.org/multipage/server-sent-events.html) defines event streams, event IDs, and reconnection. It does not provide our durable application acknowledgements or recovery contract.
-- [PDF.js examples](https://mozilla.github.io/pdf.js/examples/) demonstrate browser page rendering. Its [page API](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html) normalizes extracted whitespace and may return no structure tree. Therefore PDF.js is proposed for display only; canonical extraction remains U-02.
-- [MuPDF `mutool draw`](https://mupdf.readthedocs.io/en/latest/tools/mutool-draw.html) documents rendering and structured text outputs. [Tesseract input formats](https://github.com/tesseract-ocr/tessdoc/blob/main/InputFormats.md) require image input rather than direct PDF input. These are extraction/OCR candidates, with fidelity, licensing, and packaging still to evaluate.
-
-These references are documentation evidence, not capability-test results. This architecture draft does not claim a validated CLI integration, source extractor, packaged application, or recovery implementation. The next review must evaluate the P-series choices and collect U-series evidence before implementing or claiming the proposed guarantees.
+[PDF.js page APIs](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html) normalize extracted whitespace and may lack a structure tree. Display success therefore does not establish the source-preservation contract. Documentation evidence throughout this draft remains distinct from tested integration, verified durability, or final user policy approval.

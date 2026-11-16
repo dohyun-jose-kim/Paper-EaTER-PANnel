@@ -1,14 +1,30 @@
 # Design status
 
-Status: Confirmed requirements recorded; system design draft 0.1 is proposed for review.
+Status: Confirmed requirements preserved; system design draft 0.2 separates LLM-Confirmed engineering, human proposals, and evidence gaps.
 
-Updated: 2026-11-16.
+Updated: 2026-11-17.
 
 Project version: `v0.2.1`.
 
+## Delegated system-design review — 2026-11-17
+
+Status: **Confirmed user direction:** review the entire system design, list improvements first, implement justified design refinements, and leave decisions requiring human choice or taste. The user requested the status sequence **Confirmed / LLM-Confirmed / Proposed / LLM-Proposed / Unresolved** and expressed a tentative preference for Go.
+
+**Authority:** Confirmed remains an explicit user decision. LLM-Confirmed is an engineering choice selected by the assistant under this delegation, with scope, rationale and residual evidence gates. Proposed retains human policy/preferences for review. LLM-Proposed is a concrete assistant candidate that still needs evidence or choice. Unresolved identifies an insufficient answer or missing observation. These are not implementation-verification scores. Existing provisional/deferred qualifications and the unapproved historical six-stage workflow remain intact.
+
+**Review result:** [draft 0.2](system-design/README.md) records the 22-item [review and improvement inventory](system-design/review-improvements.md), prepared before specification edits. The eight P-01–P-08 cores are now LLM-Confirmed: TypeScript/React/Vite; one Go backend and internal adapters; HTTP JSON/fetch-SSE and command/version contracts; independent call staging; SQLite operational state plus paper-file domain authority; snapshot-bound phased Apply; local access/rendering boundaries; embedded frontend/PDF.js display. The user's tentative Go preference supports the engineering baseline but is not final user approval of Go or the stack.
+
+**Substantive refinements:** restored missing confirmed requirement coverage; added shared identity/schema/review/naming/chat contracts; prevented stale multi-tab and preview writes; specified durable event replay, execution-unknown handling, shutdown, authenticated notification resync, and no-change completion; unified Apply ordering so external naming precedes active-pointer publication; specified backup/migration/deletion bookkeeping and bounded execution. See [requirements](system-design/requirements.md), [contracts](system-design/contracts.md), [architecture](system-design/architecture.md), and [runtime](system-design/local-runtime-spec.md).
+
+**Advanced candidates:** modernc.org/sqlite, Poppler/native-text plus conditional Tesseract, source-coordinate mapping, exact CLI launch profiles, distribution and configurable initial limits are LLM-Proposed. These replace unanswered design questions with concrete candidates. Their integration, fidelity, durability and compatibility remain unverified. Human voting/fallback, destructive recovery/deletion, installation/support/default behavior, screen preferences, account limits, and encryption expectations remain visible as H-01–H-06. EV-01–EV-07 separately track empirical gates.
+
+**Current diagram:** [system connections HTML](system-design/diagrams/system-connections.html) / [SVG](system-design/diagrams/system-connections.svg). Preserve the V2.3 frontend geometry and its accepted behavioral scope. This design refinement does not authorize product implementation, model evaluation, or publication. The prior design checkpoint was committed as `1b725d3`; this new revision is separate work.
+
+**Checkpoint authorization:** the user subsequently requested a local commit of the completed draft 0.2 review, contracts, diagrams and synchronized entry documents. This does not authorize a push or change any design status.
+
 ## System design draft 0.1 — 2026-11-16
 
-Status: the user now authorizes system design and requests three explicit categories: **Confirmed**, **Proposed**, and **Unresolved**. This supersedes the earlier preparation-only boundary. It does not approve the assistant's technical proposals or authorize product implementation or model evaluation.
+Historical status before the 2026-11-17 delegation: the user authorized system design and requested three explicit categories: **Confirmed**, **Proposed**, and **Unresolved**. This supersedes the earlier preparation-only boundary. It does not approve the assistant's technical proposals or authorize product implementation or model evaluation.
 
 - **Confirmed:** carry forward the existing product decisions with their original scope. V2.3 remains the final frontend planning baseline for this stage. Item-by-item review, retained selections, the final Yes/No gate, explicit override, failure disclosure, planned-call denominator, user choice, and provenance placement remain accepted. The complete historical six-stage workflow remains unapproved.
 - **Proposed:** [system design draft 0.1](system-design/README.md) specifies P-01–P-08: TypeScript/React/Vite UI; one Go backend and Go CLI adapters; loopback HTTP JSON and SSE; independent approved call processes and staging; SQLite operational state with derived indexes; per-paper files as domain-history authority; immutable approval snapshots and staged Apply; local request protection; and embedded frontend assets with PDF.js source display. These are concrete assistant proposals, not new user decisions.
@@ -641,11 +657,11 @@ All three deliverable modes are required user choices: a transcript with source 
 
 ## Technology candidates
 
-Go was proposed as a candidate. The user requested its installation to try it. Go is installed, but it is not the final language selection. Rust and Python remain alternatives. No application framework or dependency set is selected.
+Earlier setup made Go available without selecting the architecture. On 2026-11-17, the user expressed a tentative Go preference and delegated engineering refinement. Draft 0.2 now selects Go and TypeScript/React as LLM-Confirmed engineering baselines. This is not final user confirmation of the stack. Node.js, Python and Rust remain documented alternatives; exact dependency pins and supported builds require evidence.
 
 A GUI is an established requirement. It must help users understand variables, choices, defaults, and the effects of combinations so that they can actively adjust supported settings. Control layout, explanations, and interaction details still need design.
 
-The screen implementation is not limited to static HTML or a particular language or framework. React, TypeScript, and other suitable technologies may be used. Frontend technology can be selected separately from the execution layer, where Go remains a candidate. This does not select React, TypeScript, or any other framework. GUI implementation technology and handoff formats such as HTML, JSON, or Markdown are separate decisions.
+The screen implementation is not limited to static HTML or a particular language or framework. React, TypeScript, and other suitable technologies may be used. Frontend technology remains conceptually separate from the execution layer. The later delegated review selects TypeScript/React and Go as LLM-Confirmed engineering choices, with browser, dependency, and source-fidelity gates retained. GUI implementation technology and handoff formats such as HTML, JSON, or Markdown are separate decisions.
 
 ## Access preference
 
