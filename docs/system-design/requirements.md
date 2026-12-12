@@ -115,7 +115,7 @@ These H entries retain human decision boundaries. Their individual statuses are 
 
 | ID | Human boundary still requiring a decision or later review |
 |---|---|
-| H-01 | Candidate-equivalence acceptance and cross-run voting eligibility. Do not reopen the accepted denominator, strict-majority rule, or explicit human selection. |
+| H-01 | Cross-run voting eligibility and future revisions of the near-match review threshold (initially 99.80%; see the [equivalence decision](../design-status.md#candidate-equivalence-near-match-review-and-judgment-log--2026-12-12)). Do not reopen the accepted denominator, strict-majority rule, or explicit human selection. |
 | H-02 | Destructive recovery/deletion consequences, including treatment of referenced artifacts and incomplete Apply operations. Mechanism selection does not authorize silent data loss or cascade. |
 | H-03 | The confirmed test target is macOS 27.2.1 on Apple M5 Pro (arm64). Verify compatibility on this Mac. Chrome is the supported browser; a terminal command starts the app during development, with a `.app` launcher later; quit always asks while processing runs ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)). The update method remains open. |
 | H-04 | Detailed UI labels, controls, and screen behavior deferred until actual screen design. Preserve V2.3 and the accepted Yes/No interaction. |

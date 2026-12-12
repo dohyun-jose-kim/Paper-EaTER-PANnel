@@ -18,6 +18,20 @@ Status: **Confirmed** user decision, given during implementation planning.
 - **Basis:** the confirmed A / A / missing / missing / missing case (2/5) was the only recorded example. A broader rule ("any missing output without a majority is a failure") would make the H-01 first-usable fallback unreachable, because that fallback applies only when query 1 is missing. The selected boundary keeps both decisions consistent.
 - **Examples:** A / A / missing / missing / missing fails. Missing / A / B does not fail (2 of 3 usable); with no strict majority, H-01 selects call 2. An explicit human selection in a failed cohort keeps the failure, agreement, and missing-output records.
 
+### Candidate equivalence: near-match review and judgment log — 2026-12-12
+
+Status: **Confirmed** user decision for the H-01 equivalence boundary. Engineering details below carry their own status.
+
+- **Exact match:** identical value projections count as the same vote automatically. This keeps the current exact-bytes rule.
+- **Near-match:** a pair with similarity at or above the review threshold and below 100% is shown to the user with its differences. The user judges it `same`, `different` or `unsure` every time. Only a `same` judgment makes the pair count as one vote. A near-match never becomes equivalent automatically.
+- **Below the threshold:** the pair is different and stays a disagreement.
+- **Initial review threshold:** 99.80%. This is the lower limit for asking the user, not an automatic-equivalence limit. The user expects suitable values to vary and will revise the threshold from logged judgments.
+- **Judgment log:** record every near-match judgment so that a clean SQL query can show which similarity values people accepted as the same. Calibration remains a human decision; the log is evidence, not an automatic threshold update.
+
+LLM-Confirmed details: similarity is `1 − edit distance / max length` over Unicode code points of the exact value projection, with no whitespace, Unicode or notation normalization. Each record stores the metric version, similarity, edit distance, both lengths, the difference classes (whitespace, punctuation, digit, math symbol, letter), the threshold in force, the element type, and the decision. The authoritative judgment is a paper review event (`review/events.jsonl`). A SQLite table is the cross-paper derived index for calibration queries, consistent with P-05. Until a `same` judgment exists, the override route treats a near-match as different. A judgment increments the paper's eligibility version.
+
+LLM-Proposed details: the exact table columns, the difference-class vocabulary, and the calibration query. Short elements reach 99.80% only when they match exactly (one changed character in a 20-character caption gives 95%); the log reports length so this effect stays visible. Cross-run voting eligibility remains open under H-01. SQLite storage depends on EV-03.
+
 ### Platform and execution defaults — 2026-12-12
 
 Status: **Confirmed** user decisions for H-03 and H-05, given one at a time. Each value is a default; per-call or per-plan changes remain available where the accepted requirements allow them. The evidence column names the verification that remains.
