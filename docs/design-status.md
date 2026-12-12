@@ -46,7 +46,7 @@ Status: **Confirmed** user decisions for H-03 and H-05, given one at a time. Eac
 | Per-account call limit | Value deferred until EV-07 usage observation. Until then, hold new calls for an account only on an observed provider quota-exhaustion response. | EV-07. |
 | Supported browser | Chrome on this Mac. Other browsers remain unverified. | EV-05/EV-06. |
 | Installation and start | During development and verification, a terminal command starts the app and opens Chrome. Add a `.app` launcher for distribution. | Signing and notarization: EV-06. |
-| Quit while processing runs | Always ask, with no preselected choice among background continuation, force termination, and orderly exit. Exit immediately when no work is running. | Recovery evidence: EV-04; destructive choices: H-02. |
+| Quit while processing runs | Always ask, with no preselected choice among background continuation, force termination, and orderly exit. Exit immediately when no work is running. Route, paths and the logout exception: [Quit route and spine panel](#quit-route-and-spine-panel--2026-12-12). | Recovery evidence: EV-04; destructive choices: H-02. |
 | Update method | Open. Decide after the distribution form. | H-03. |
 
 Observations on 2026-12-12, not verification: installed `claude` 2.1.327, `codex` 0.177.3 and `agy` 1.5.28. The default-model candidates came from the local Codex model cache (fetched 2026-12-12 by codex-cli 0.177.3). That cache lists `gpt-6.1-terra` with text and image input and a `low` default effort. A cache entry does not show that the user's account can use the model. The `claude` CLI has no model-list command; its `--model` option accepts an alias or a full name, and aliases move to newer models, so the default uses a full name. `agy models` (2026-12-12) listed Gemini 4 Neon, Carbon and Hydrogen, Orchestrator variants, and Claude Opus/Sonnet 5.5, each with effort-tier IDs. Model-selection evidence for `agy`: the official [Gemini 4 Neon model card](https://storage.googleapis.com/deepmind-media/Model-Cards/Gemini-4-Neon-Model-Card.pdf) and [Cloud documentation](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-neon) list image and PDF input. Third-party comparisons place Neon between Hydrogen and Carbon and close to Carbon on OCR, at lower latency. No independent scientific-figure comparison was found. These are documented and reported capabilities, not project measurements.
@@ -91,7 +91,41 @@ Status: **Confirmed** user decisions unless a detail is marked otherwise.
 - **Instruction files read by the CLIs:** a CLI that runs in a project tree reads instruction files such as `AGENTS.md` from that tree; on another machine, that user's own files apply. The user accepts this as an inherent limitation of the local-CLI route, and possibly a benefit. Record it; do not try to defeat it. Observation: `~/.codex/AGENTS.md` exists but is empty. Korean replies appeared only while staging sat inside this repository (codex 1 of 6, agy 1 of 8 calls) and never after staging moved outside it (0 of 32). An earlier commit message that blamed the user-level file is therefore wrong. LLM-Proposed: stage calls outside project trees, and record the path and SHA-256 of each instruction file a CLI may load, never its content, in call provenance.
 - **Wall-time record:** the user asked for wall time in a fixed format. LLM-Proposed format `call-timing/v1` (`internal/cli/timing.go`): call and run IDs; CLI, CLI version, model and effort; task kind and reference, prompt size, image count and input bytes; claim, spawn and exit times (UTC, ms) and `wall_ms` from the monotonic clock; outcome (`usable`, `invalid`, `absent`, `cancelled`, `spawn_failed`), exit code and signal; peak RSS, process count and concurrency; reported usage verbatim with its source; host OS, architecture, CPU and power source. The per-call record is authoritative; SQLite table `call_timings` (migration 2) is a derived index for grouped percentiles. The 52 earlier calls were backfilled; their claim time, input bytes and power source are null.
 - **Go toolchain:** the user upgraded Go to 1.27.5 (`go1.27.5 darwin/arm64`). Afterwards `govulncheck ./...` found no vulnerabilities, so GO-2026-7052 and GO-2026-7038 are cleared; `go vet` and `go test ./... -race` passed.
-- **Quit while processing:** the user will choose an implementation route from the options in the [decision tracker](open-design.md#user-decisions--2026-12-12). Observation: a 64 KB Swift AppKit launcher built with Command Line Tools only (no Xcode) received an Apple Event quit, deferred it with `terminateLater`, stopped its child process and exited.
+- **Quit while processing:** decided below in [Quit route and spine panel](#quit-route-and-spine-panel--2026-12-12). Earlier observation: a 64 KB Swift AppKit launcher built with Command Line Tools only (no Xcode) received an Apple Event quit, deferred it with `terminateLater`, stopped its child process and exited.
+
+### Quit route and spine panel — 2026-12-12
+
+Status: **Confirmed** user decisions, made after the user tried the decision prototype. Engineering details carry their own status.
+
+- **Baseline:** the user sees only the Chrome tab. The design must not assume that the user knows a backend process exists. The dashboard, image views and review stay in Chrome. A small native launcher adds one app-owned panel (the spine) and handles quit events; it is not a browser shell.
+- **Same choices on every path:** Stop and quit, Keep running in background, Don't quit. No choice is preselected.
+- **D1 — Stop and quit:** an orderly stop: no new dispatch, running calls finish or receive a cancellation request, state is saved, then the app exits. If the orderly stop takes long, a **Force quit now** choice appears (INT → TERM → KILL; affected calls recorded as cancelled or `execution_unknown`). SR-10 force termination stays reachable.
+- **D2 — Logout, restart, shutdown:** no question. The app performs an orderly stop with a short bound and exits, so logout is never blocked. Interrupted calls are recorded as interrupted or `execution_unknown`, and the next launch reports them. This is the only exception to "always ask while processing".
+- **D3 — Spine form:** a menu bar icon with progress text plus a Dock icon with a progress badge. A click on either opens the spine popover; the popover can be dragged off as a small window. The spine shows state, progress, current item, elapsed time, long-call notice and waiting reviews, with Open dashboard, Cancel call… and Quit…. Decisions such as approvals stay in Chrome.
+
+| Path | Behavior |
+|---|---|
+| Close the dashboard tab (or quit Chrome) | Chrome's fixed Leave / Cancel dialog; Cancel keeps the tab. After Leave, processing continues; after a 5 s grace period without reconnection, a notification offers Open dashboard and Stop & quit…. If notifications are not allowed, the spine opens instead. No dialog or notice after an explicit Keep running in background. |
+| Dock Quit, app ⌘Q, spine Quit… | The launcher defers the quit and asks: in the dashboard tab if one is open, otherwise in a native dialog. |
+| Logout, restart, shutdown | D2. |
+| Quit… in the dashboard | Dialog in the tab. |
+
+LLM-Proposed details: Swift (AppKit + SwiftUI) launcher built with Command Line Tools; the Go backend as its child process; the launch token passed over the child's stdout pipe; the spine as a fetch-SSE client of the same loopback API; a `pagehide` keepalive request that marks a close; the 5 s grace period. Product integration needs separate authorization.
+
+Prototype observations (`prototypes/quit-spine/`, Chrome 158, launcher automation, and the user's hands-on test). These are observations, not release verification.
+
+| Check | Result |
+|---|---|
+| `beforeunload` in Chrome | Pass: dialog type `beforeunload`; page text ignored (empty message); Cancel keeps the tab; Leave closes it. |
+| User-activation rule for `beforeunload` | Undetermined: DevTools-driven close and navigation showed the dialog without a click. |
+| `pagehide` keepalive request | Pass: reached the backend. |
+| Tab-close detection | Pass: notice 5.1 s after the last tab closed; a reconnect within the grace period suppressed it. |
+| Apple Event quit → question in the tab | Pass: question in 0.2 s; Don't quit and Keep running kept the app; Stop and quit ended backend and app in 2.6 s. |
+| Quit reason | `osascript` quit carries no reason attribute. Dock Quit and logout reason codes: unverified. |
+| Notification with actions | Unverified: authorization was denied for the ad-hoc-signed app; the spine-open fallback worked. Signing (EV-06) may change this. |
+| SwiftUI launcher build | Pass: Command Line Tools only, no warnings, about 300 lines. |
+| User hands-on | Most paths worked; not every path was checked. Cosmetic: the popover position shifts with the width of the menu bar text. |
+| Logout path | Unverified: not executed. |
 
 ## Delegated system-design review — 2026-11-17
 

@@ -137,6 +137,8 @@ Use process-held instance ownership for the app; a stale PID file is not the ins
 
 Browser close and paper switching preserve acknowledged responses and do not imply process termination. Background mode keeps the backend active. Orderly exit stops new dispatch, preserves state, and waits for or requests supported termination of active work. Force stop records the request and whatever termination is actually observed. Neither mode promises that an already transmitted external request was cancelled.
 
+Quit and close paths follow the [quit route decision](../design-status.md#quit-route-and-spine-panel--2026-12-12): the same three choices on every interactive path, an orderly stop that offers force termination when slow, and an orderly stop without a question on logout, restart or shutdown. A closed dashboard tab becomes a notification or the spine panel after a reconnection grace period; it never stops processing by itself.
+
 Go supplies subprocess primitives, but `CommandContext` defaults to killing the direct process; process-group cleanup is additional design and verification. See [Go os/exec](https://pkg.go.dev/os/exec). Bounded escalation, pipe/backpressure handling, and startup reconciliation are required; numerical timeouts and queue/buffer limits use the LLM-Proposed U-07 profile until measured.
 
 ## Apply phases and protection release
