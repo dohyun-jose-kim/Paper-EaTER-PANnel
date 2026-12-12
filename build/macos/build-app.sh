@@ -12,6 +12,9 @@ mkdir -p "$TMPDIR"
 version=$(git -C "$repo" describe --always --dirty)
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+# The React UI is built first; go build embeds internal/api/ui/dist.
+# Node and npm are build-time only (web/package-lock.json pins every package).
+(cd "$repo/web" && npm ci --prefer-offline --no-audit --no-fund --loglevel=error && npm run --silent build)
 (cd "$repo" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -buildvcs=false -trimpath \
   -ldflags "-s -w" -o "$app/Contents/MacOS/paper-eater-pannel" ./cmd/paper-eater-pannel)
 cp "$here/launcher/Info.plist" "$app/Contents/Info.plist"
@@ -26,6 +29,8 @@ cat > "$app/Contents/Resources/support-manifest.json" <<JSON
   "macOS": "$(sw_vers -productVersion) ($(sw_vers -buildVersion))",
   "arch": "$(uname -m)",
   "go": "$(go version | awk '{print $3}')",
+  "node": "$(first node --version)",
+  "npm": "$(first npm --version)",
   "swift": "$(first swiftc --version)",
   "chrome": "$(first "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version)",
   "poppler": "$(first pdfinfo -v)",
