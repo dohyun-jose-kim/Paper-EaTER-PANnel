@@ -67,6 +67,8 @@ Background is white. No gradients, no glass, no glow, no colored shadows. Status
 
 V2 Workbench table (Confirmed by the user, 2026-12-12, from three compared variants): tables and rule-separated sections; status, counts, votes and changes in aligned columns. Long titles wrap inside their column. V1 Dense list and V3 Calm reading were not chosen.
 
+Review layout: A 3-pane (Confirmed by the user, 2026-12-12): item queue | source page with region highlight | candidates with vote counts, full width. B drawer and C single card were not chosen.
+
 ## Screen mapping
 
 | Screen | Pattern |

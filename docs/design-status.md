@@ -139,7 +139,7 @@ Prototype observations (the decision prototype from commit `d8777a9`, removed on
 - Confirmed: paper-centric navigation (Library → paper → Plan · Review · Confirm · Result).
 - Confirmed: the visual direction mixes the arXiv listing pages and sourcehut and removes the generated "AI look". The rules are in [design-language.md](design-language.md) (LLM-Proposed values).
 - Confirmed (compared alternatives, 2026-12-12): the visual base is **V2 Workbench table** — tables and rule-separated sections, status and counts in aligned columns. Not chosen: V1 Dense list (compact list rows), V3 Calm reading (16 px body, more whitespace). The three variants are in the static draft `prototypes/screens-e/` on the local branch `screens-draft` (`85c7eff`, not merged).
-- Open: the review layout (A 3-pane, B drawer, C single card).
+- Confirmed (compared alternatives, 2026-12-12): the review layout is **A 3-pane** — item queue | source page with region highlight | candidates with vote counts. Not chosen: B 2-pane with a queue drawer, C single item card.
 
 ### H-05 first long-call notice — 2026-12-12
 
