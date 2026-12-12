@@ -6,6 +6,14 @@ Status: the **direction** is Confirmed by the user (2026-12-12): mix the arXiv l
 
 A generic generated interface comes from choices that nobody made: default fonts, default palettes, decorative cards and stock phrases. Requests such as "less AI-like" do not fix this. Fixed, checkable rules do. This file holds those rules.
 
+## How to use the references
+
+The arXiv and sourcehut values below are **reference observations only** (Confirmed by the user, 2026-12-12). They explain why those pages read as plain and human-made. Do not copy their values, layouts or look. Over-imitation is a failure mode of its own: this product is an application with its own tasks, not a listing page or a forge. Take the principle (hierarchy from type and spacing, flat elements, function first) and decide the product's own values.
+
+## Design process: show alternatives
+
+When a design choice is open, present **comparable alternatives** whenever possible: two or three variants of the same screen or component, side by side, with the same data, plus a short note on the trade-off. The user chooses. Do not present a single finished design as the only option. Record the chosen variant and the rejected ones in `design-status.md`.
+
 ## What the references show (observed 2026-12-12)
 
 | Reference | Observed values | Lesson |
@@ -16,6 +24,8 @@ A generic generated interface comes from choices that nobody made: default fonts
 Not measured: sourcehut application pages returned a bot check and were not inspected further.
 
 ## Rules (LLM-Proposed)
+
+These values are the product's own starting point. They follow the principles above, not the reference values. Change them through compared alternatives.
 
 **Type**
 - One family: the system UI sans stack (`-apple-system, "Segoe UI", Helvetica, Arial, sans-serif`). One monospace stack for identifiers, digests, page numbers and timings.
