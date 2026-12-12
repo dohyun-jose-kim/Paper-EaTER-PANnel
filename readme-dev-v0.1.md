@@ -30,11 +30,11 @@ Latest [review-policy answers](docs/design-status.md#review-policy-clarification
 
 ## Current stage
 
-The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). Model evaluation has not started. Initial development environment setup is complete.
+The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). The approved [EV-01–EV-07 evidence run](docs/design-status.md#evidence-run-ev-01ev-07--2026-12-12) (52 provider calls on fixture papers) followed; every evidence gate is now Partially observed, not closed. The [quit route](docs/design-status.md#quit-route-and-spine-panel--2026-12-12) was decided after a throwaway [prototype](prototypes/quit-spine/README.md). Product integration of the launcher is the next planned work and needs its own authorization. Initial development environment setup is complete.
 
 Required tools and local environments may be installed when needed for agreed work. No environment is required for the current document edits. Environment setup does not select the final implementation language or authorize model evaluation.
 
-Go is the LLM-Confirmed backend baseline under the delegated design review. The user's Go preference remains tentative; this is not final user approval of the stack. The local installation was verified on 2026-11-13: `go version go1.27.4 darwin/arm64`. That observation is not a supported-version pin. For setup on another Mac with Homebrew, install and verify it with:
+Go is the LLM-Confirmed backend baseline under the delegated design review. The user's Go preference remains tentative; this is not final user approval of the stack. The local installation was verified on 2026-11-13: `go version go1.27.4 darwin/arm64`. On 2026-12-12 the user upgraded to `go1.27.5` to clear two standard-library vulnerabilities reported by `govulncheck`. These observations are not a supported-version pin. For setup on another Mac with Homebrew, install and verify it with:
 
 ```sh
 brew install go

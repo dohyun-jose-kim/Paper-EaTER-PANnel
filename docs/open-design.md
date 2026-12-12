@@ -30,6 +30,15 @@ Open after the evidence run:
 - **Toolchain:** done. The user upgraded Go to 1.27.5; `govulncheck ./...` then found no vulnerabilities and `go test ./... -race` passed.
 - **Evidence gaps:** power loss, signing and notarization, accessibility, more papers, spot-check of agent-annotated ground truth, H-01 cross-run eligibility.
 
+## Next-session handoff — 2026-12-12
+
+Begin by showing the two diagram links listed in the next section. Then continue from here:
+
+- **State:** branch `implementation-v-1-2`, local commits only, not pushed. The evidence run, the Go 1.27.5 upgrade, and the quit route decision are recorded in [design status](design-status.md#evidence-run-ev-01ev-07--2026-12-12).
+- **Next work:** product integration of the spine launcher, planned separately and not yet authorized. It follows the [quit route decision](design-status.md#quit-route-and-spine-panel--2026-12-12) and starts from the [prototype](../prototypes/quit-spine/README.md).
+- **Waiting for the user:** H-05 values (first-notification time, per-account daily limit). Later: H-01 cross-run eligibility, H-02, H-04, H-06.
+- **Unverified:** logout path, notifications in a signed app, power loss, signing and notarization, accessibility, more papers.
+
 ## Next-session handoff — 2026-11-16
 
 The dated November checkpoints below record decisions as of their respective dates. For current decision status, see the [December checkpoint](#user-decisions--2026-12-12).
