@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare screen variants · Paper-EaTER-PANnel</title><link rel="stylesheet" href="app.css"></head>
+<body><main class="compare">
+<div class="heading"><h1>Compare screen variants</h1><label>Screen <select id="screen">
+<option value="library">Library</option><option value="paper/tracts/plan">Plan</option><option value="paper/tracts/review">Review</option><option value="paper/tracts/confirm">Confirm</option><option value="paper/quantum/result">Result</option>
+</select></label></div>
+<div class="comparison">
+<section><h2>V1 Dense list</h2><iframe title="V1 Dense list"></iframe><p>Compact rows show more entries at once and leave less space between titles.</p></section>
+<section><h2>V2 Workbench table</h2><iframe title="V2 Workbench table"></iframe><p>Aligned counts are easy to compare, but long titles wrap sooner.</p></section>
+<section><h2>V3 Calm reading</h2><iframe title="V3 Calm reading"></iframe><p>A shorter line and more space help with long passages but require more scrolling.</p></section>
+</div></main><script>
+const screen = document.querySelector('#screen');
+function showScreen() {
+  document.querySelectorAll('iframe').forEach((frame, index) => {
+    frame.src = 'index.html?v=' + (index + 1) + '&example=' + screen.selectedIndex + '#' + screen.value;
+  });
+}
+screen.addEventListener('change', showScreen);
+showScreen();
+</script></body></html>
