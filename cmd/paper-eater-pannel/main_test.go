@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -14,15 +16,27 @@ import (
 
 // Re-enter main in a child so stdout, flags and process exit use the normal path.
 func TestLauncher(t *testing.T) {
-	if os.Getenv("PANNEL_TEST_LAUNCHER") == "1" {
-		os.Args = []string{os.Args[0], "-launcher", "-dev-fake-run", "-root", "."}
+	if mode := os.Getenv("PANNEL_TEST_LAUNCHER"); mode != "" {
+		os.Args = []string{os.Args[0], "-launcher", "-root", "."}
+		if mode == "fake" {
+			os.Args = append(os.Args, "-dev-fake-run")
+		}
 		main()
 		os.Exit(0)
 	}
+	for _, mode := range []string{"fake", "scheduler"} {
+		t.Run(mode, func(t *testing.T) { checkLauncher(t, mode) })
+	}
+}
+
+func checkLauncher(t *testing.T, mode string) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", home)
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestLauncher$")
-	cmd.Env = append(os.Environ(), "PANNEL_TEST_LAUNCHER=1")
+	cmd.Env = append(os.Environ(), "PANNEL_TEST_LAUNCHER="+mode)
 	cmd.Stderr = os.Stderr
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
@@ -57,5 +71,20 @@ func TestLauncher(t *testing.T) {
 	}
 	if err := cmd.Wait(); err != nil {
 		t.Fatal(err)
+	}
+	if mode == "scheduler" {
+		cfg, err := os.UserConfigDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		db, err := sqlite.Open(ctx, filepath.Join(cfg, "Paper-EaTER-PANnel", "app.sqlite"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		var closed int
+		if err := db.Reader().QueryRow("SELECT count(*) FROM app_sessions WHERE state='closed'").Scan(&closed); err != nil || closed != 1 {
+			t.Fatalf("closed sessions %d, err %v", closed, err)
+		}
 	}
 }

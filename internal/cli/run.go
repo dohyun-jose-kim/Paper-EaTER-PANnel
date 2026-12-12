@@ -139,13 +139,41 @@ func groupRSS(pgid int) (int64, int) {
 // CancelAt or HardLimit elapses it escalates INT -> 10 s -> TERM -> 5 s ->
 // KILL on the whole group and records the timeline.
 func Run(ctx context.Context, p Profile, r Request) Result {
-	res := Result{ID: r.ID}
+	return RunManaged(ctx, p, r, Launch{})
+}
+
+// Launch lets the scheduler pin the executable and serialize Start with shutdown.
+// Start must report a successful spawn even if recording its lease then fails.
+type Launch struct {
+	Executable string
+	Start      func(*exec.Cmd, func() error) error
+	Force      <-chan struct{}
+}
+
+func RunManaged(ctx context.Context, p Profile, r Request, launch Launch) Result {
+	res := Result{ID: r.ID, ExitCode: -1}
+	fail := func(err error) Result {
+		res.SpawnErr = err.Error()
+		res.Start = time.Now().UTC()
+		return res
+	}
 	var schemaPath, lastPath string
 	meta := filepath.Join(filepath.Dir(r.Dir), "meta-"+r.ID)
-	os.MkdirAll(meta, 0o700)
+	if launch.Start != nil {
+		var err error
+		meta, err = os.MkdirTemp("", "pannel-call-")
+		if err != nil {
+			return fail(err)
+		}
+		defer os.RemoveAll(meta)
+	} else if err := os.MkdirAll(meta, 0o700); err != nil {
+		return fail(err)
+	}
 	if len(r.Schema) > 0 && p.CLI == Codex {
 		schemaPath = filepath.Join(meta, "schema.json")
-		os.WriteFile(schemaPath, r.Schema, 0o600)
+		if err := os.WriteFile(schemaPath, r.Schema, 0o600); err != nil {
+			return fail(err)
+		}
 	}
 	if p.CLI == Codex {
 		lastPath = filepath.Join(meta, "last-message.txt")
@@ -153,7 +181,11 @@ func Run(ctx context.Context, p Profile, r Request) Result {
 	before := listFiles(r.Dir)
 	args := Args(p, r, schemaPath, lastPath)
 	res.Args = args
-	cmd := exec.Command(string(p.CLI), args...)
+	bin := launch.Executable
+	if bin == "" {
+		bin = string(p.CLI)
+	}
+	cmd := exec.Command(bin, args...)
 	cmd.Dir = r.Dir
 	cmd.Stdin = nil
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -162,8 +194,22 @@ func Run(ctx context.Context, p Profile, r Request) Result {
 	cmd.WaitDelay = 5 * time.Second
 	var so, se bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &so, &se
-	res.Start = time.Now().UTC()
-	if err := cmd.Start(); err != nil {
+	var started time.Time
+	spawn := func() error {
+		started = time.Now()
+		res.Start = started.UTC()
+		return cmd.Start()
+	}
+	var err error
+	if launch.Start != nil {
+		err = launch.Start(cmd, spawn)
+	} else {
+		err = spawn()
+	}
+	if err != nil {
+		if res.Start.IsZero() {
+			res.Start = time.Now().UTC()
+		}
 		res.SpawnErr = err.Error()
 		res.ExitCode = -1
 		return res
@@ -205,17 +251,19 @@ func Run(ctx context.Context, p Profile, r Request) Result {
 	var werr error
 	select {
 	case werr = <-done:
+	case <-launch.Force:
+		werr = forceKill(pgid, done, &res)
 	case <-ctx.Done():
-		werr = escalate(pgid, done, &res, "context")
+		werr = escalate(pgid, done, &res, "context", launch.Force)
 	case <-trigger:
 		if r.CancelAt == 0 || limit < r.CancelAt {
 			res.HitHardLimit = true
 		}
-		werr = escalate(pgid, done, &res, "cancel")
+		werr = escalate(pgid, done, &res, "cancel", launch.Force)
 	}
 	close(stopSample)
 	wg.Wait()
-	res.Duration = time.Since(res.Start)
+	res.Duration = time.Since(started)
 	res.Stdout, res.Stderr = so.Bytes(), se.Bytes()
 	res.StdoutBytes, res.StderrBytes = so.Len(), se.Len()
 	if lastPath != "" {
@@ -247,7 +295,7 @@ func Run(ctx context.Context, p Profile, r Request) Result {
 	return res
 }
 
-func escalate(pgid int, done chan error, res *Result, why string) error {
+func escalate(pgid int, done chan error, res *Result, why string, force <-chan struct{}) error {
 	t0 := time.Now()
 	steps := []struct {
 		sig  syscall.Signal
@@ -260,10 +308,18 @@ func escalate(pgid int, done chan error, res *Result, why string) error {
 		case err := <-done:
 			res.Cancel = append(res.Cancel, fmt.Sprintf("exited %v after first signal", time.Since(t0).Round(time.Millisecond)))
 			return err
+		case <-force:
+			return forceKill(pgid, done, res)
 		case <-time.After(s.wait):
 		}
 	}
 	err := <-done
 	res.Cancel = append(res.Cancel, fmt.Sprintf("exited %v after first signal", time.Since(t0).Round(time.Millisecond)))
 	return err
+}
+
+func forceKill(pgid int, done chan error, res *Result) error {
+	syscall.Kill(-pgid, syscall.SIGKILL)
+	res.Cancel = append(res.Cancel, "force SIGKILL")
+	return <-done
 }

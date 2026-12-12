@@ -24,7 +24,27 @@ var ErrMigrationDrift = errors.New("sqlite: applied migration checksum differs")
 var Migrations = []Migration{
 	{1, "equivalence_judgments", schemaV1},
 	{2, "call_timings", schemaV2},
+	{3, "scheduler", schemaV3},
 }
+
+const schemaV3 = `
+CREATE TABLE app_sessions (
+  id TEXT PRIMARY KEY, state TEXT NOT NULL, started_at TEXT NOT NULL
+) STRICT;
+CREATE TABLE approved_plans (
+  run_id TEXT PRIMARY KEY, plan_path TEXT NOT NULL, plan_digest TEXT NOT NULL,
+  approval_path TEXT NOT NULL, approval_digest TEXT NOT NULL
+) STRICT;
+CREATE TABLE jobs (
+  call_id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES approved_plans,
+  owner TEXT NOT NULL REFERENCES app_sessions, state TEXT NOT NULL,
+  observation TEXT NOT NULL DEFAULT '', stop_intent TEXT, review_waiting INTEGER NOT NULL DEFAULT 0
+) STRICT;
+CREATE TABLE process_leases (
+  call_id TEXT PRIMARY KEY REFERENCES jobs, session_id TEXT NOT NULL REFERENCES app_sessions,
+  claimed_at TEXT NOT NULL, pid INTEGER, spawned_at TEXT, state TEXT NOT NULL
+) STRICT;
+`
 
 // schemaV2 is the call-timing/v1 wall-time index (derived; the per-call run
 // record is authoritative). Column set is LLM-Proposed.

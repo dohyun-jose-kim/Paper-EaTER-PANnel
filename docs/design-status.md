@@ -138,8 +138,18 @@ Status: implementation on branch `implementation-v-1-2` (merged from `launcher-i
 - **Code:** `internal/lifecycle` (quit choices, slow-stop force offer after 10 s, logout bound 5 s, tab grace 5 s, ask broker, `FakeRun`); lifecycle routes in `internal/api`; web close guard and Quit dialog; `cmd/paper-eater-pannel -launcher` handshake and `-dev-fake-run`; Swift launcher `build/macos/launcher/`; two-executable bundle from `build/macos/build-app.sh`; `build/macos/check-launcher.py`; the development dashboard uses the prototype layout (`5c1a9cc`).
 - **LLM-Proposed values:** slow-stop threshold 10 s, logout bound 5 s, tab grace 5 s, long-call notice 120 s (Confirmed by the user on 2026-12-12, H-05).
 - **Verified (2026-12-12):** `go vet`, `go test ./... -race`, the Chrome close test, `govulncheck` (no vulnerabilities), a warning-free Swift 6 build, and the launcher check (cancel and background keep the app; tab-closed after 5.0 s; stop ends backend and launcher). The user tried the app hands-on.
-- **Unverified:** logout, restart and shutdown; notification actions in a signed app; the native Force quit alert (the fake stop finishes in 2 s); signing and notarization. No real scheduler exists yet, so without `-dev-fake-run` the state is idle and quit exits at once.
+- **Unverified:** logout, restart and shutdown; notification actions in a signed app; the native Force quit alert (the fake stop finishes in 2 s); signing and notarization. At the time of launcher integration, only the development fake supplied work.
 - **Known gaps:** the three H-01 near-match judgments (`same`) exist only in this record; no product path writes them to the judgment log yet. `prototypes/quit-spine/` was removed on 2026-12-12 at the user's request; recover it from Git history (`d8777a9`).
+
+#### Scheduler implementation
+
+The backend now uses `internal/scheduler` unless `-dev-fake-run` is set. Migration 3 records approved plan references, jobs, app sessions and process leases. Each claim checks the paper-local approval, executable, version, account, effective profile and staged input manifest before launch. The global concurrency default is 1, with configurable per-CLI limits. The spine uses the Confirmed 120 s threshold. Calls have no automatic wait limit.
+
+Orderly stop pauses queued jobs and cancels active calls. Force stop can interrupt escalation. A new session marks unresolved claims interrupted with `execution_unknown`. Explicit continuation applies only to previously unclaimed jobs.
+
+**LLM-Proposed.** Embed input manifests in the frozen plan, show the oldest running call in the spine, and retain the final payload and timing in per-call `observation.json`. For an unsuccessful start, the timing index uses the attempt timestamp and the lease has no PID.
+
+**Unresolved.** Fake executables exercise dispatch, collection, shutdown and recovery. Live route permissions, account behavior, remote cancellation and filesystem crash durability still require evidence. The launcher starts idle on a fresh database. An approval-producing workflow and verified production route profiles are still needed for live dispatch.
 
 ## Delegated system-design review — 2026-11-17
 
