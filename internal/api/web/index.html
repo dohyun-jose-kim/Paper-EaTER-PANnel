@@ -9,6 +9,14 @@
 <body>
 <main>
   <p id="status">starting</p>
+  <button id="quit" hidden>Quit…</button>
+  <dialog id="quit-dialog" aria-labelledby="quit-title">
+    <h2 id="quit-title" tabindex="-1" autofocus>Quit?</h2>
+    <button data-choice="stop">Stop and quit</button>
+    <button data-choice="background">Keep running in background</button>
+    <button data-choice="cancel">Don't quit</button>
+    <button data-choice="force" hidden>Force quit now</button>
+  </dialog>
   <pre id="file"></pre>
   <canvas id="page"></canvas>
 </main>

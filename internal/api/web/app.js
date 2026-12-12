@@ -33,23 +33,7 @@ async function stream(lastId, max, timeoutMs) {
   const out = [];
   try {
     const r = await api("/api/events", { headers, signal: ctl.signal });
-    const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
-    let buf = "";
-    while (out.length < max) {
-      const { value, done } = await rd.read();
-      if (done) break;
-      buf += value;
-      let i;
-      while ((i = buf.indexOf("\n\n")) >= 0) {
-        const block = buf.slice(0, i); buf = buf.slice(i + 2);
-        const ev = {};
-        for (const line of block.split("\n")) {
-          const [k, ...v] = line.split(": ");
-          if (k === "id" || k === "event" || k === "data") ev[k] = v.join(": ");
-        }
-        if (ev.id) out.push(ev);
-      }
-    }
+    await readEvents(r, ev => { out.push(ev); return out.length < max; });
   } catch (e) { /* aborted */ }
   clearTimeout(timer);
   ctl.abort();
@@ -73,3 +57,94 @@ async function renderPDF(path, pageNo) {
 
 window.app = { api, showFile, saveDoc, stream, renderPDF, hasToken: () => token() !== "", hash: () => location.hash };
 document.getElementById("status").textContent = "ready";
+
+async function readEvents(r, consume) {
+  const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await rd.read();
+    if (done) break;
+    buf += value;
+    let i;
+    while ((i = buf.indexOf("\n\n")) >= 0) {
+      const block = buf.slice(0, i); buf = buf.slice(i + 2);
+      const ev = {};
+      for (const line of block.split("\n")) {
+        const [k, ...v] = line.split(": ");
+        if (k === "id" || k === "event" || k === "data") ev[k] = v.join(": ");
+      }
+      if (ev.id && consume(ev) === false) return;
+    }
+  }
+}
+
+async function dashboardLifecycle() {
+  const quit = document.getElementById("quit");
+  const dialog = document.getElementById("quit-dialog");
+  const title = document.getElementById("quit-title");
+  const force = dialog.querySelector('[data-choice="force"]');
+  let state, question, lastID;
+  const post = (path, body, keepalive = false) => api(path, {
+    method: "POST", keepalive, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  function show(q) {
+    question = q;
+    title.textContent = q ? "Quit requested from " + q.source : "Quit?";
+    if (!dialog.open) {
+      dialog.showModal();
+      title.focus();
+    }
+  }
+  function render(s) {
+    const previousForce = state?.forceAvailable;
+    state = s;
+    quit.hidden = false;
+    quit.disabled = s.phase === "stopped";
+    force.hidden = !s.forceAvailable;
+    if (s.ask) show(s.ask);
+    else if (question || s.phase === "stopped") { question = null; dialog.close(); }
+    if (s.forceAvailable && !previousForce && !dialog.open) show(null);
+  }
+  addEventListener("beforeunload", e => {
+    if (state && !state.background && ["processing", "waiting", "stopping"].includes(state.phase)) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+  addEventListener("pagehide", () => { post("/api/closing", {}, true).catch(() => {}); });
+  quit.onclick = () => {
+    if (state.phase === "idle") post("/api/quit", { choice: "stop", source: "tab" });
+    else show(null);
+  };
+  dialog.oncancel = e => e.preventDefault();
+  dialog.onclick = async e => {
+    const choice = e.target.dataset.choice;
+    if (!choice) return;
+    const answering = question;
+    const response = answering
+      ? await post("/api/answer", { id: answering.id, choice })
+      : await post("/api/quit", { choice, source: "tab" });
+    if (response.ok && question === answering) {
+      if (!answering && choice === "background") state.background = true;
+      question = null;
+      dialog.close();
+    }
+  };
+  while (!state || state.phase !== "stopped") {
+    try {
+      const headers = { "X-Client": "tab" };
+      if (lastID) headers["Last-Event-ID"] = lastID;
+      const r = await api("/api/events", { headers });
+      if (!r.ok) throw new Error(r.status);
+      await readEvents(r, ev => {
+        lastID = ev.id;
+        const data = JSON.parse(ev.data);
+        if (ev.event === "lifecycle") render(data);
+        if (ev.event === "ask") show(data);
+        if (ev.event === "asked" && question?.id === data.id) { question = null; dialog.close(); }
+      });
+    } catch { /* Resume from the last complete event. */ }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+}
+if (document.querySelector("main[data-lifecycle]")) dashboardLifecycle();

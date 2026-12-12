@@ -36,6 +36,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 )
 
 //go:embed web
@@ -43,6 +45,7 @@ var webFS embed.FS
 
 // Config configures a Server.
 type Config struct {
+	Lifecycle *lifecycle.Lifecycle
 	Root      string // paper root served read-only through /api/file
 	VendorDir string // optional static vendor assets (for example PDF.js)
 	Retain    int    // events retained for resume; default 256
@@ -115,6 +118,30 @@ func Start(cfg Config) (*Server, error) {
 	mux.Handle("GET /api/doc", s.guard(http.HandlerFunc(s.getDoc)))
 	mux.Handle("PUT /api/doc", s.guard(http.HandlerFunc(s.putDoc)))
 	mux.Handle("GET /api/events", s.guard(http.HandlerFunc(s.stream)))
+	if lc := cfg.Lifecycle; lc != nil {
+		lc.SetPublisher(func(kind string, value any) {
+			data, _ := json.Marshal(value)
+			s.Publish(kind, data)
+		})
+		mux.Handle("GET /api/lifecycle", s.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, http.StatusOK, lc.Snapshot())
+		})))
+		for _, route := range []string{"quit", "ask", "answer", "closing"} {
+			mux.Handle("POST /api/"+route, s.guard(http.HandlerFunc(s.lifecycleCommand)))
+		}
+		go func() {
+			ticker := time.NewTicker(time.Second)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ticker.C:
+					lc.Refresh()
+				case <-s.done:
+					return
+				}
+			}
+		}()
+	}
 	s.srv = &http.Server{Handler: s.hostCheck(mux), ReadHeaderTimeout: 10 * time.Second}
 	go s.srv.Serve(ln)
 	return s, nil
@@ -142,6 +169,9 @@ func (s *Server) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	close(s.done)
+	if lc := s.cfg.Lifecycle; lc != nil {
+		lc.SetPublisher(nil)
+	}
 	return errors.Join(s.srv.Shutdown(ctx), s.root.Close())
 }
 
@@ -189,6 +219,9 @@ func (s *Server) shell(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy",
 		"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+	if s.cfg.Lifecycle != nil {
+		b = []byte(strings.Replace(string(b), "<main>", "<main data-lifecycle>", 1))
+	}
 	w.Write(b)
 }
 
@@ -276,6 +309,40 @@ func (s *Server) putDoc(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, d)
 }
 
+func (s *Server) lifecycleCommand(w http.ResponseWriter, r *http.Request) {
+	lc := s.cfg.Lifecycle
+	if r.URL.Path == "/api/closing" {
+		lc.Closing()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	var in struct{ ID, Choice, Source string }
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
+		http.Error(w, "bad body", http.StatusBadRequest)
+		return
+	}
+	switch r.URL.Path {
+	case "/api/ask":
+		writeJSON(w, http.StatusOK, lc.Ask(r.Context(), in.Source))
+	case "/api/answer":
+		if err := lc.Answer(in.ID, in.Choice); err != nil {
+			code := http.StatusBadRequest
+			if errors.Is(err, lifecycle.ErrQuestion) {
+				code = http.StatusNotFound
+			}
+			http.Error(w, err.Error(), code)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case "/api/quit":
+		if err := lc.Quit(in.Choice, in.Source); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		writeJSON(w, http.StatusOK, lc.Snapshot())
+	}
+}
+
 // Publish appends an event and wakes stream readers.
 func (s *Server) Publish(typ string, data json.RawMessage) Event {
 	s.mu.Lock()
@@ -341,10 +408,21 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "no streaming", http.StatusInternalServerError)
 		return
 	}
+	last := r.Header.Get("Last-Event-ID")
+	kind := r.Header.Get("X-Client")
+	lc := s.cfg.Lifecycle
+	if lc != nil && (kind == "tab" || kind == "spine") {
+		if last == "" {
+			s.mu.Lock()
+			last = fmt.Sprintf("%s:%d", s.epoch, s.seq)
+			s.mu.Unlock()
+		}
+		lc.Connect(kind)
+		defer lc.Disconnect(kind)
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.WriteHeader(http.StatusOK)
 	fl.Flush()
-	last := r.Header.Get("Last-Event-ID")
 	for {
 		evs, resync, wait := s.since(last)
 		if resync {
@@ -355,6 +433,9 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, "id: %s\nevent: resync\ndata: %s\n\n", id, snap)
 			fl.Flush()
 			last = id
+			if lc != nil {
+				lc.PublishSnapshot()
+			}
 			continue
 		}
 		for _, e := range evs {

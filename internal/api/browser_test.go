@@ -12,7 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chromedp/cdproto/cdp"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 )
 
 const chromePath = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
@@ -180,4 +183,91 @@ window.result = fetch(%q, {headers: {"X-App-Token": %q}}).then(r => "status " + 
 	}
 	report["pdfjs"] = pdf
 	t.Logf("report %v", report)
+}
+
+func TestBrowserQuit(t *testing.T) {
+	root, done := browser(t)
+	defer done()
+	if err := chromedp.Do(root, chromedp.Navigate("about:blank")); err != nil {
+		t.Fatal(err)
+	}
+	s := lifecycleServer(t)
+	spine, _ := clientEvents(t, s, "spine")
+	for _, background := range []bool{false, true} {
+		ctx, cancel := chromedp.NewContext(root)
+		defer cancel()
+		dialogs := make(chan *page.EventJavascriptDialogOpening, 4)
+		chromedp.Listen(ctx, func(ev any) {
+			if e, ok := ev.(*page.EventJavascriptDialogOpening); ok {
+				dialogs <- e
+			}
+		})
+		open(t, ctx, s.URL())
+		if err := chromedp.Do(ctx, chromedp.WaitVisible("#quit"), chromedp.Click("#quit")); err != nil {
+			t.Fatal(err)
+		}
+		if !eval[bool](t, ctx, `document.activeElement.id === "quit-title" && document.querySelector('[data-choice="force"]').hidden`) {
+			t.Fatal("a choice has focus or force is visible")
+		}
+		choice := "cancel"
+		if background {
+			choice = "background"
+		}
+		if err := chromedp.Do(ctx, chromedp.Click(fmt.Sprintf("[data-choice=%q]", choice))); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := chromedp.Run(ctx, chromedp.Poll[bool](`!document.querySelector("dialog").open`)); err != nil {
+			t.Fatal(err)
+		}
+		detached, err := chromedp.Detached(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		closePage := func() {
+			go chromedp.Do(ctx, chromedp.Func(func(ctx context.Context, tg *chromedp.Target) error {
+				_, err := cdp.Call(ctx, tg, page.Close, cdp.Empty{})
+				return err
+			}))
+		}
+		handle := func(accept bool) {
+			select {
+			case e := <-dialogs:
+				if e.Type != "beforeunload" {
+					t.Fatal(e.Type)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("beforeunload missing")
+			}
+			if err := chromedp.Do(ctx, chromedp.Func(func(ctx context.Context, tg *chromedp.Target) error {
+				_, err := cdp.Call(ctx, tg, page.HandleJavaScriptDialog, page.HandleJavaScriptDialogParams{Accept: accept})
+				return err
+			})); err != nil {
+				t.Fatal(err)
+			}
+		}
+		closePage()
+		start := time.Now()
+		if !background {
+			handle(false)
+			if !eval[bool](t, ctx, `app.hasToken() && !document.getElementById("quit").hidden`) {
+				t.Fatal("Cancel lost dashboard")
+			}
+			closePage()
+			start = time.Now()
+			handle(true)
+		}
+		select {
+		case <-detached:
+		case e := <-dialogs:
+			t.Fatalf("unexpected dialog %s", e.Type)
+		case <-time.After(3 * time.Second):
+			t.Fatal("tab stayed open")
+		}
+		if !background {
+			e := nextEvent(t, spine, "tab-closed")
+			if time.Since(start) < lifecycle.TabGrace || !strings.Contains(e.data, `"closingBeacon":true`) {
+				t.Fatal(e)
+			}
+		}
+	}
 }
