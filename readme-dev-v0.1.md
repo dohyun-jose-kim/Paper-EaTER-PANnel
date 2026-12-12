@@ -197,4 +197,4 @@ The following design documents are drafts for user review:
 
 Reusable design tool: [System diagram prompt](docs/tools/diagram-design-prompt.md), with the V2.2 palette, connector-routing conventions, responsibility separation, and communication guidance for other projects.
 
-[Previous project README](../PAPER-pdf-transit/README.md) is retained as an optional historical reference. It is not a basis for the current design drafts. This link requires the sibling project and may not resolve in a standalone public repository.
+The previous project README (`../PAPER-pdf-transit/README.md`, in a sibling project outside this repository) is retained as an optional historical reference. It is not a basis for the current design drafts.
