@@ -133,6 +133,11 @@ type Record struct {
 	RepoDiff bool            `json:"repoChanged"`
 	Quota    string          `json:"quotaText,omitempty"`
 	Parsed   json.RawMessage `json:"parsed,omitempty"`
+	// Wall-time inputs (call-timing/v1); absent in records made before
+	// 2026-12-12 20:00 local, which the backfill reports as null.
+	ClaimedAt   *time.Time `json:"claimedAt,omitempty"`
+	PowerSource *string    `json:"powerSource,omitempty"`
+	InputBytes  int64      `json:"inputBytes,omitempty"`
 }
 
 func (r *runner) do(ctx context.Context, c Call) (*Record, error) {
@@ -160,7 +165,13 @@ func (r *runner) do(ctx context.Context, c Call) (*Record, error) {
 		os.WriteFile(filepath.Join(work, fn), b, 0o600)
 	}
 	repoBefore := gitStatus(r.repo)
-	if _, err := r.log.Append("claim", map[string]any{"id": id, "CLI": name, "scenario": c.Scenario, "model": c.Profile.Model}); err != nil {
+	claimedAt := time.Now().UTC()
+	var inputBytes int64
+	for _, b := range c.Files {
+		inputBytes += int64(len(b))
+	}
+	inputBytes += int64(len(c.Prompt))
+	if _, err := r.log.Append("claim", map[string]any{"at": claimedAt, "id": id, "CLI": name, "scenario": c.Scenario, "model": c.Profile.Model}); err != nil {
 		return nil, fmt.Errorf("%w: ledger claim failed: %v", errStop, err)
 	}
 	r.claims[name]++
@@ -168,7 +179,8 @@ func (r *runner) do(ctx context.Context, c Call) (*Record, error) {
 	fmt.Fprintf(os.Stderr, "[%s] %s start (total %d/%d, %s %d/%d)\n", time.Now().Format("15:04:05"), id, r.total, budgetTotal, name, r.claims[name], budgetPerCLI)
 	res := cli.Run(ctx, c.Profile, cli.Request{ID: id, Prompt: c.Prompt, Schema: []byte(c.Schema), Images: c.Images,
 		Dir: work, CancelAt: c.CancelAt, HardLimit: hardLimit})
-	rec := &Record{Result: res, Scenario: c.Scenario, Profile: c.Profile, Check: chk}
+	rec := &Record{Result: res, Scenario: c.Scenario, Profile: c.Profile, Check: chk,
+		ClaimedAt: &claimedAt, PowerSource: powerSource(), InputBytes: inputBytes}
 	os.WriteFile(filepath.Join(callDir, "stdout.txt"), res.Stdout, 0o600)
 	os.WriteFile(filepath.Join(callDir, "stderr.txt"), res.Stderr, 0o600)
 	if len(res.LastMessage) > 0 {
@@ -241,7 +253,7 @@ func main() {
 	only := flag.String("cli", "", "limit to one CLI")
 	flag.Parse()
 	if flag.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: evrun [-cli name] ev01b|ev02b|ev07|analyze|status")
+		fmt.Fprintln(os.Stderr, "usage: evrun [-cli name] ev01b|ev02b|ev07|analyze|timings|status")
 		os.Exit(2)
 	}
 	abs, _ := filepath.Abs(*repo)
@@ -280,6 +292,8 @@ func main() {
 		err = ev07(ctx, r, clis)
 	case "analyze":
 		err = analyze(ctx, r)
+	case "timings":
+		err = timings(ctx, r)
 	default:
 		err = fmt.Errorf("unknown command %q", flag.Arg(0))
 	}

@@ -55,10 +55,10 @@ func TestMigrateAndJudgmentConstraints(t *testing.T) {
 	db := open(t)
 	ctx := context.Background()
 	v, err := db.Migrate(ctx, Migrations)
-	if err != nil || v != 1 {
+	if err != nil || v != len(Migrations) {
 		t.Fatalf("migrate: v=%d err=%v", v, err)
 	}
-	if v, err := db.Migrate(ctx, Migrations); err != nil || v != 1 {
+	if v, err := db.Migrate(ctx, Migrations); err != nil || v != len(Migrations) {
 		t.Fatalf("re-migrate: v=%d err=%v", v, err)
 	}
 	ins := func(args []any) error {
@@ -102,9 +102,9 @@ func TestMigrationDrift(t *testing.T) {
 func TestFailedMigrationRollsBack(t *testing.T) {
 	db := open(t)
 	ctx := context.Background()
-	ms := append(append([]Migration{}, Migrations...), Migration{2, "broken", "CREATE TABLE ok2(x INTEGER); CREATE TABLE ;"})
+	ms := append(append([]Migration{}, Migrations...), Migration{len(Migrations) + 1, "broken", "CREATE TABLE ok2(x INTEGER); CREATE TABLE ;"})
 	v, err := db.Migrate(ctx, ms)
-	if err == nil || v != 1 {
+	if err == nil || v != len(Migrations) {
 		t.Fatalf("v=%d err=%v", v, err)
 	}
 	var n int
@@ -113,7 +113,7 @@ func TestFailedMigrationRollsBack(t *testing.T) {
 		t.Fatal("partial migration left table ok2")
 	}
 	db.Reader().QueryRowContext(ctx, "SELECT count(*) FROM schema_migrations").Scan(&n)
-	if n != 1 {
+	if n != len(Migrations) {
 		t.Fatalf("schema_migrations rows=%d", n)
 	}
 }
@@ -173,7 +173,7 @@ func TestBackupRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cp.Close()
-	if v, err := cp.Migrate(ctx, Migrations); err != nil || v != 1 {
+	if v, err := cp.Migrate(ctx, Migrations); err != nil || v != len(Migrations) {
 		t.Fatalf("restored schema v=%d err=%v", v, err)
 	}
 	var d string

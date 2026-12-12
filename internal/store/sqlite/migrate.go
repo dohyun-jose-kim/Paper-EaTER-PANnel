@@ -23,7 +23,44 @@ var ErrMigrationDrift = errors.New("sqlite: applied migration checksum differs")
 // Migrations is the application schema in version order.
 var Migrations = []Migration{
 	{1, "equivalence_judgments", schemaV1},
+	{2, "call_timings", schemaV2},
 }
+
+// schemaV2 is the call-timing/v1 wall-time index (derived; the per-call run
+// record is authoritative). Column set is LLM-Proposed.
+const schemaV2 = `
+CREATE TABLE call_timings (
+  call_id              TEXT PRIMARY KEY,
+  schema               TEXT NOT NULL CHECK (schema = 'call-timing/v1'),
+  run_id               TEXT NOT NULL,
+  cli                  TEXT NOT NULL CHECK (cli IN ('claude','codex','agy')),
+  cli_version          TEXT NOT NULL,
+  model                TEXT NOT NULL,
+  effort               TEXT,
+  task_kind            TEXT NOT NULL,
+  task_ref             TEXT NOT NULL,
+  prompt_chars         INTEGER NOT NULL,
+  image_count          INTEGER NOT NULL,
+  input_bytes          INTEGER,
+  claimed_at           TEXT,
+  spawned_at           TEXT NOT NULL,
+  exited_at            TEXT NOT NULL,
+  wall_ms              INTEGER NOT NULL CHECK (wall_ms >= 0),
+  outcome              TEXT NOT NULL CHECK (outcome IN ('usable','invalid','absent','cancelled','spawn_failed')),
+  exit_code            INTEGER NOT NULL,
+  signal               TEXT,
+  peak_rss_kb          INTEGER NOT NULL,
+  max_procs            INTEGER NOT NULL,
+  concurrency_at_spawn INTEGER NOT NULL,
+  usage_source         TEXT NOT NULL CHECK (usage_source IN ('reported','none')),
+  usage_raw            TEXT,
+  host_os              TEXT NOT NULL,
+  host_arch            TEXT NOT NULL,
+  host_cpu             TEXT NOT NULL,
+  power_source         TEXT
+) STRICT;
+CREATE INDEX call_timings_group ON call_timings(cli, model, task_kind, outcome);
+`
 
 // schemaV1 is the H-01 judgment log (derived index; the paper review event
 // in review/events.jsonl is authoritative). Column set is LLM-Proposed.
