@@ -36,7 +36,7 @@ Begin by showing the two diagram links listed in the next section. Then continue
 
 - **State:** branch `implementation-v-1-2`, local commits only, not pushed. The evidence run, the Go 1.27.5 upgrade, and the quit route decision are recorded in [design status](design-status.md#evidence-run-ev-01ev-07--2026-12-12).
 - **Done:** [launcher integration](design-status.md#launcher-integration--2026-12-12) of the quit route. Next candidates (need authorization): a real scheduler behind `lifecycle.Work`, H-05 values, signing. Open: write the H-01 judgments to the judgment log once a write path exists.
-- **Waiting for the user:** H-05 per-account daily limit. Later: H-01 cross-run eligibility, H-02, H-04, H-06.
+- **Decided 2026-12-13:** [H-05 daily-limit modes, onboarding, H-01, naming direction, handoff direction](design-status.md#user-decisions-on-open-items--2026-12-13). **Waiting:** H-02 and H-06 after a program storage map; #15 file/folder proposal from the agent; final handoff package.
 - **Unverified:** logout path, notifications in a signed app, power loss, signing and notarization, accessibility, more papers.
 
 ## Next-session handoff — 2026-11-16

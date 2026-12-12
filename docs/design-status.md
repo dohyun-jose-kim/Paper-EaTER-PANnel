@@ -141,6 +141,16 @@ Prototype observations (the decision prototype from commit `d8777a9`, removed on
 - Confirmed (compared alternatives, 2026-12-12): the visual base is **V2 Workbench table** — tables and rule-separated sections, status and counts in aligned columns. Not chosen: V1 Dense list (compact list rows), V3 Calm reading (16 px body, more whitespace). The three variants are in the static draft `prototypes/screens-e/` on the local branch `screens-draft` (`85c7eff`, not merged).
 - Confirmed (compared alternatives, 2026-12-12): the review layout is **A 3-pane** — item queue | source page with region highlight | candidates with vote counts. Not chosen: B 2-pane with a queue drawer, C single item card.
 
+### User decisions on open items — 2026-12-13
+
+- **H-05 daily limit (Confirmed):** both modes exist: **hard limit** (hold dispatch) and **warning only**. When the user connects a CLI account, the app asks which mode and which value to use, and stores the answer as a setting. "Account" here means a connected CLI account route (`claude`, `codex`, `agy`), not the app user.
+- **First-run setup (Confirmed):** the user experience includes (1) settings the user must enter and the app stores, and (2) a review screen where the user checks the app's defaults. Both are part of onboarding and stay editable later.
+- **H-01 cross-run eligibility (Confirmed):** do not pull results from an earlier run into a later vote. A rerun stands alone. Reason: an earlier result that the user passed over was set aside for a reason. This confirms the run-scoped cohort.
+- **H-02 recovery and deletion:** not decided. The user asked for a map of the whole program (what is stored, where, and which actions change it) before this discussion.
+- **H-06 encryption:** not decided. The answer depends on which store is meant (paper workspace, run records, settings, CLI credentials). Discuss with the same map.
+- **#15 naming direction (Confirmed):** directory names stay stable machine identifiers (digest-like). Human-facing names and categories live in a mapping record; a rename or recategorization changes only the mapping value, never the directory path. File and folder details: proposal pending from the agent; the full naming rule can wait.
+- **Handoff format (direction, not final):** Markdown plus linked figure images. Figures should be linked so they can be reproduced or traced to the source. The downstream use is a personal LLM wiki that stores Markdown pages under evolving categories (see the user's wiki notes outside this repository). Exact package structure is not final.
+
 ### H-05 first long-call notice — 2026-12-12
 
 Confirmed: the first long-call notice appears when one call has run for **120 s**. Basis: about twice the longest usable page call in EV-07 (58.8 s, agy). The per-account daily limit remains Unresolved.
