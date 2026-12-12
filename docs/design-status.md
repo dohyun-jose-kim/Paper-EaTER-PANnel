@@ -112,7 +112,7 @@ Status: **Confirmed** user decisions, made after the user tried the decision pro
 
 LLM-Proposed details: Swift (AppKit + SwiftUI) launcher built with Command Line Tools; the Go backend as its child process; the launch token passed over the child's stdout pipe; the spine as a fetch-SSE client of the same loopback API; a `pagehide` keepalive request that marks a close; the 5 s grace period. Product integration needs separate authorization.
 
-Prototype observations (`prototypes/quit-spine/`, Chrome 158, launcher automation, and the user's hands-on test). These are observations, not release verification.
+Prototype observations (the decision prototype from commit `d8777a9`, removed on 2026-12-12; Chrome 158, launcher automation, and the user's hands-on test). These are observations, not release verification.
 
 | Check | Result |
 |---|---|
@@ -127,15 +127,19 @@ Prototype observations (`prototypes/quit-spine/`, Chrome 158, launcher automatio
 | User hands-on | Most paths worked; not every path was checked. Cosmetic: the popover position shifts with the width of the menu bar text. |
 | Logout path | Unverified: not executed. |
 
+### H-05 first long-call notice — 2026-12-12
+
+Confirmed: the first long-call notice appears when one call has run for **120 s**. Basis: about twice the longest usable page call in EV-07 (58.8 s, agy). The per-account daily limit remains Unresolved.
+
 ### Launcher integration — 2026-12-12
 
 Status: implementation on branch `implementation-v-1-2` (merged from `launcher-integration`), local only. It implements the [quit route](#quit-route-and-spine-panel--2026-12-12). Codex (`gpt-6.2-astra`, effort `medium`) wrote the code from Claude briefs in 3 sessions (the third ported the dashboard layout); Claude reviewed it and reran the checks.
 
 - **Code:** `internal/lifecycle` (quit choices, slow-stop force offer after 10 s, logout bound 5 s, tab grace 5 s, ask broker, `FakeRun`); lifecycle routes in `internal/api`; web close guard and Quit dialog; `cmd/paper-eater-pannel -launcher` handshake and `-dev-fake-run`; Swift launcher `build/macos/launcher/`; two-executable bundle from `build/macos/build-app.sh`; `build/macos/check-launcher.py`; the development dashboard uses the prototype layout (`5c1a9cc`).
-- **LLM-Proposed values:** slow-stop threshold 10 s, logout bound 5 s, tab grace 5 s, long-call notice 120 s (H-05 value pending).
+- **LLM-Proposed values:** slow-stop threshold 10 s, logout bound 5 s, tab grace 5 s, long-call notice 120 s (Confirmed by the user on 2026-12-12, H-05).
 - **Verified (2026-12-12):** `go vet`, `go test ./... -race`, the Chrome close test, `govulncheck` (no vulnerabilities), a warning-free Swift 6 build, and the launcher check (cancel and background keep the app; tab-closed after 5.0 s; stop ends backend and launcher). The user tried the app hands-on.
 - **Unverified:** logout, restart and shutdown; notification actions in a signed app; the native Force quit alert (the fake stop finishes in 2 s); signing and notarization. No real scheduler exists yet, so without `-dev-fake-run` the state is idle and quit exits at once.
-- **Known gaps:** the three H-01 near-match judgments (`same`) exist only in this record; no product path writes them to the judgment log yet. `prototypes/quit-spine/` is superseded by the product launcher; keeping or removing it is Unresolved.
+- **Known gaps:** the three H-01 near-match judgments (`same`) exist only in this record; no product path writes them to the judgment log yet. `prototypes/quit-spine/` was removed on 2026-12-12 at the user's request; recover it from Git history (`d8777a9`).
 
 ## Delegated system-design review — 2026-11-17
 

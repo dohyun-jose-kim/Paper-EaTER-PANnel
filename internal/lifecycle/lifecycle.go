@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	LongCallThreshold = 120 * time.Second // LLM-Proposed; H-05 value pending
+	LongCallThreshold = 120 * time.Second // Confirmed (H-05, 2026-12-12).
 	SlowStopThreshold = 10 * time.Second  // LLM-Proposed.
 	LogoutBound       = 5 * time.Second
 	TabGrace          = 5 * time.Second

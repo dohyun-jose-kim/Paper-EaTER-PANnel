@@ -25,8 +25,8 @@ Implementation work runs on branch `implementation-v-1-2`; `big-pic-design` stay
 
 Open after the evidence run:
 
-- **Quit route (H-03):** decided on 2026-12-12 after the [quit-spine prototype](../prototypes/quit-spine/README.md); see the [decision record](design-status.md#quit-route-and-spine-panel--2026-12-12). Open: logout-path and notification verification, signing effects, and product integration.
-- **H-05 values:** first-notification time and per-account daily limit. EV-07 candidates: first notice at about 2 min (twice the longest usable page call, 58.8 s); no quota signal appeared at 18 calls per CLI.
+- **Quit route (H-03):** decided on 2026-12-12 after a decision prototype (commit `d8777a9`; removed on 2026-12-12, recover it from Git history); see the [decision record](design-status.md#quit-route-and-spine-panel--2026-12-12). Open: logout-path and notification verification, signing effects, and product integration.
+- **H-05 values:** the first long-call notice is Confirmed at 120 s (2026-12-12). The per-account daily limit is still open; EV-07 showed no quota signal at 18 calls per CLI.
 - **Toolchain:** done. The user upgraded Go to 1.27.5; `govulncheck ./...` then found no vulnerabilities and `go test ./... -race` passed.
 - **Evidence gaps:** power loss, signing and notarization, accessibility, more papers, spot-check of agent-annotated ground truth, H-01 cross-run eligibility.
 
@@ -35,8 +35,8 @@ Open after the evidence run:
 Begin by showing the two diagram links listed in the next section. Then continue from here:
 
 - **State:** branch `implementation-v-1-2`, local commits only, not pushed. The evidence run, the Go 1.27.5 upgrade, and the quit route decision are recorded in [design status](design-status.md#evidence-run-ev-01ev-07--2026-12-12).
-- **Done:** [launcher integration](design-status.md#launcher-integration--2026-12-12) of the quit route. Next candidates (need authorization): a real scheduler behind `lifecycle.Work`, H-05 values, signing. Open: write the H-01 judgments to the judgment log once a write path exists; keep or remove `prototypes/quit-spine/`.
-- **Waiting for the user:** H-05 values (first-notification time, per-account daily limit). Later: H-01 cross-run eligibility, H-02, H-04, H-06.
+- **Done:** [launcher integration](design-status.md#launcher-integration--2026-12-12) of the quit route. Next candidates (need authorization): a real scheduler behind `lifecycle.Work`, H-05 values, signing. Open: write the H-01 judgments to the judgment log once a write path exists.
+- **Waiting for the user:** H-05 per-account daily limit. Later: H-01 cross-run eligibility, H-02, H-04, H-06.
 - **Unverified:** logout path, notifications in a signed app, power loss, signing and notarization, accessibility, more papers.
 
 ## Next-session handoff — 2026-11-16
