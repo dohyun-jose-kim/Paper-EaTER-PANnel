@@ -1,2 +1,30 @@
-body { font: 14px system-ui, sans-serif; margin: 1rem; }
-pre { white-space: pre-wrap; border: 1px solid #ccc; padding: .5rem; }
+body {
+  margin: 0;
+  background: #f6f6f4;
+  color: #1d1d1f;
+  font: 15px/1.45 -apple-system, system-ui, sans-serif;
+}
+main { max-width: 720px; margin: 32px auto; padding: 0 20px; }
+header, .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header { margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; }
+h1 small { color: #666; font-size: 13px; font-weight: 400; }
+.pill { padding: 2px 8px; border-radius: 10px; background: #eee; font-size: 12px; }
+.card { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; }
+.row { margin-bottom: 8px; }
+#phase { font-size: 17px; }
+progress { width: 100%; height: 10px; }
+.muted { color: #666; }
+#current { overflow-wrap: anywhere; }
+.warn, .info { margin-top: 8px; padding: 8px 10px; border-radius: 6px; }
+.warn { background: #fff4e0; }
+.info { background: #e8f1ff; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+button { font: inherit; padding: 6px 12px; border-radius: 7px; border: 1px solid #bbb; background: #fff; }
+button:enabled { cursor: pointer; }
+dialog { border: 1px solid #ccc; border-radius: 12px; max-width: min(440px, 85vw); }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+#status { font-size: 12px; }
+#file { white-space: pre-wrap; overflow-wrap: anywhere; }
+#file:empty { display: none; }
+#page { max-width: 100%; }

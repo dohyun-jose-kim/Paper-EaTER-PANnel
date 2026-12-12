@@ -49,6 +49,7 @@ async function renderPDF(path, pageNo) {
   const c = document.getElementById("page");
   c.width = vp.width; c.height = vp.height;
   await page.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp }).promise;
+  c.hidden = false;
   const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
   let ink = 0;
   for (let i = 0; i < d.length; i += 4) if (d[i] < 128 && d[i + 3] > 0) ink++;
@@ -79,7 +80,16 @@ async function readEvents(r, consume) {
 }
 
 async function dashboardLifecycle() {
+  const byId = id => document.getElementById(id);
+  const conn = byId("conn");
+  const cancelCall = byId("cancelCall");
+  const bar = byId("bar");
+  const phases = {
+    idle: "Idle", processing: "Processing", waiting: "Waiting for your review",
+    stopping: "Stopping…", stopped: "Stopped — you can close this tab"
+  };
   const quit = document.getElementById("quit");
+  quit.hidden = true;
   const dialog = document.getElementById("quit-dialog");
   const title = document.getElementById("quit-title");
   const force = dialog.querySelector('[data-choice="force"]');
@@ -98,6 +108,22 @@ async function dashboardLifecycle() {
   function render(s) {
     const previousForce = state?.forceAvailable;
     state = s;
+    const seconds = Math.floor(s.elapsedS);
+    byId("phase").textContent = phases[s.phase] || s.phase;
+    byId("elapsed").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} elapsed`;
+    bar.max = Math.max(1, s.planned);
+    bar.value = s.done;
+    const summary = `${s.done} of ${s.planned} calls done`;
+    const activeCall = s.phase === "processing" && s.current;
+    byId("current").textContent = activeCall
+      ? `Call ${s.done + 1} of ${s.planned} · ${s.current} · ${Math.floor(s.callElapsedS)}s`
+      : summary;
+    byId("long").hidden = !s.longCall;
+    const reviews = `${s.reviewsWaiting} review ${s.reviewsWaiting === 1 ? "item" : "items"} waiting`;
+    byId("reviews").textContent = s.reviewsWaiting ? reviews : "";
+    byId("bg").hidden = !s.background || s.phase === "stopped";
+    byId("quit-body").textContent = `${summary}, ${reviews}. Choose what happens to processing.`;
+    cancelCall.disabled = !activeCall;
     quit.hidden = false;
     quit.disabled = s.phase === "stopped";
     force.hidden = !s.forceAvailable;
@@ -112,6 +138,15 @@ async function dashboardLifecycle() {
     }
   });
   addEventListener("pagehide", () => { post("/api/closing", {}, true).catch(() => {}); });
+  cancelCall.onclick = async () => {
+    const current = state.current;
+    if (!confirm(`Cancel the current call for ${current}?`)) return;
+    try {
+      const response = await post("/api/cancel-call", { current });
+      if (response.status === 409) alert("This call is no longer cancellable.");
+      else if (!response.ok) alert("Could not cancel the current call.");
+    } catch { alert("Could not reach the backend."); }
+  };
   quit.onclick = () => {
     if (state.phase === "idle") post("/api/quit", { choice: "stop", source: "tab" });
     else show(null);
@@ -130,20 +165,25 @@ async function dashboardLifecycle() {
       dialog.close();
     }
   };
+  conn.textContent = "connecting";
   while (!state || state.phase !== "stopped") {
     try {
       const headers = { "X-Client": "tab" };
       if (lastID) headers["Last-Event-ID"] = lastID;
       const r = await api("/api/events", { headers });
       if (!r.ok) throw new Error(r.status);
+      conn.textContent = "connected";
       await readEvents(r, ev => {
         lastID = ev.id;
         const data = JSON.parse(ev.data);
         if (ev.event === "lifecycle") render(data);
         if (ev.event === "ask") show(data);
         if (ev.event === "asked" && question?.id === data.id) { question = null; dialog.close(); }
+        if (state?.phase === "stopped") conn.textContent = "backend stopped";
       });
     } catch { /* Resume from the last complete event. */ }
+    if (state?.phase === "stopped") break;
+    conn.textContent = "reconnecting";
     await new Promise(resolve => setTimeout(resolve, 1000));
   }
 }
