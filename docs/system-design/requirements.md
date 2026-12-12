@@ -117,9 +117,9 @@ These H entries retain human decision boundaries. Their individual statuses are 
 |---|---|
 | H-01 | Candidate-equivalence acceptance and cross-run voting eligibility. Do not reopen the accepted denominator, strict-majority rule, or explicit human selection. |
 | H-02 | Destructive recovery/deletion consequences, including treatment of referenced artifacts and incomplete Apply operations. Mechanism selection does not authorize silent data loss or cascade. |
-| H-03 | The confirmed test target is macOS 27.2.1 on Apple M5 Pro (arm64). Verify compatibility on this Mac. Browser support, installation, startup and close/quit defaults remain open. |
+| H-03 | The confirmed test target is macOS 27.2.1 on Apple M5 Pro (arm64). Verify compatibility on this Mac. Chrome is the supported browser; a terminal command starts the app during development, with a `.app` launcher later; quit always asks while processing runs ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)). The update method remains open. |
 | H-04 | Detailed UI labels, controls, and screen behavior deferred until actual screen design. Preserve V2.3 and the accepted Yes/No interaction. |
-| H-05 | Use the [account and quota policy](local-runtime-spec.md#h-05-account-and-quota-policy). Numeric limits and the accounting period remain open. Do not invent account entitlements, paid fallbacks, or permission for extra calls. |
+| H-05 | Use the [account and quota policy](local-runtime-spec.md#h-05-account-and-quota-policy). Defaults are `codex`, pinned `gpt-6.1-terra` at `medium` effort, concurrency 1, no automatic wait limit, and daily accounting at local midnight ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)). Notification timing and the call-limit value wait for EV-07. Do not invent account entitlements, paid fallbacks, or permission for extra calls. |
 | H-06 | Encryption scope, key/recovery expectations, and related portability/backup policy. CLI-managed authentication alone does not answer these questions. |
 
 ## Next evidence and decision work

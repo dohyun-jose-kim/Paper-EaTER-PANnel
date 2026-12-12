@@ -18,6 +18,26 @@ Status: **Confirmed** user decision, given during implementation planning.
 - **Basis:** the confirmed A / A / missing / missing / missing case (2/5) was the only recorded example. A broader rule ("any missing output without a majority is a failure") would make the H-01 first-usable fallback unreachable, because that fallback applies only when query 1 is missing. The selected boundary keeps both decisions consistent.
 - **Examples:** A / A / missing / missing / missing fails. Missing / A / B does not fail (2 of 3 usable); with no strict majority, H-01 selects call 2. An explicit human selection in a failed cohort keeps the failure, agreement, and missing-output records.
 
+### Platform and execution defaults — 2026-12-12
+
+Status: **Confirmed** user decisions for H-03 and H-05, given one at a time. Each value is a default; per-call or per-plan changes remain available where the accepted requirements allow them. The evidence column names the verification that remains.
+
+| Setting | Decision | Remaining evidence or open part |
+|---|---|---|
+| Default CLI | `codex` fills every call of a new execution plan. | Codex launch profile and account metadata: EV-01. |
+| Default model | Pin an explicit model, pass it on every call, and record it in provenance. Default: `gpt-6.1-terra`. | Availability for the user's account: EV-01. |
+| Reasoning effort | Pin `medium` by default. | EV-01. |
+| Concurrency | 1 active model call globally, configurable and independent of the approved 1/3/5 total calls. | Throughput and account effects: EV-07. |
+| Wait limit | No automatic wait limit and no automatic cancellation. Notify the user repeatedly while a call runs long; the user decides whether to cancel. A cancelled call is recorded as observed, not as failed; no replacement call is sent. | First-notification time and interval are deferred until EV-07 measurement. |
+| Accounting period | Count app-level calls per account per day, reset at local midnight. | — |
+| Per-account call limit | Value deferred until EV-07 usage observation. Until then, hold new calls for an account only on an observed provider quota-exhaustion response. | EV-07. |
+| Supported browser | Chrome on this Mac. Other browsers remain unverified. | EV-05/EV-06. |
+| Installation and start | During development and verification, a terminal command starts the app and opens Chrome. Add a `.app` launcher for distribution. | Signing and notarization: EV-06. |
+| Quit while processing runs | Always ask, with no preselected choice among background continuation, force termination, and orderly exit. Exit immediately when no work is running. | Recovery evidence: EV-04; destructive choices: H-02. |
+| Update method | Open. Decide after the distribution form. | H-03. |
+
+Observations on 2026-12-12, not verification: installed `claude` 2.1.327, `codex` 0.177.3 and `agy` 1.5.28. The default-model candidates came from the local Codex model cache (fetched 2026-12-12 by codex-cli 0.177.3). That cache lists `gpt-6.1-terra` with text and image input and a `low` default effort. A cache entry does not show that the user's account can use the model.
+
 ### First implementation: override vote resolution — 2026-12-12
 
 Status: implementation on branch `implementation-v-1-2`. Executed verification covers unit tests only.

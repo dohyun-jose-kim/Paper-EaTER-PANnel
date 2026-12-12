@@ -3,7 +3,7 @@
 Current execution scope (2026-12-12): use local Bash entry points `claude`, `codex` and `agy`. Direct model-provider APIs are outside scope. The `agy` invocation profile still requires characterization. Target the current Mac for runtime validation. See the [decision tracker](../open-design.md#user-decisions--2026-12-12).
 
 
-Updated: 2026-11-17.
+Updated: 2026-12-12.
 
 Scope: system design only. This document creates no application runtime, database, user data, or model evaluation. The V2.3 frontend planning baseline remains unchanged.
 
@@ -295,7 +295,7 @@ Poppler's developer manual documents best-effort layout and block/line/word boxe
 
 Tesseract's [license](https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE) identifies Apache-2.0. Exact Poppler release/dependency license notices were not retrieved from the blocked upstream source and remain a packaging evidence gap. Maintain an inventory of all shipped code, data, and notices; do not infer distribution permission from a tool being separately executable. This is an evidence inventory, not a legal conclusion.
 
-H-03 confirms macOS 27.2.1 on Apple M5 Pro (arm64) as the current test target. Runtime compatibility on this Mac still requires verification. Browser support, installation, startup and close/quit defaults remain open. Destructive recovery/deletion and backup destination remain H-02. Encryption expectations remain **Unresolved**, H-06. Exact platform builds, CLI compatibility, and source fidelity are unobserved evidence, not choices that documentation alone can prove. App removal does not delete the operational database or user workspace automatically.
+H-03 confirms macOS 27.2.1 on Apple M5 Pro (arm64) as the current test target. Runtime compatibility on this Mac still requires verification. The 2026-12-12 [decision](../design-status.md#platform-and-execution-defaults--2026-12-12) selects Chrome, a terminal start command during development with a later `.app` launcher, and a quit prompt with no preselected choice while processing runs. The update method remains open. Destructive recovery/deletion and backup destination remain H-02. Encryption expectations remain **Unresolved**, H-06. Exact platform builds, CLI compatibility, and source fidelity are unobserved evidence, not choices that documentation alone can prove. App removal does not delete the operational database or user workspace automatically.
 
 ### Resource and lifecycle controls
 
@@ -307,15 +307,15 @@ For each approved CLI call, keep login and token renewal in the CLI. Exclude pro
 
 Track an app-level call limit per account. At the local limit or on an observed provider quota-exhaustion response, hold new calls for that account. Surface the reason. Switching accounts requires explicit user approval. A local call count measures this application's activity; provider-wide quota and monetary spend require separate evidence. Report unavailable quota as unknown (EV-07).
 
-Open defaults: CLI/model, concurrency, wait limit, per-account call limit and accounting period. The initial resource values below are proposals.
+Confirmed defaults ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)): CLI `codex`; pinned model `gpt-6.1-terra` with `medium` effort, recorded in provenance; concurrency 1; no automatic wait limit or cancellation, with repeated user notifications; daily per-account accounting reset at local midnight. Notification timing and the per-account call-limit value wait for EV-07; until a limit is set, hold only on observed quota exhaustion. Remaining values below are proposals.
 
-The initial profile below is **LLM-Proposed**, H-05. Account/model choices, waiting tolerance, and preferred concurrency still require user judgment. Numeric candidates do not establish measured limits or account entitlement.
+The profile below is **LLM-Proposed** except where a row says Confirmed. Account choice remains the user's per-plan decision. Numeric candidates do not establish measured limits or account entitlement.
 
 | Setting | LLM-Proposed initial candidate | Remaining evidence |
 |---|---|---|
-| Active model-call concurrency | 1 globally, configurable independently from the approved 1/3/5 total. | Parallel throughput and account/resource effects remain EV-07. |
+| Active model-call concurrency | Confirmed default: 1 globally, configurable independently from the approved 1/3/5 total. | Parallel throughput and account/resource effects remain EV-07. |
 | Automatic model retries | 0; no automatic paid fallback. | Any future retry policy requires explicit scope and provenance; no extra call is inferred from a process error. |
-| Model-call deadline | No universal hard deadline. Expose an optional per-plan deadline and stalled-progress warning. | Different calls/routes need measurement; lack of events is not proof of failure. |
+| Model-call deadline | Confirmed: no automatic deadline or cancellation. Notify the user repeatedly while a call runs long; the user decides whether to cancel. Notification timing waits for EV-07. | Different calls/routes need measurement; lack of events is not proof of failure. |
 | Authorized graceful stop | Request interruption; allow 10 seconds, then TERM for 5 seconds before KILL if still running. Record escalation and uncertain remote state. | Verify each CLI/process-group behavior under EV-01. These durations are configurable candidates, not measured guarantees. |
 | SSE replay | Candidate cap: 2,048 events or 5 minutes, whichever expires first; then require a snapshot. | Follow [architecture](architecture.md) for epoch/cursor consistency and slow-client handling. |
 | Byte, artifact, and queue limits | Bounded and explicit in the eventual profile; concrete values remain Unresolved. | Profile stdout/stderr, source size, memory/disk, and oversized-event behavior under EV-07. |

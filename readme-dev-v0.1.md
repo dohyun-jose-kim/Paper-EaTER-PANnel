@@ -145,13 +145,13 @@ Comparison between outputs and checking against the source have different purpos
 
 ## User choices and defaults
 
-The product must provide defaults and let users change supported settings. Providing these choices is an established direction. The 1/3/5 total-call choices are established; initial defaults, other limits, and compatibility constraints still need design.
+The product must provide defaults and let users change supported settings. Providing these choices is an established direction. The 1/3/5 total-call choices are established. The [2026-12-12 defaults](docs/design-status.md#platform-and-execution-defaults--2026-12-12) select `codex`, pinned `gpt-6.1-terra` at `medium` effort, concurrency 1, Chrome, and a quit prompt without a preselected choice. Notification timing, the per-account call-limit value, and other limits still need design or EV-07 evidence.
 
 | Variable | User choice | Remaining design decisions |
 |---|---|---|
 | Model selection and combination | Select the model or supported combination of models. | Specific models and combinations, capability differences, integration for both required CLIs, API scope, and defaults. |
 | Execution count | Set the number of model executions for a defined unit of work. | Precise partial-work units and initial defaults; 1/3/5 total independent calls with per-call CLI/model assignment are established. |
-| Concurrency | Set how many executions may run at the same time. | Default and limits from access, resources, usage, and cost. |
+| Concurrency | Set how many executions may run at the same time. | Default 1 (Confirmed 2026-12-12). Upper limits from access, resources, usage, and cost. |
 | Conflict-resolution policy | Select a supported procedure for handling disagreement between results. | Supported policies, default, source-check triggers, and unresolved-result handling beyond the established pending review flow. |
 
 Execution count, concurrency, and conflict-resolution policy are independent variables. Multiple executions do not require concurrent execution or voting. The supported choices and their defaults must be distinguished from the values a user selects for a task.
