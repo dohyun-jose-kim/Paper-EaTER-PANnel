@@ -11,3 +11,9 @@
 
 # Local mascot source package.
 /paper-peter-pan-v1.1/
+
+# Evidence run: downloaded fixtures, vendored test assets, raw outputs, build output.
+/testdata/fixtures/*.pdf
+/testdata/vendor/
+/evidence-raw/
+/build/macos/out/
