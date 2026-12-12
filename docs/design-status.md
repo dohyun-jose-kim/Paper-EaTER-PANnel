@@ -149,6 +149,25 @@ Prototype observations (the decision prototype from commit `d8777a9`, removed on
 - **H-02 recovery and deletion:** not decided. The user asked for a map of the whole program (what is stored, where, and which actions change it) before this discussion.
 - **H-06 encryption:** not decided. The answer depends on which store is meant (paper workspace, run records, settings, CLI credentials). Discuss with the same map.
 - **#15 naming direction (Confirmed):** directory names stay stable machine identifiers (digest-like). Human-facing names and categories live in a mapping record; a rename or recategorization changes only the mapping value, never the directory path. File and folder details: proposal pending from the agent; the full naming rule can wait.
+- **#15 file and folder layout (LLM-Proposed, accepted for the record by the user on 2026-12-13; the full naming rule is still open):**
+
+  ```text
+  <data-root>/
+  ├── papers/<paper-id>/            sha256 digest; never renamed
+  │   ├── source.pdf                immutable
+  │   ├── paper.json                digest, pages, detected bibliography
+  │   ├── evidence/<tool-ver>/<page>-<dpi>/
+  │   ├── runs/<run-id>/            plan.json · approval.json · calls/<call-id>/
+  │   ├── review/responses.jsonl    append-only
+  │   ├── result/<revision>/        paper.md · figures/fig-N.png · provenance.json
+  │   └── current.json              pointer to the active result revision
+  ├── names.json                    paper-id → title, short name, category path
+  ├── settings.json
+  ├── app.sqlite
+  └── exports/<date>-<short-name>/  handoff; the only place with human-readable names
+  ```
+
+  A rename or recategorization edits only `names.json`. Human-readable names appear only in the UI and in `exports/`. `provenance.json` links each figure to its source page and region, so exported figures stay traceable.
 - **Handoff format (direction, not final):** Markdown plus linked figure images. Figures should be linked so they can be reproduced or traced to the source. The downstream use is a personal LLM wiki that stores Markdown pages under evolving categories (see the user's wiki notes outside this repository). Exact package structure is not final.
 
 ### H-05 first long-call notice — 2026-12-12
