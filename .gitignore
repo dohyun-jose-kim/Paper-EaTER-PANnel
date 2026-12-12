@@ -17,3 +17,6 @@
 /testdata/vendor/
 /evidence-raw/
 /build/macos/out/
+
+# Local-only test PDFs (license not checked for redistribution). Never commit.
+/testdata/local/
