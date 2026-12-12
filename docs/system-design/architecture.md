@@ -64,6 +64,30 @@ Scope records distinguish requested targets, effective targets, excluded edited 
 
 Bibliographic content, naming metadata, source mapping, provenance, and narrative content are separate fields, not mandatory sequential processing stages. Help explains these distinctions without adding model calls. Manual handoff and optional review conversation remain independent entry paths.
 
+### PDF input pipeline (LLM-Proposed)
+
+```text
+PDF → Import → Source evidence → Plan builder → [user approves] → Scheduler
+    → Result validation → Alignment → Vote → Review items → API snapshot
+```
+
+| Step | Owner and record |
+|---|---|
+| Import | `pipeline/importer` retains the PDF by SHA-256 and records Poppler page geometry. |
+| Source evidence | `source/evidence` retains each page's layout, text, and PNG by paper, page, Poppler version and DPI (proposed default 150). |
+| Plan and approval | `pipeline/plan` stages each call's exact input files and freezes route, prompt, schema and evidence digests. The user selects page, whole-paper, or both and explicitly sizes each selected method at 1, 3, or 5 calls per cohort (Confirmed). The user approves the displayed plan digest. |
+| Dispatch | `scheduler` checks the approval and staged inputs and retains the observed outcome and payload. |
+| Validation | `pipeline/result` validates each complete payload. The proposed whole-paper schema extends the EV-02 outline with numbered page transcriptions. |
+| Alignment | `review/align` compares reading order and kind before applying the H-01 exact projection and near-match metric. |
+| Vote | `review/vote` assesses each ordinal separately by run, page, and call kind (Confirmed). A whole-paper call contributes once to its own cohort on each covered page. |
+| Review items | `review/items` exposes missing coverage, unresolved majorities, and near-match pairs. Each cohort retains its own items and discloses minority candidates. When both methods ran, the snapshot includes the other method’s same-page groups alongside each tally. The paper view at `/?paper=<sha256>` shows them in an expandable comparison (LLM-Proposed). |
+| Snapshot | `pipeline.Review` projects scheduler records for each approved run separately. `api` serves them through the guarded read-only `GET /api/review?paper=<sha256>`. |
+| Benchmark | `pipeline/benchmark` projects existing scheduler observations and indexed `call_timings` through guarded `GET /api/benchmark` for the plan screen. The default method remains Unresolved pending benchmark data. |
+
+**LLM-Proposed metric definitions.** Each row groups timed calls by kind, CLI, and model. Outcome rates use observed calls as their denominator. Wall times use nearest-rank p50 and p90 and the observed maximum in milliseconds. Token totals preserve reported field names and include the reporting call count. Missing usage is JSON null with `usage_source` set to `none`.
+
+Agreement is the fraction of completed page cohorts in which every planned voter matched exactly at every ordinal. A mixed-profile cohort contributes once to each participating profile. Accuracy is the fraction of terminal call-pages whose complete ordered element types and text match the supplied reference exactly. A missing candidate scores zero. Either rate is null when its denominator is zero. To supply references at startup, pass `-benchmark-reference FILE` containing JSON shaped like `{"<paper-sha256>":{"1":[{"type":"paragraph","text":"…"}]}}`. Omitted pages remain unscored.
+
 ## Authority, durable saves, and event recovery
 
 Status: **LLM-Confirmed** protocol; actual crash/durability evidence remains EV-04.

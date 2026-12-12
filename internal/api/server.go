@@ -38,6 +38,8 @@ import (
 	"time"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 )
 
 //go:embed web
@@ -45,6 +47,8 @@ var webFS embed.FS
 
 // Config configures a Server.
 type Config struct {
+	Benchmark func(context.Context) ([]benchmark.Record, error)
+	Review    func(context.Context, string) (pipeline.Snapshot, error)
 	Lifecycle *lifecycle.Lifecycle
 	Root      string // paper root served read-only through /api/file
 	VendorDir string // optional static vendor assets (for example PDF.js)
@@ -114,6 +118,8 @@ func Start(cfg Config) (*Server, error) {
 	if cfg.VendorDir != "" {
 		mux.Handle("GET /vendor/", http.StripPrefix("/vendor/", http.FileServer(http.Dir(cfg.VendorDir))))
 	}
+	mux.Handle("GET /api/benchmark", s.guard(http.HandlerFunc(s.benchmark)))
+	mux.Handle("GET /api/review", s.guard(http.HandlerFunc(s.review)))
 	mux.Handle("GET /api/file", s.guard(http.HandlerFunc(s.file)))
 	mux.Handle("GET /api/doc", s.guard(http.HandlerFunc(s.getDoc)))
 	mux.Handle("PUT /api/doc", s.guard(http.HandlerFunc(s.putDoc)))
@@ -469,4 +475,35 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			s.mu.Unlock()
 		}
 	}
+}
+
+func (s *Server) review(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Review == nil {
+		http.NotFound(w, r)
+		return
+	}
+	snap, err := s.cfg.Review(r.Context(), r.URL.Query().Get("paper"))
+	switch {
+	case errors.Is(err, pipeline.ErrPaper):
+		http.Error(w, "invalid paper", http.StatusBadRequest)
+	case errors.Is(err, os.ErrNotExist):
+		http.NotFound(w, r)
+	case err != nil:
+		http.Error(w, "review unavailable", http.StatusInternalServerError)
+	default:
+		writeJSON(w, http.StatusOK, snap)
+	}
+}
+
+func (s *Server) benchmark(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Benchmark == nil {
+		http.NotFound(w, r)
+		return
+	}
+	rows, err := s.cfg.Benchmark(r.Context())
+	if err != nil {
+		http.Error(w, "benchmark unavailable", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, rows)
 }

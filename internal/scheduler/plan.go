@@ -21,8 +21,11 @@ import (
 // Plan and Approval are immutable paper-local files. The approval producer
 // supplies their relative paths only after durably recording the user's decision.
 type Plan struct {
-	RunID string
-	Calls []Call
+	Method      string `json:",omitempty"`
+	RunID       string
+	PaperDigest string `json:",omitempty"`
+	PageCount   int    `json:",omitempty"`
+	Calls       []Call
 }
 type Approval struct {
 	RunID, PlanSHA256 string
@@ -30,6 +33,8 @@ type Approval struct {
 }
 type Call struct {
 	ID, Dir, Prompt, TaskKind, TaskRef string
+	PromptVersion, SchemaVersion       string      `json:",omitempty"`
+	Evidence                           []PageInput `json:",omitempty"`
 	Profile                            cli.Profile
 	Executable, ExecutableSHA256       string       // canonical absolute path and SHA-256
 	Account                            cli.Snapshot // salt for non-secret identity comparisons is RunID
@@ -37,6 +42,14 @@ type Call struct {
 	Inputs                             map[string]string // complete manifest, keyed by staging-relative path
 	Images                             []string
 	Schema                             json.RawMessage
+}
+
+// PageInput identifies the source evidence used to prepare an input.
+// LLM-Proposed: whole-paper manifests enumerate the contributing pages.
+type PageInput struct {
+	EvidenceDir             string
+	Page                    int
+	ImageDigest, TextDigest string
 }
 
 // Route binds the installed, supported profile to its effective policy check

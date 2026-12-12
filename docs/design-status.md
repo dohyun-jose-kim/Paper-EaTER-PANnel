@@ -10,6 +10,13 @@ Project version: `v0.2.1`.
 
 The [current decision tracker](open-design.md#user-decisions--2026-12-12) records the approved missing-query-1 fallback, current-Mac target, deferred screen design, CLI-only execution routes, and deferred recovery and encryption decisions.
 
+### Call methods and benchmark records — 2026-12-12
+
+- **Confirmed** — Each run has separate page and whole-paper cohorts for each covered page. Each cohort has 1, 3, or 5 planned voters.
+- **Confirmed** — The user selects page, whole-paper, or both. Each cohort generates its own review items. **LLM-Proposed** — Disclose the other method’s same-page result alongside each tally.
+- **Unresolved** — Choose the default method later from benchmark data. Plans require an explicit method and counts.
+- **Confirmed** — Design read-only benchmark records now from scheduler observations and timings, grouped by call kind, CLI, and model. Record call counts, outcome rates, wall times, reported tokens, exact agreement, and optional reference accuracy. Benchmark execution is deferred.
+
 ### Failure boundary for the override route — 2026-12-12
 
 Status: **Confirmed** user decision, given during implementation planning.

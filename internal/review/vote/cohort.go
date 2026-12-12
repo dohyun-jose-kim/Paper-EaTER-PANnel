@@ -38,6 +38,7 @@ func (s CallStatus) Terminal() bool {
 
 // CallObservation is one planned call's observation for one aligned item.
 type CallObservation struct {
+	CallKind    string     `json:"callKind,omitempty"`
 	CallID      string     `json:"callId"`
 	Order       int        `json:"order"` // original 1-based planned order, not completion order
 	Status      CallStatus `json:"status"`
@@ -66,10 +67,8 @@ func (c Cohort) Validate() error {
 	if c.RunID == "" {
 		return invalidf("empty run ID")
 	}
-	switch c.PlannedCalls {
-	case 1, 3, 5:
-	default:
-		return invalidf("planned calls %d not in {1,3,5}", c.PlannedCalls)
+	if !ValidCount(c.PlannedCalls) {
+		return invalidf("invalid planned count %d", c.PlannedCalls)
 	}
 	if len(c.Calls) != c.PlannedCalls {
 		return invalidf("%d observations for %d planned calls", len(c.Calls), c.PlannedCalls)
@@ -78,6 +77,9 @@ func (c Cohort) Validate() error {
 	seenCall := make(map[string]bool, len(c.Calls))
 	seenCandidate := make(map[string]bool, len(c.Calls))
 	for _, o := range c.Calls {
+		if o.CallKind != c.Calls[0].CallKind {
+			return invalidf("mixed call kinds")
+		}
 		if o.CallID == "" {
 			return invalidf("empty call ID at order %d", o.Order)
 		}
@@ -109,3 +111,6 @@ func (c Cohort) Validate() error {
 	}
 	return nil
 }
+
+// ValidCount reports whether a single method may have this many voters.
+func ValidCount(n int) bool { return n == 1 || n == 3 || n == 5 }

@@ -3,7 +3,7 @@
 const m = /^#t=([0-9a-f]{64})$/.exec(location.hash);
 if (m) {
   sessionStorage.setItem("token", m[1]);
-  history.replaceState(null, "", location.pathname);
+  history.replaceState(null, "", location.pathname + location.search);
 }
 const token = () => sessionStorage.getItem("token") || "";
 
@@ -188,3 +188,58 @@ async function dashboardLifecycle() {
   }
 }
 if (document.querySelector("main[data-lifecycle]")) dashboardLifecycle();
+
+// Read-only review of a selected paper. The snapshot owns all vote calculations.
+async function showPaperReview(paper) {
+  const panel = document.getElementById("paper-review");
+  panel.hidden = false;
+  const add = (parent, tag, value) => {
+    const el = document.createElement(tag);
+    el.textContent = value;
+    parent.append(el);
+    return el;
+  };
+  const showGroups = (parent, groups, candidates) => {
+    for (const { Order, Tally } of groups) {
+      const list = add(parent, "ul", "");
+      list.setAttribute("aria-label", "Element " + Order);
+      for (const group of Tally.groups) {
+        const candidate = candidates.get(group.candidateIds[0]);
+        add(list, "li", `${group.votes}/${Tally.planned} · ${candidate.Kind} · ${candidate.Text}`);
+      }
+      if (!Tally.usable) add(list, "li", `0/${Tally.planned} usable`);
+    }
+  };
+  try {
+    const response = await api("/api/review?paper=" + encodeURIComponent(paper));
+    if (!response.ok) throw new Error(response.status);
+    const { Runs } = await response.json();
+    if (!Runs.length) add(panel, "p", "No approved runs for this paper.");
+    for (const run of Runs) {
+      add(panel, "h2", "Run " + run.RunID);
+      const candidates = new Map();
+      for (const page of run.Pages || []) {
+        for (const call of page.Observations) {
+          for (const candidate of call.Candidates || []) candidates.set(candidate.ID, candidate);
+        }
+      }
+      for (const page of run.Pages || []) {
+        const section = add(panel, "section", "");
+        add(section, "h3", `Page ${page.Number} · ${page.CallKind}`);
+        showGroups(section, page.Groups, candidates);
+        if (page.Comparison) {
+          const comparison = add(section, "details", "");
+          add(comparison, "summary", `Compare ${page.Comparison.CallKind} result (LLM-Proposed)`);
+          showGroups(comparison, page.Comparison.Groups, candidates);
+        }
+      }
+      for (const page of run.Unscored || []) {
+        add(panel, "p", `Page ${page.Number} · ${page.CallKind} unscored · ${page.Reason}`);
+      }
+    }
+  } catch {
+    add(panel, "p", "Could not load this paper’s review.");
+  }
+}
+const selectedPaper = new URLSearchParams(location.search).get("paper");
+if (selectedPaper) showPaperReview(selectedPaper);

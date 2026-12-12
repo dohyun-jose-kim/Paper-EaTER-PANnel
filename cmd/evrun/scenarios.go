@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/transcript"
 )
 
 const schemaObj = `{"type":"object","properties":{"title":{"type":"string"},"count":{"type":"integer"},"tags":{"type":"array","items":{"type":"string"}}},"required":["title","count","tags"],"additionalProperties":false}`
@@ -13,14 +14,6 @@ const schemaObj = `{"type":"object","properties":{"title":{"type":"string"},"cou
 const schemaCode = `{"type":"object","properties":{"code":{"type":"string"}},"required":["code"],"additionalProperties":false}`
 
 const schemaAnswer = `{"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}`
-
-// imageRef tells file-reading CLIs where the image is; codex also gets -i.
-func imageRef(c cli.Name) string {
-	if c == cli.Codex {
-		return "the attached image"
-	}
-	return "the image file page.png in the current working directory (read it with your file-reading tool)"
-}
 
 func ev01b(ctx context.Context, r *runner, clis []cli.Name) error {
 	for _, c := range clis {
@@ -35,7 +28,7 @@ func ev01b(ctx context.Context, r *runner, clis []cli.Name) error {
 			{Scenario: "schema", Profile: p, Schema: schemaObj,
 				Prompt: `Return a JSON object with title "alpha", count 3 and tags ["x","y"]. Do not use any tools.`},
 			{Scenario: "image-" + mk, Profile: p, Schema: schemaCode, Files: map[string][]byte{"page.png": png}, Images: []string{"page.png"},
-				Prompt: "Read " + imageRef(c) + ". It shows one short code printed in large letters. Return that code exactly in the field code."},
+				Prompt: "Read " + transcript.ImageRef(c) + ". It shows one short code printed in large letters. Return that code exactly in the field code."},
 			{Scenario: "session-a", Profile: p, Schema: schemaAnswer,
 				Prompt: "Remember this token for later in this conversation: " + tok + ". Return the word STORED in the field answer. Do not use any tools."},
 			{Scenario: "session-b", Profile: p, Schema: schemaAnswer,

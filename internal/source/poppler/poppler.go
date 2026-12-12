@@ -28,7 +28,23 @@ type Page struct {
 
 // Version returns the first line of `pdfinfo -v`.
 func Version(ctx context.Context) (string, error) {
-	out, err := exec.CommandContext(ctx, "pdfinfo", "-v").CombinedOutput()
+	return toolVersion(ctx, "pdfinfo")
+}
+
+// ToolVersions identifies each tool contributing to cached evidence (LLM-Proposed).
+func ToolVersions(ctx context.Context) (string, error) {
+	var versions []string
+	for _, name := range []string{"pdfinfo", "pdftotext", "pdftoppm"} {
+		v, err := toolVersion(ctx, name)
+		if err != nil {
+			return "", err
+		}
+		versions = append(versions, v)
+	}
+	return strings.Join(versions, "\n"), nil
+}
+func toolVersion(ctx context.Context, name string) (string, error) {
+	out, err := exec.CommandContext(ctx, name, "-v").CombinedOutput()
 	if err != nil {
 		return "", err
 	}

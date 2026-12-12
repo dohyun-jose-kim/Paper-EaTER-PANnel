@@ -289,3 +289,16 @@ func TestResolutionJSONRoundTrip(t *testing.T) {
 		t.Fatalf("round trip changed value\n got %+v\nwant %+v", back, r)
 	}
 }
+
+func TestRejectCombinedMethods(t *testing.T) {
+	for _, spec := range []string{"A A", "A A A"} {
+		c := cohort(spec)
+		for i := range c.Calls {
+			c.Calls[i].CallKind = "page"
+		}
+		c.Calls[0].CallKind = "whole-paper"
+		if !errors.Is(c.Validate(), ErrInvalidCohort) {
+			t.Fatalf("accepted mixed cohort %q", spec)
+		}
+	}
+}

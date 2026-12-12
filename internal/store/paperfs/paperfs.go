@@ -306,3 +306,43 @@ func (l *Log) Close() error {
 	l.f = nil
 	return err
 }
+
+// WriteImmutable publishes synced bytes once. Concurrent identical publications
+// and retries are idempotent. LLM-Proposed storage primitive for pipeline records.
+func WriteImmutable(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".publish-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	_, err = tmp.Write(data)
+	if err = errors.Join(err, tmp.Sync(), tmp.Close()); err != nil {
+		return err
+	}
+	if err = os.Link(tmp.Name(), path); errors.Is(err, os.ErrExist) {
+		old, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(old, data) {
+			return fmt.Errorf("immutable record differs: %s", path)
+		}
+	} else if err != nil {
+		return err
+	}
+	return SyncDir(dir)
+}
+
+func Digest(data []byte) string { return fmt.Sprintf("%x", sha256.Sum256(data)) }
+
+func WriteRecord(path string, value any) error {
+	b, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	return WriteImmutable(path, b)
+}

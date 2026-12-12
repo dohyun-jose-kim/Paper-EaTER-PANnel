@@ -8,14 +8,9 @@ import (
 	"strings"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/transcript"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/source/poppler"
 )
-
-// schemaPage constrains a page transcription.
-const schemaPage = `{"type":"object","properties":{"elements":{"type":"array","items":{"type":"object","properties":{"type":{"type":"string","enum":["heading","paragraph","equation","caption","table","figure","footnote","header_footer","reference","other"]},"text":{"type":"string"}},"required":["type","text"],"additionalProperties":false}}},"required":["elements"],"additionalProperties":false}`
-
-// schemaPaper constrains a whole-paper outline.
-const schemaPaper = `{"type":"object","properties":{"title":{"type":"string"},"sections":{"type":"array","items":{"type":"string"}},"figure_count":{"type":"integer"},"table_count":{"type":"integer"},"numbered_equation_count":{"type":"integer"},"page_count":{"type":"integer"}},"required":["title","sections","figure_count","table_count","numbered_equation_count","page_count"],"additionalProperties":false}`
 
 // Page names one EV-02b page.
 type Page struct {
@@ -55,22 +50,13 @@ func pageInputs(ctx context.Context, repo string, pg Page) (png []byte, text str
 	return png, l.Text(), err
 }
 
-func pagePrompt(c cli.Name, text string) string {
-	return "You are transcribing one page of a scientific paper for a review tool. Inputs: " + imageRef(c) +
-		" (the rendered page) and the text below, which Poppler extracted in its own reading order. " +
-		"Poppler may order multi-column pages wrongly and splits tables column by column; use the image to fix order and structure. " +
-		"Return every element of the page in reading order. Copy wording exactly; do not paraphrase, summarize or correct the authors. " +
-		"Join words hyphenated across line breaks. Write equations in LaTeX. Write a table as rows separated by newlines with cells separated by \" | \". " +
-		"For a figure, give its visible labels as text. Put running headers and page numbers in header_footer.\n\n--- Poppler text ---\n" + text
-}
-
 func pageCall(ctx context.Context, r *runner, c cli.Name, pg Page, scenario string) error {
 	png, text, err := pageInputs(ctx, r.repo, pg)
 	if err != nil {
 		return err
 	}
-	call := Call{Scenario: scenario, Profile: cli.DefaultProfiles[c], Schema: schemaPage,
-		Files: map[string][]byte{"page.png": png}, Images: []string{"page.png"}, Prompt: pagePrompt(c, text)}
+	call := Call{Scenario: scenario, Profile: cli.DefaultProfiles[c], Schema: transcript.PageSchema,
+		Files: map[string][]byte{"page.png": png}, Images: []string{"page.png"}, Prompt: transcript.PagePrompt(c, text)}
 	_, err = r.do(ctx, call)
 	return err
 }
@@ -114,11 +100,9 @@ func ev02b(ctx context.Context, r *runner, clis []cli.Name) error {
 		fmt.Fprintf(&all, "\n=== page %d ===\n%s", p.Number, l.Text())
 	}
 	for _, c := range clis {
-		call := Call{Scenario: "paper-2612.17307v1", Profile: cli.DefaultProfiles[c], Schema: schemaPaper,
-			Files: map[string][]byte{"paper.pdf": pdf, "paper.txt": []byte(all.String())},
-			Prompt: "The current working directory contains paper.pdf (a scientific paper) and paper.txt (its text extracted by Poppler, page by page). " +
-				"Read them with your file tools and return the paper title, the numbered top-level section headings in order, the number of figures, the number of tables, " +
-				"the number of numbered display equations, and the page count. Count only items the paper itself numbers."}
+		call := Call{Scenario: "paper-2612.17307v1", Profile: cli.DefaultProfiles[c], Schema: transcript.OutlineSchema,
+			Files:  map[string][]byte{"paper.pdf": pdf, "paper.txt": []byte(all.String())},
+			Prompt: transcript.OutlinePrompt}
 		if _, err := r.do(ctx, call); err != nil {
 			return fmt.Errorf("%s whole paper: %w", c, err)
 		}

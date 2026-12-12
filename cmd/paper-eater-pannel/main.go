@@ -16,6 +16,8 @@ import (
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/api"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
 )
@@ -25,6 +27,7 @@ func main() {
 	browser := flag.String("browser", "chrome", "chrome: open Google Chrome; none: print the launch URL on stdout")
 	launcher := flag.Bool("launcher", false, "print launcher credentials on stdout without opening a browser")
 	fake := flag.Bool("dev-fake-run", false, "simulate a processing run (development only)")
+	referenceFile := flag.String("benchmark-reference", "", "optional JSON reference transcripts by paper digest and page")
 	flag.Parse()
 	if *root == "" {
 		home, err := os.UserHomeDir()
@@ -36,6 +39,7 @@ func main() {
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(sig)
+	cfg := api.Config{Root: *root}
 	var work lifecycle.Work
 	if *fake {
 		work = lifecycle.NewFakeRun(nil)
@@ -62,10 +66,24 @@ func main() {
 				log.Print(err)
 			}
 		}()
+		var reference benchmark.Reference
+		if *referenceFile != "" {
+			data, err := os.ReadFile(*referenceFile)
+			if err != nil {
+				log.Fatal(err)
+			}
+			if err := json.Unmarshal(data, &reference); err != nil {
+				log.Fatalf("benchmark reference: %v", err)
+			}
+		}
+		cfg.Benchmark = func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, reference) }
+		cfg.Review = func(ctx context.Context, paper string) (pipeline.Snapshot, error) {
+			return pipeline.Review(ctx, sched, paper)
+		}
 		work = sched
 	}
 	lc := lifecycle.New(work, nil)
-	cfg := api.Config{Root: *root, Lifecycle: lc}
+	cfg.Lifecycle = lc
 	s, err := api.Start(cfg)
 	if err != nil {
 		log.Fatal(err)
