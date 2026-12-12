@@ -10,6 +10,14 @@ Project version: `v0.2.1`.
 
 The [current decision tracker](open-design.md#user-decisions--2026-12-12) records the approved missing-query-1 fallback, current-Mac target, deferred screen design, CLI-only execution routes, and deferred recovery and encryption decisions.
 
+### Failure boundary for the override route — 2026-12-12
+
+Status: **Confirmed** user decision, given during implementation planning.
+
+- **Decision:** a review item has an overall failed outcome when its usable candidates are at most half of the planned calls in the compared run. A strict majority is then impossible. In the explicit override route, such an item receives no automatic selection; the user chooses a candidate, provides input, proceeds with disclosed absence, or requests an approved rerun.
+- **Basis:** the confirmed A / A / missing / missing / missing case (2/5) was the only recorded example. A broader rule ("any missing output without a majority is a failure") would make the H-01 first-usable fallback unreachable, because that fallback applies only when query 1 is missing. The selected boundary keeps both decisions consistent.
+- **Examples:** A / A / missing / missing / missing fails. Missing / A / B does not fail (2 of 3 usable); with no strict majority, H-01 selects call 2. An explicit human selection in a failed cohort keeps the failure, agreement, and missing-output records.
+
 ## Delegated system-design review — 2026-11-17
 
 Status: **Confirmed user direction:** review the entire system design, list improvements first, implement justified design refinements, and leave decisions requiring human choice or taste. The user requested the status sequence **Confirmed / LLM-Confirmed / Proposed / LLM-Proposed / Unresolved** and expressed a tentative preference for Go.
