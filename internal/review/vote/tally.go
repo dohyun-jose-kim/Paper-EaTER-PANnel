@@ -48,6 +48,10 @@ type Tally struct {
 	Failed bool `json:"failed"`
 	// Undetermined is true when non-terminal calls can still change the
 	// majority or failure outcome. Such calls are never relabeled as failed.
+	// It does not cover a non-terminal query 1: ResolveOverride also returns
+	// ReasonAwaitingCalls in that case, because the query-1 fallback cannot
+	// be applied yet. Normal-review callers that read only the Tally must
+	// check query 1's status themselves.
 	Undetermined bool `json:"undetermined"`
 }
 
