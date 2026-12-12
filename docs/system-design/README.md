@@ -1,6 +1,6 @@
 # System design — draft 0.2
 
-Updated: 2026-11-17.
+Updated: 2026-12-12.
 
 The user delegated design review and engineering refinement, requested five status categories, and expressed a tentative preference for Go. This draft adopts the reviewed engineering core as **LLM-Confirmed**. It preserves user decisions and keeps human preferences and missing empirical evidence explicit. Application implementation and model evaluation have not started.
 
@@ -61,7 +61,7 @@ This checkpoint supersedes earlier proposals within the scope below.
 
 | Area | Current decision and remaining scope |
 |---|---|
-| H-01 · Voting | When the approved override reaches the query-1 fallback and query 1 has no usable candidate, automatically select the first usable candidate in original call order. Preserve the fallback warning, provenance, failure disclosure, explicit human choice, and the no-candidate path. Candidate equivalence and cross-run eligibility remain open. |
+| H-01 · Voting | When the approved override reaches the query-1 fallback and query 1 has no usable candidate, automatically select the first usable candidate in original call order. Preserve the fallback warning, provenance, failure disclosure, explicit human choice, and the no-candidate path. [Failure boundary](../design-status.md#failure-boundary-for-the-override-route--2026-12-12): usable candidates at most half of the planned calls is an overall failed outcome; the override route then requires a user decision. Candidate equivalence and cross-run eligibility remain open. |
 | H-02 · Recovery and deletion | Decision deferred. Recovery, rollback and deletion proposals remain proposals. |
 | H-03 · Platform | Target and test the user's current Mac: macOS 27.2.1, Apple M5 Pro (arm64). Other OS and CPU configurations are outside the current test scope. Browser, installation and close/quit defaults remain open. |
 | H-04 · Screens | Defer layout, controls, warning presentation and summary wording to screen design against the V2.3 baseline. |

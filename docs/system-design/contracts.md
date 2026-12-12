@@ -1,6 +1,6 @@
 # Shared data and command contracts — draft 0.2
 
-Updated: 2026-11-17.
+Updated: 2026-12-12.
 
 Status: **LLM-Confirmed engineering contract**, except explicitly labeled candidates. The user delegated this design refinement. Existing product behavior remains Confirmed only through the [decision record](../design-status.md). See the [five-state legend and evidence gates](README.md). These are design schemas and invariants, not implemented validators or verified storage guarantees.
 
@@ -69,7 +69,7 @@ LLM-Confirmed mechanics preserve the accepted rules:
 1. Retain planned call IDs and original order. Missing candidates do not reduce the denominator. A still-running or uncertain call is not silently labeled failed.
 2. Normal review leaves content disagreements pending despite a majority. Override help explains strict majority, arbitrary original-query-1 fallback, and their limits.
 3. Preserve the accepted override order: explicit human choice first; otherwise strict majority; otherwise original query 1 when that rule is applicable and query 1 has a usable result. If query 1 is unavailable at this fallback, automatically select the first usable candidate in original call order and record the fallback basis.
-4. In the accepted A/A/missing/missing/missing case, disclose overall failed output and 2/5 agreement; preserve candidates and obtain the user's choice. Do not silently apply arbitrary fallback or relabel the earlier failure as successful majority.
+4. In the accepted A/A/missing/missing/missing case, disclose overall failed output and 2/5 agreement; preserve candidates and obtain the user's choice. Do not silently apply arbitrary fallback or relabel the earlier failure as successful majority. The [Confirmed failure boundary](../design-status.md#failure-boundary-for-the-override-route--2026-12-12) generalizes this case: when usable candidates are at most half of the planned calls, even counting every non-terminal call as potentially usable, the item has an overall failed outcome and the override route makes no automatic selection. This boundary keeps rule 3's first-usable fallback reachable.
 5. Every admitted candidate addition or change increments the paper's eligibility version. An isolated staging result is not yet admitted. Admission never mutates an existing approval payload or pools votes across runs without an explicit policy.
 
 **LLM-Proposed cohort policy (U-05/H-01):** define a voting cohort by one approved run, source revision and aligned effective scope. Show reruns separately. Snapshot the cohort and terminal/arrival observations at confirmation. Cross-run automatic pooling requires a human policy decision. The confirmed missing-query-1 fallback uses original call order.

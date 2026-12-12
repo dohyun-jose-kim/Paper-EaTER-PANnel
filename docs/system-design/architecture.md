@@ -1,6 +1,6 @@
 # System design draft 0.2
 
-Updated: 2026-11-17.
+Updated: 2026-12-12.
 
 Status: **LLM-Confirmed engineering core**, with **Confirmed product constraints**, **Proposed human policies**, **LLM-Proposed candidates**, and **Unresolved evidence**. [README](README.md) defines these five statuses and the authoritative human-decision/evidence lists. LLM-Confirmed means delegated design acceptance. It does not mean user approval of the stack, implementation, or successful tests.
 
@@ -18,7 +18,7 @@ The [V2.3 frontend baseline](../diagrams/app-data-flow-v2.3.html) and [review wo
 | Review | Generate items programmatically; accumulate individual human responses. Rejection leaves an item unresolved. An unchanged result can be approved. Selection or conversation alone does not Apply. |
 | Inspection | Content-affecting disagreement remains pending despite majority agreement. Normal review requires each figure's identity, completeness, and caption association to be inspected; explicit override preserves the unreviewed status. |
 | Confirmation | Jointly approve displayed content and naming changes. Yes enters the approved Apply route. No returns with selections retained. Protect current content during active review. |
-| Missing and override | Majority exceeds half of planned calls; missing outputs remain in the denominator. A / A / missing / missing / missing is a disclosed failed outcome with 2/5 agreement. Human selection remains possible. Explicit override can proceed after warning without becoming human inspection. |
+| Missing and override | Majority exceeds half of planned calls; missing outputs remain in the denominator. A / A / missing / missing / missing is a disclosed failed outcome with 2/5 agreement; generally, usable candidates at most half of the planned calls is a [failed outcome](../design-status.md#failure-boundary-for-the-override-route--2026-12-12) without automatic override selection. Human selection remains possible. Explicit override can proceed after warning without becoming human inspection. |
 | Review conversation | Optional CLI-based conversation supports source inspection and responses. It is separate from independent processing calls and manual downstream handoff. |
 | Naming and handoff | Bibliography supports reviewed generated-file/folder names. Preserve the accepted naming rules. In-app reading and manual result transfer are both supported; reading in the app is not a prerequisite for handoff. |
 | Provenance and lifetime | Separate processing, review, approval, and Apply outcomes, with time and contemporaneous settings. Document summary/references point to full history files. Preserve background, orderly-exit, and force-stop choices. |
