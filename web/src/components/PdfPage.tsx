@@ -1,26 +1,25 @@
 // Renders one source page with PDF.js and outlines the candidate region.
-// PDF.js is loaded at run time from the backend, not bundled.
+// PDF.js (pdfjs-dist, Apache-2.0) is bundled and loaded on first use. WebAssembly
+// decoders are off so the page CSP stays free of 'wasm-unsafe-eval'; pdf.js then
+// uses its JavaScript fallbacks for JPEG 2000 and JBIG2 images.
 import { useEffect, useRef, useState } from "react";
+import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { token } from "../api/client";
 import { fileURL } from "../api/endpoints";
 import type { Box } from "../api/types";
 
-const PDFJS_BASE = "/vendor/pdfjs/build"; // LLM-Proposed; production path decided with packaging
+const DATA = "/ui/pdfjs/";
 
-type PdfJs = {
-  GlobalWorkerOptions: { workerSrc: string };
-  getDocument: (src: object) => { promise: Promise<PdfDoc> };
-};
-type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPageProxy>; destroy: () => Promise<void> };
+type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPageProxy> };
 type PdfPageProxy = {
   getViewport: (o: { scale: number }) => { width: number; height: number };
   render: (o: object) => { promise: Promise<void>; cancel: () => void };
 };
 
-let pdfjs: Promise<PdfJs> | undefined;
-function loadPdfJs(): Promise<PdfJs> {
-  pdfjs ??= import(/* @vite-ignore */ `${PDFJS_BASE}/pdf.mjs`).then((m: PdfJs) => {
-    m.GlobalWorkerOptions.workerSrc = `${PDFJS_BASE}/pdf.worker.mjs`;
+let pdfjs: Promise<typeof import("pdfjs-dist")> | undefined;
+function loadPdfJs() {
+  pdfjs ??= import("pdfjs-dist").then((m) => {
+    m.GlobalWorkerOptions.workerSrc = workerUrl;
     return m;
   });
   return pdfjs;
@@ -31,7 +30,17 @@ function loadDoc(path: string): Promise<PdfDoc> {
   let d = docs.get(path);
   if (!d) {
     d = loadPdfJs().then(
-      (m) => m.getDocument({ url: fileURL(path), httpHeaders: { "X-App-Token": token() }, isEvalSupported: false }).promise,
+      (m) =>
+        m.getDocument({
+          url: fileURL(path),
+          httpHeaders: { "X-App-Token": token() },
+          enableXfa: false,
+          useWasm: false,
+          wasmUrl: DATA + "wasm/",
+          cMapUrl: DATA + "cmaps/",
+          cMapPacked: true,
+          standardFontDataUrl: DATA + "standard_fonts/",
+        }).promise as unknown as Promise<PdfDoc>,
     );
     d.catch(() => docs.delete(path));
     docs.set(path, d);

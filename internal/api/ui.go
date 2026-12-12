@@ -39,4 +39,10 @@ func (s *Server) mountUI(mux *http.ServeMux) {
 		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		assets.ServeHTTP(w, r)
 	}))
+	// PDF.js data files (character maps, standard fonts, decoder fallbacks).
+	mux.Handle("GET /ui/pdfjs/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-cache")
+		assets.ServeHTTP(w, r)
+	}))
 }
