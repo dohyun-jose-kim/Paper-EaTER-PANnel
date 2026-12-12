@@ -1,0 +1,66 @@
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
+import { useEvents } from "../api/events";
+
+export type Resource<T> = { data?: T; error?: Error; loading: boolean; reload: () => void };
+
+/**
+ * useResource loads a snapshot and loads it again when one of the named
+ * events arrives, or after a stream "resync".
+ */
+export function useResource<T>(load: (() => Promise<T>) | null, deps: readonly unknown[], events: readonly string[]): Resource<T> {
+  const [tick, reload] = useReducer((n: number) => n + 1, 0);
+  const [state, setState] = useState<{ data?: T; error?: Error; loading: boolean }>({ loading: true });
+  useEffect(() => {
+    if (!load) return;
+    let live = true;
+    setState((s) => ({ ...s, loading: true }));
+    load().then(
+      (data) => live && setState({ data, loading: false }),
+      (error: Error) => live && setState((s) => ({ ...s, error, loading: false })),
+    );
+    return () => {
+      live = false;
+    };
+  }, [tick, ...deps]);
+  useEvents([...events, "resync"], () => reload());
+  return { ...state, reload: useCallback(() => reload(), []) };
+}
+
+export type Route =
+  | { screen: "library" }
+  | { screen: "import" }
+  | { screen: "paper"; id: string; tab: PaperTab };
+export type PaperTab = "plan" | "review" | "confirm" | "result";
+const tabs: PaperTab[] = ["plan", "review", "confirm", "result"];
+
+function parse(hash: string): Route {
+  const [section, id, tab] = hash.replace(/^#\/?/, "").split("/");
+  if (section === "import") return { screen: "import" };
+  if (section === "paper" && id) return { screen: "paper", id, tab: tabs.includes(tab as PaperTab) ? (tab as PaperTab) : "plan" };
+  return { screen: "library" };
+}
+
+export function useRoute(): Route {
+  const hash = useSyncExternalStore(
+    (cb) => {
+      addEventListener("hashchange", cb);
+      return () => removeEventListener("hashchange", cb);
+    },
+    () => location.hash,
+  );
+  return parse(hash);
+}
+
+export const href = (r: Route): string =>
+  r.screen === "paper" ? `#/paper/${r.id}/${r.tab}` : r.screen === "import" ? "#/import" : "#/";
+export const go = (r: Route) => {
+  location.hash = href(r);
+};
+
+export const shortId = (digest: string) => digest.slice(0, 12);
+export const seconds = (ms: number) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
+export const percent = (v: number | null | undefined) => (v == null ? "—" : Math.round(v * 100) + "%");
+export function clock(totalS: number) {
+  const s = Math.floor(totalS);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}

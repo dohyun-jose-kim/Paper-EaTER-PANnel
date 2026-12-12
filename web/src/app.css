@@ -1,0 +1,120 @@
+/* Design language: docs/design-language.md (V2 Workbench table, review layout A).
+   Values are LLM-Proposed; the direction is Confirmed. Flat only: no shadows,
+   gradients, radius above 2 px, icons, emoji or motion. */
+:root {
+  color-scheme: light;
+  --ink: #1c1a17;
+  --muted: #6b6760;
+  --rule: #d9d6d0;
+  --link: #1a4fd6;
+  --attention: #9a5b00;
+  --attention-bg: #fff6e0;
+  --error: #b3261e;
+  --error-bg: #fdecea;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --row: 8px;
+  --gap: 16px;
+  --measure: 960px;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: white; color: var(--ink); font: 14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif }
+a, summary { color: var(--link) }
+a:hover, summary:hover { text-decoration: underline }
+summary { cursor: pointer }
+h1, h2, h3 { line-height: 1.25; margin: 0; font-weight: 700 }
+h1 { font-size: 20px }
+h2 { font-size: 18px }
+h3 { font-size: 16px; margin: 12px 0 4px }
+p { margin: 8px 0 }
+small, .meta, .muted { font-size: 13px; color: var(--muted) }
+.mono, code { font-family: var(--mono) }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px }
+
+/* Controls */
+button, .button, input, select, textarea { font: inherit; max-width: 100%; border: 1px solid var(--rule); border-radius: 0; padding: 4px 8px; color: var(--ink); background: white }
+button, .button { cursor: pointer; text-decoration: none; display: inline-block }
+button:hover:enabled, .button:hover { border-color: var(--ink); text-decoration: none }
+button:disabled { cursor: default; color: var(--muted) }
+button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700 }
+.primary { background: var(--link); border-color: var(--link); color: white }
+.primary:hover:enabled { border-color: var(--ink) }
+.primary:disabled { background: white; border-color: var(--rule) }
+.danger { color: var(--error); border-color: var(--error) }
+input[type=checkbox], progress { accent-color: var(--link) }
+textarea { width: 100%; font-family: inherit }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 }
+.field { display: grid; gap: 4px; margin: 8px 0 }
+.field.inline { display: flex; align-items: center; gap: 8px }
+fieldset { border: 0; margin: 8px 0; padding: 0 }
+.indent { margin: 4px 0 8px 24px }
+progress { width: 100%; height: 8px }
+
+/* Header strip */
+header { background: var(--ink); color: white }
+.bar-inner { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; padding: 8px 16px; font-size: 13px }
+.bar-inner a, .bar-inner button { color: white }
+.bar-inner button { background: transparent; border-color: #6b6760; padding: 2px 8px; font-size: 13px }
+.bar-inner button:hover:enabled { border-color: white }
+.brand { font-weight: 700; font-size: 16px; text-decoration: none }
+.spacer { flex: 1 }
+.strip { margin: 0; padding: 8px 16px; font-size: 13px; color: var(--ink); background: white; border-bottom: 1px solid var(--rule) }
+.strip.attention { color: var(--attention); background: var(--attention-bg) }
+.strip.error { color: var(--error); background: var(--error-bg) }
+.strip button { color: inherit; background: transparent; border-color: currentColor; padding: 0 6px; font-size: 12px }
+
+/* Page */
+main { margin: auto; max-width: var(--measure); padding: var(--gap) 16px 24px; overflow-wrap: anywhere }
+body[data-screen="review"] main { max-width: none }
+.back { display: inline-block; margin-bottom: 8px; font-size: 13px }
+.heading, .collection-bar, .section-head, .review-controls, .review-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+.heading { margin-bottom: var(--gap) }
+.collection-bar, .section-head { padding-bottom: 8px; border-bottom: 1px solid var(--rule); margin-bottom: 8px }
+.metadata { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0 var(--gap); font-size: 13px; color: var(--muted) }
+.tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--rule); margin-bottom: var(--gap) }
+.tabs a { padding: 4px 0; text-decoration: none }
+.tabs [aria-current] { color: var(--ink); border-bottom: 2px solid; font-weight: 700 }
+.panel { min-width: 0 }
+.panel > h2:first-child { padding-bottom: 8px; border-bottom: 1px solid var(--rule); margin-bottom: 8px }
+.split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--gap); align-items: start }
+hr { border: 0; border-top: 1px solid var(--rule); margin: var(--gap) 0 }
+details { margin-top: var(--gap) }
+.drop { padding: var(--gap); border: 1px dashed var(--muted); margin: var(--gap) 0 }
+
+/* Tables (V2) */
+table { width: 100%; border-collapse: collapse; margin: 4px 0 8px }
+th, td { border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left; padding: var(--row) 8px; overflow-wrap: anywhere }
+th { font-size: 13px }
+td:first-child, th:first-child { padding-left: 0 }
+.num { text-align: right }
+.title-link { display: block; font-weight: 700; font-size: 16px; line-height: 1.35; margin: 2px 0 }
+.candidate-text { white-space: pre-wrap }
+
+/* Status and notices: meaning only */
+.status { font-size: 13px }
+.status.review, .notice.attention { color: var(--attention); background: var(--attention-bg) }
+.status.failed, .notice.error { color: var(--error); background: var(--error-bg) }
+.notice { border-left: 1px solid; padding: 8px 12px; background: #f6f5f3 }
+
+/* Review layout A: queue | source page | candidates */
+.review-controls { margin-bottom: 8px }
+.review-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.6fr); gap: var(--gap); align-items: start }
+.queue h2 { padding-bottom: 8px; border-bottom: 1px solid var(--rule); margin-bottom: 0 }
+.queue-item { display: flex; width: 100%; gap: 8px; align-items: baseline; text-align: left; padding: var(--row) 4px; border-color: transparent; border-bottom-color: var(--rule) }
+.queue-item small { display: block }
+.queue-item.active { border-color: var(--ink); font-weight: 700 }
+.sheet { position: relative; border: 1px solid var(--rule); line-height: 0 }
+.sheet canvas { display: block; width: 100%; height: auto }
+.sheet i { position: absolute; outline: 2px solid var(--attention) }
+.sheet .notice { line-height: 1.45; margin: 8px }
+.review-foot { margin-top: var(--gap) }
+
+dialog { color: var(--ink); width: min(440px, 96vw); padding: 16px; border: 1px solid var(--ink) }
+
+@media (max-width: 900px) {
+  .review-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) }
+  .review-grid .queue { grid-column: 1 / -1 }
+}
+@media (max-width: 600px) {
+  .split, .review-grid { grid-template-columns: minmax(0, 1fr) }
+  main { padding-inline: 12px }
+}

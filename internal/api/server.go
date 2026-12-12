@@ -115,6 +115,7 @@ func Start(cfg Config) (*Server, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", s.shell)
 	mux.Handle("GET /app/", http.StripPrefix("/app/", http.FileServerFS(mustSub(webFS, "web"))))
+	s.mountUI(mux)
 	if cfg.VendorDir != "" {
 		mux.Handle("GET /vendor/", http.StripPrefix("/vendor/", http.FileServer(http.Dir(cfg.VendorDir))))
 	}
@@ -223,8 +224,7 @@ func (s *Server) shell(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy",
-		"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+	w.Header().Set("Content-Security-Policy", contentPolicy)
 	if s.cfg.Lifecycle != nil {
 		b = []byte(strings.Replace(string(b), "<main>", "<main data-lifecycle>", 1))
 	}
