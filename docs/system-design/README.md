@@ -80,6 +80,8 @@ This checkpoint supersedes earlier proposals within the scope below.
 | EV-06 | Installation/update/signing, dependency notices, minimum OS/architecture/browser support, and startup fixtures. | A candidate package is not a distributable verified release. |
 | EV-07 | Representative sizes, memory/disk/latency, concurrency/cancellation, usage and account entitlement observations. | Proposed numeric defaults are not benchmark results or verified cost estimates. |
 
+The [2026-12-12 evidence run](../design-status.md#evidence-run-ev-01ev-07--2026-12-12) moved every gate to Partially observed on one Mac with three fixture papers. The table lists what each gate still requires in full.
+
 ## Authority, scope, and validation
 
 [Design status](../design-status.md#delegated-system-design-review--2026-11-17) records the delegation and promotion boundaries. [Open design](../open-design.md#system-design-review--2026-11-17) tracks H-01–H-06 and EV-01–EV-07. Detailed documents implement the design decisions; they do not invent user approvals.

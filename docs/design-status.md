@@ -61,6 +61,38 @@ Status: implementation on branch `implementation-v-1-2`. Executed verification c
 - **Not covered:** dispatch, CLI output classification, alignment, cross-run pooling, persistence/events, notification, `<?>` help, and Apply.
 - **Executed verification (2026-12-12):** macOS 27.2.1 (26B131), Apple M5 Pro, arm64, `go1.27.4 darwin/arm64`. `gofmt -l` reported no files; `go vet ./...` passed; `go test ./... -race -count=1` passed (47 test and subtest cases, 99.2% statement coverage). These results verify engine logic only. They are not EV-01/EV-02 evidence and do not show provider or CLI behavior.
 
+### Evidence run EV-01–EV-07 — 2026-12-12
+
+Status: executed observations on one Mac. Each gate is **Partially observed**. No decision is promoted by these observations alone. Raw records stay local and gitignored (`evidence-raw/`).
+
+- **Environment:** macOS 27.2.1, Apple M5 Pro, `go1.27.4`; `claude` 2.1.327, `codex` 0.177.3, `agy` 1.5.30 (auto-updated from 1.5.28 during the day); Poppler 26.12.0, Tesseract 5.5.5, Chrome 158, PDF.js 6.5.438. Fixtures: three CC BY 4.0 arXiv papers (manifest in `testdata/fixtures/`).
+- **Calls:** 52 of the approved 60 (claude 16, codex 18, agy 18), concurrency 1, default profiles except two `agy` probes. No stop condition occurred.
+- **EV-01:** schema output, image delivery, fresh-session isolation, cancellation and read-only denial passed on all three CLIs. `claude` exits 0 after an interrupt but reports `is_error`; `agy` can report `SUCCESS` with an empty answer; `agy` rejects `--effort` with an effort-tier model ID before any model call. Account identity is verifiable only for `claude`.
+- **EV-02:** Poppler word boxes match rendered ink within about 1 pt (per-page p95). Tables come out column by column; line-end hyphens remain. All three models gave the same element structure on six pages, word recall ≥ 0.979 against Poppler text. Equations differ in LaTeX spelling across models, so exact-bytes equivalence never matches them.
+- **EV-03/EV-04:** SQLite settings, migrations, backup and cancellation passed without cgo. No acknowledged event was lost at 11 SIGKILL points. On APFS, disk-full surfaced at `fsync` after a successful `write`; the log now truncates to the last acknowledged size.
+- **EV-05/EV-06:** loopback token, Host/Origin checks, CSP, two-tab conflict, SSE resume and PDF.js rendering passed in headless Chrome 158. The unsigned `.app` starts in 0.29 s and exits on SIGTERM, but ignores an Apple Event quit.
+- **EV-07:** wall time per page task, p50 / max: claude 13.5 / 17.6 s, codex 30.6 / 41.6 s, agy 40.4 / 58.8 s. Peak process-group RSS 161–344 MB. Repeats of one page gave identical fidelity scores.
+- **Not observed:** power loss, signing and notarization, accessibility, the user's own Chrome profile, papers beyond the three fixtures, and the user spot-check of agent-annotated ground truth.
+
+LLM-Confirmed consequence: classify a call outcome from the CLI result payload, never from the exit status alone. LLM-Proposed consequence: deliver whole-paper input as attachments or inline text, because `agy` in plan mode was denied the shell it tried to use to read the file.
+
+### Follow-up decisions on the evidence run — 2026-12-12
+
+Status: **Confirmed** user decisions unless a detail is marked otherwise.
+
+- **H-01 near-match judgments:** the user judged all three observed near-matches acceptable as `same`. These are the first calibration records. The review threshold stays at 99.80%.
+
+| Page | Pair | Similarity | Edit distance / length | Difference |
+|---|---|---|---|---|
+| 2612.17337v1 p3 | agy / claude | 0.9989 | 1 / 944 | whitespace inside LaTeX: `(J, q)` vs `(J,q)` |
+| 2612.17307v1 p2 | agy / claude | 0.9982 | 1 / 544 | punctuation: U+2019 vs U+0027 apostrophe |
+| 2612.17307v1 p2 | claude / codex | 0.9982 | 1 / 544 | punctuation: U+0027 vs U+2019 apostrophe |
+
+- **Instruction files read by the CLIs:** a CLI that runs in a project tree reads instruction files such as `AGENTS.md` from that tree; on another machine, that user's own files apply. The user accepts this as an inherent limitation of the local-CLI route, and possibly a benefit. Record it; do not try to defeat it. Observation: `~/.codex/AGENTS.md` exists but is empty. Korean replies appeared only while staging sat inside this repository (codex 1 of 6, agy 1 of 8 calls) and never after staging moved outside it (0 of 32). An earlier commit message that blamed the user-level file is therefore wrong. LLM-Proposed: stage calls outside project trees, and record the path and SHA-256 of each instruction file a CLI may load, never its content, in call provenance.
+- **Wall-time record:** the user asked for wall time in a fixed format. LLM-Proposed format `call-timing/v1` (`internal/cli/timing.go`): call and run IDs; CLI, CLI version, model and effort; task kind and reference, prompt size, image count and input bytes; claim, spawn and exit times (UTC, ms) and `wall_ms` from the monotonic clock; outcome (`usable`, `invalid`, `absent`, `cancelled`, `spawn_failed`), exit code and signal; peak RSS, process count and concurrency; reported usage verbatim with its source; host OS, architecture, CPU and power source. The per-call record is authoritative; SQLite table `call_timings` (migration 2) is a derived index for grouped percentiles. The 52 earlier calls were backfilled; their claim time, input bytes and power source are null.
+- **Go toolchain:** the user upgrades Go to 1.27.5 personally. Re-run `govulncheck ./...` afterwards (GO-2026-7052, GO-2026-7038).
+- **Quit while processing:** the user will choose an implementation route from the options in the [decision tracker](open-design.md#user-decisions--2026-12-12). Observation: a 64 KB Swift AppKit launcher built with Command Line Tools only (no Xcode) received an Apple Event quit, deferred it with `terminateLater`, stopped its child process and exited.
+
 ## Delegated system-design review — 2026-11-17
 
 Status: **Confirmed user direction:** review the entire system design, list improvements first, implement justified design refinements, and leave decisions requiring human choice or taste. The user requested the status sequence **Confirmed / LLM-Confirmed / Proposed / LLM-Proposed / Unresolved** and expressed a tentative preference for Go.
