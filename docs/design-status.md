@@ -18,6 +18,16 @@ Status: **Confirmed** user decision, given during implementation planning.
 - **Basis:** the confirmed A / A / missing / missing / missing case (2/5) was the only recorded example. A broader rule ("any missing output without a majority is a failure") would make the H-01 first-usable fallback unreachable, because that fallback applies only when query 1 is missing. The selected boundary keeps both decisions consistent.
 - **Examples:** A / A / missing / missing / missing fails. Missing / A / B does not fail (2 of 3 usable); with no strict majority, H-01 selects call 2. An explicit human selection in a failed cohort keeps the failure, agreement, and missing-output records.
 
+### First implementation: override vote resolution — 2026-12-12
+
+Status: implementation on branch `implementation-v-1-2`. Executed verification covers unit tests only.
+
+- **Scope:** package `internal/review/vote` (Go module at the repository root). It tallies one aligned review item within one run cohort and resolves the explicit override route. Precedence: explicit human selection; strict majority (`votes × 2 > planned`); failed outcome or no usable candidate → user decision; undetermined state → user decision; query 1; first usable call in original order. It performs no I/O and makes no model call.
+- **Confirmed rules implemented:** planned-call denominator (SR-06), override order and arbitrary-fallback warning (SR-17), missing-query-1 fallback (H-01), and the failure boundary above.
+- **LLM-Proposed parts:** the exact-bytes equivalence profile `exact-projection/v0` (no whitespace, notation, or Unicode normalization; H-01 equivalence remains open). The `awaiting_calls` result applies when running or execution-unknown calls can still change the majority or failure outcome, or when query 1 is not terminal. Such calls are never relabeled as failed. Cohort snapshot timing remains LLM-Proposed.
+- **Not covered:** dispatch, CLI output classification, alignment, cross-run pooling, persistence/events, notification, `<?>` help, and Apply.
+- **Executed verification (2026-12-12):** macOS 27.2.1 (26B131), Apple M5 Pro, arm64, `go1.27.4 darwin/arm64`. `gofmt -l` reported no files; `go vet ./...` passed; `go test ./... -race -count=1` passed (47 test and subtest cases, 99.2% statement coverage). These results verify engine logic only. They are not EV-01/EV-02 evidence and do not show provider or CLI behavior.
+
 ## Delegated system-design review — 2026-11-17
 
 Status: **Confirmed user direction:** review the entire system design, list improvements first, implement justified design refinements, and leave decisions requiring human choice or taste. The user requested the status sequence **Confirmed / LLM-Confirmed / Proposed / LLM-Proposed / Unresolved** and expressed a tentative preference for Go.

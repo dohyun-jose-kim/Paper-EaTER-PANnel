@@ -30,7 +30,7 @@ Latest [review-policy answers](docs/design-status.md#review-policy-clarification
 
 ## Current stage
 
-The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Project implementation and model evaluation have not started. Initial development environment setup is complete.
+The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). Model evaluation has not started. Initial development environment setup is complete.
 
 Required tools and local environments may be installed when needed for agreed work. No environment is required for the current document edits. Environment setup does not select the final implementation language or authorize model evaluation.
 

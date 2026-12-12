@@ -19,6 +19,10 @@ This checkpoint supersedes earlier proposals within the scope below.
 | H-05 · Execution | Use local Bash terminal commands `claude`, `codex` and `agy`. Exclude direct model-provider API integration from the current design. Apply the [account and quota policy](system-design/local-runtime-spec.md#h-05-account-and-quota-policy): CLI-owned credentials, account confirmation before dispatch, per-account call limits, and a hold on new calls after quota exhaustion. Default CLI/model, concurrency, wait limit, call limit and accounting period remain open. CLI capabilities require verification. See [issue #16](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/16). |
 | H-06 · Encryption | Decision deferred. The local workspace threat model and key-recovery expectations remain open. |
 
+### Implementation progress — 2026-12-12
+
+Implementation work runs on branch `implementation-v-1-2`; `big-pic-design` stays the design baseline. The first feature is the [override vote resolution package](design-status.md#first-implementation-override-vote-resolution--2026-12-12) `internal/review/vote`. It has unit-test evidence only. Next implementation candidates should also avoid provider calls unless separately authorized. Model evaluation has not started. EV-01–EV-07 remain open.
+
 ## Next-session handoff — 2026-11-16
 
 The dated November checkpoints below record decisions as of their respective dates. For current decision status, see the [December checkpoint](#user-decisions--2026-12-12).
