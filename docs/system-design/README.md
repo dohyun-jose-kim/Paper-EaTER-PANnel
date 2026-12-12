@@ -20,7 +20,7 @@ These categories identify authority and design maturity. They are not measured c
 
 ## Confirmed constraints carried forward
 
-[Requirements](requirements.md) traces the accepted baseline to [design status](../design-status.md). It includes local macOS/browser and English UI, Codex CLI/Claude Code routes, approved 1/3/5 independent calls, source fidelity, structured comparison, item responses, final Yes/No, explicit override, failure disclosure, manual output deletion, and separate processing/review/Apply history.
+[Requirements](requirements.md) traces the accepted baseline to [design status](../design-status.md). It includes local macOS/browser and English UI, the Bash routes `claude`, `codex` and `agy`, approved 1/3/5 independent calls, source fidelity, structured comparison, item responses, final Yes/No, explicit override, failure disclosure, manual output deletion, and separate processing/review/Apply history.
 
 The review also restores missing traceability: edited-content inclusion/exclusion and effective rerun scope; naming/bibliographic decisions; mandatory figure inspection and override help; optional review conversation; one configured workspace root and ABOUT/setup; equal human/LLM consumer priority; manual handoff and the three deliverable modes. Restoring these records does not add new user requirements or mandate implementation of every future mode now.
 
@@ -51,20 +51,22 @@ The U identifiers preserve draft 0.1 traceability. Each domain is split into a d
 | U-02: extraction/OCR | LLM-Proposed Poppler native text/layout and rendering, with conditional Tesseract sidecars. LLM-Confirmed separation of original evidence, raw extraction, and normalized comparison views. | EV-02: coordinate transforms, layout/notation/table/equation fidelity, actual model input delivery. |
 | U-03: SQLite/build | LLM-Proposed modernc.org/sqlite as first driver candidate, with a CGO alternative. LLM-Confirmed dedicated writer, connection settings, schema/version checks, and migration boundary. | EV-03: exact pinned dependency/build, backup API, migration, cancellation and effective PRAGMAs. |
 | U-04: recovery | LLM-Confirmed phase/reconciliation, backup, migration and tombstone protocols. Restore/replay cannot authorize a new model call or arbitrary current-document writes. | EV-04: Darwin crash/directory durability, partial rename, disk exhaustion, and restore; H-02: destructive repair/deletion choices. |
-| U-05: voting edge cases | LLM-Proposed run-scoped cohort, conservative item-equivalence profile and explicit new-result acknowledgement policy. Preserve accepted strict-majority, original-query-1, 2/5 disclosure, and human-selection precedence. | H-01: equivalence acceptance, cross-run eligibility and unavailable-query-1 fallback; EV-02: alignment fixtures. No silent automatic policy promotion. |
-| U-06: distribution | LLM-Proposed executable/launcher package and browser compatibility profile; LLM-Confirmed local path/credential/cache and version-manifest contracts. | H-03: support/install/startup choices; EV-06: signed package, supported versions, dependency/license inventory. |
+| U-05: voting edge cases | LLM-Proposed run-scoped cohort, conservative item-equivalence profile and explicit new-result acknowledgement policy. Preserve accepted strict-majority, original-query-1, 2/5 disclosure, and human-selection precedence. | H-01: equivalence acceptance, cross-run eligibility; EV-02: alignment fixtures. No silent automatic policy promotion. |
+| U-06: distribution | LLM-Proposed executable/launcher package and browser compatibility profile; LLM-Confirmed local path/credential/cache and version-manifest contracts. | H-03: browser, installation and lifecycle choices; EV-06: signed package, supported versions, dependency/license inventory. |
 | U-07: resources | LLM-Confirmed bounded queue, pipe draining, backpressure and observable overflow; LLM-Proposed conservative configurable initial limits. | EV-07: measured resource/usage/timeout behavior; H-05: account and user-facing defaults. |
 
-## Human decisions intentionally retained
+## User decisions — 2026-12-12
 
-| ID | Status and concrete proposal to review | Why human judgment remains |
-|---|---|---|
-| H-01 | **Proposed:** keep automatic votes within one approved run; compare reruns side by side. Review the LLM-Proposed conservative item-equivalence profile. For missing query 1, retain the earlier earliest-available candidate proposal versus requiring explicit choice. | Equivalence, automatic fallback and cross-run eligibility affect result acceptance. The accepted denominator, human choice, and no-candidate decision authority are unchanged. |
-| H-02 | **Proposed:** offer explicit continuation of unchanged approved operations where preconditions still match; require a new preview for altered paths/content. Block deletion of referenced assets until a dependency-aware choice is made. The LLM-Proposed default uses recoverable quarantine, with purge as an explicit disposition. | Destructive repair, rollback, cascade deletion, quarantine/purge defaults, and backup destination have user-visible data consequences. No automatic cascade/rollback is selected. |
-| H-03 | **Proposed:** distribute a local executable/launcher package, without launch-at-login or automatic update by default. | Supported macOS/architectures/browsers, installation experience, and default close/quit behavior need user preferences and compatibility evidence. |
-| H-04 | **Proposed / deferred screen detail:** retain the V2.3 information structure; display independent review facts and explicit approval. | Modal versus page, exact labels, warning density, and how to request renewed inspection require actual screen review. |
-| H-05 | **LLM-Proposed:** begin with global concurrency 1, no automatic replacement calls, and a configurable stop/replay profile. | Preferred routes/models, concurrency, waiting tolerance, and account budgets are user choices. Numeric values are not measured recommendations. |
-| H-06 | **Unresolved:** identify the required encryption threat model and key-recovery expectations before selecting app-managed encryption. | OS account protections, encrypted backup, protection from other local users, and protection from a compromised account are different expectations. CLI-provider retention is not controlled by local history policy. |
+This checkpoint supersedes earlier proposals within the scope below.
+
+| Area | Current decision and remaining scope |
+|---|---|
+| H-01 · Voting | When the approved override reaches the query-1 fallback and query 1 has no usable candidate, automatically select the first usable candidate in original call order. Preserve the fallback warning, provenance, failure disclosure, explicit human choice, and the no-candidate path. Candidate equivalence and cross-run eligibility remain open. |
+| H-02 · Recovery and deletion | Decision deferred. Recovery, rollback and deletion proposals remain proposals. |
+| H-03 · Platform | Target and test the user's current Mac: macOS 27.2.1, Apple M5 Pro (arm64). Other OS and CPU configurations are outside the current test scope. Browser, installation and close/quit defaults remain open. |
+| H-04 · Screens | Defer layout, controls, warning presentation and summary wording to screen design against the V2.3 baseline. |
+| H-05 · Execution | Use local Bash terminal commands `claude`, `codex` and `agy`. Exclude direct model-provider API integration from the current design. Apply the [account and quota policy](local-runtime-spec.md#h-05-account-and-quota-policy): CLI-owned credentials, account confirmation before dispatch, per-account call limits, and a hold on new calls after quota exhaustion. Default CLI/model, concurrency, wait limit, call limit and accounting period remain open. CLI capabilities require verification. See [issue #16](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/16). |
+| H-06 · Encryption | Decision deferred. The local workspace threat model and key-recovery expectations remain open. |
 
 ## Unresolved empirical gates
 

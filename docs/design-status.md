@@ -2,9 +2,13 @@
 
 Status: Confirmed requirements preserved; system design draft 0.2 separates LLM-Confirmed engineering, human proposals, and evidence gaps.
 
-Updated: 2026-11-17.
+Updated: 2026-12-12.
 
 Project version: `v0.2.1`.
+
+## User decisions — 2026-12-12
+
+The [current decision tracker](open-design.md#user-decisions--2026-12-12) records the approved missing-query-1 fallback, current-Mac target, deferred screen design, CLI-only execution routes, and deferred recovery and encryption decisions.
 
 ## Delegated system-design review — 2026-11-17
 

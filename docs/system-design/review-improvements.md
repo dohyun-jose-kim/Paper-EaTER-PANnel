@@ -66,7 +66,7 @@ The second, cross-document review also corrected lost-ack retry ordering, the ex
 
 ## Remaining human choices and empirical work
 
-[H-01–H-06](README.md#human-decisions-intentionally-retained) retain voting/fallback, destructive recovery/deletion, support and lifecycle preferences, deferred screen detail, account/default preferences, and encryption expectations. [EV-01–EV-07](README.md#unresolved-empirical-gates) identify the required execution evidence. A concrete LLM-Proposed candidate is now available for each U area where sufficient design information exists. The remaining Unresolved entries identify observations or user expectations that documentation cannot supply.
+[H-01–H-06](README.md#user-decisions--2026-12-12) retain voting/fallback, destructive recovery/deletion, support and lifecycle preferences, deferred screen detail, account/default preferences, and encryption expectations. [EV-01–EV-07](README.md#unresolved-empirical-gates) identify the required execution evidence. A concrete LLM-Proposed candidate is now available for each U area where sufficient design information exists. The remaining Unresolved entries identify observations or user expectations that documentation cannot supply.
 
 ## Artifact validation
 
