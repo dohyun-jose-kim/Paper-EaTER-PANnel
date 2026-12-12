@@ -1,0 +1,250 @@
+// Package poppler wraps the Poppler command-line tools for model-free source
+// extraction: page geometry (pdfinfo), word boxes in reading-order flows
+// (pdftotext -bbox-layout), and page rendering (pdftoppm). Coordinates from
+// pdftotext are PDF points with a top-left origin on the displayed (rotated)
+// page. EV-02a evidence is recorded in docs/evidence/ev-02.md.
+package poppler
+
+import (
+	"bytes"
+	"context"
+	"encoding/xml"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Page is one page's geometry from pdfinfo.
+type Page struct {
+	Number         int
+	Width, Height  float64 // displayed size in points (after rotation)
+	Rotate         int
+	MediaW, MediaH float64 // unrotated media box size
+}
+
+// Version returns the first line of `pdfinfo -v`.
+func Version(ctx context.Context) (string, error) {
+	out, err := exec.CommandContext(ctx, "pdfinfo", "-v").CombinedOutput()
+	if err != nil {
+		return "", err
+	}
+	return strings.SplitN(string(out), "\n", 2)[0], nil
+}
+
+var (
+	reSize = regexp.MustCompile(`^Page\s+(\d+)\s+size:\s+([\d.]+) x ([\d.]+)`)
+	reRot  = regexp.MustCompile(`^Page\s+(\d+)\s+rot:\s+(\d+)`)
+	reNum  = regexp.MustCompile(`^Pages:\s+(\d+)`)
+)
+
+// Info returns per-page geometry for every page.
+func Info(ctx context.Context, pdf string) ([]Page, error) {
+	out, err := exec.CommandContext(ctx, "pdfinfo", pdf).Output()
+	if err != nil {
+		return nil, fmt.Errorf("pdfinfo: %w", err)
+	}
+	m := reNum.FindSubmatch(firstLine(out, "Pages:"))
+	if m == nil {
+		return nil, fmt.Errorf("pdfinfo: no page count")
+	}
+	n, _ := strconv.Atoi(string(m[1]))
+	out, err = exec.CommandContext(ctx, "pdfinfo", "-f", "1", "-l", strconv.Itoa(n), pdf).Output()
+	if err != nil {
+		return nil, fmt.Errorf("pdfinfo pages: %w", err)
+	}
+	pages := make([]Page, n)
+	for i := range pages {
+		pages[i].Number = i + 1
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		if m := reSize.FindStringSubmatch(line); m != nil {
+			i, _ := strconv.Atoi(m[1])
+			pages[i-1].MediaW, _ = strconv.ParseFloat(m[2], 64)
+			pages[i-1].MediaH, _ = strconv.ParseFloat(m[3], 64)
+		} else if m := reRot.FindStringSubmatch(line); m != nil {
+			i, _ := strconv.Atoi(m[1])
+			pages[i-1].Rotate, _ = strconv.Atoi(m[2])
+		}
+	}
+	for i := range pages {
+		p := &pages[i]
+		p.Width, p.Height = p.MediaW, p.MediaH
+		if p.Rotate%180 != 0 {
+			p.Width, p.Height = p.MediaH, p.MediaW
+		}
+	}
+	return pages, nil
+}
+
+func firstLine(b []byte, prefix string) []byte {
+	for _, l := range bytes.Split(b, []byte("\n")) {
+		if bytes.HasPrefix(l, []byte(prefix)) {
+			return l
+		}
+	}
+	return nil
+}
+
+// Box is a rectangle in points, top-left origin.
+type Box struct{ XMin, YMin, XMax, YMax float64 }
+
+// Word is one extracted word.
+type Word struct {
+	Box
+	Text string
+}
+
+// Line, Block and Flow follow pdftotext's reading-order structure.
+type Line struct {
+	Box
+	Words []Word
+}
+type Block struct {
+	Box
+	Lines []Line
+}
+type Flow struct{ Blocks []Block }
+
+// Layout is one page's extracted structure. Width and Height are the
+// displayed page size from pdfinfo. pdftotext reports the unrotated media
+// size in its page element while its word boxes use displayed coordinates
+// (observed with Poppler 26.12.0 on a /Rotate 90 page), so the reported size
+// is kept separately and not used for geometry.
+type Layout struct {
+	Width, Height                 float64
+	ReportedWidth, ReportedHeight float64
+	Flows                         []Flow
+}
+
+type xBox struct {
+	XMin float64 `xml:"xMin,attr"`
+	YMin float64 `xml:"yMin,attr"`
+	XMax float64 `xml:"xMax,attr"`
+	YMax float64 `xml:"yMax,attr"`
+}
+
+type xDoc struct {
+	Pages []struct {
+		Width  float64 `xml:"width,attr"`
+		Height float64 `xml:"height,attr"`
+		Flows  []struct {
+			Blocks []struct {
+				xBox
+				Lines []struct {
+					xBox
+					Words []struct {
+						xBox
+						Text string `xml:",chardata"`
+					} `xml:"word"`
+				} `xml:"line"`
+			} `xml:"block"`
+		} `xml:"flow"`
+	} `xml:"body>doc>page"`
+}
+
+func (b xBox) box() Box { return Box{b.XMin, b.YMin, b.XMax, b.YMax} }
+
+// Extract returns the layout of one page, with geometry from Info.
+func Extract(ctx context.Context, pdf string, page Page) (Layout, error) {
+	p := strconv.Itoa(page.Number)
+	out, err := exec.CommandContext(ctx, "pdftotext", "-bbox-layout", "-enc", "UTF-8", "-f", p, "-l", p, pdf, "-").Output()
+	if err != nil {
+		return Layout{}, fmt.Errorf("pdftotext: %w", err)
+	}
+	l, err := ParseBBoxLayout(out)
+	if err != nil {
+		return l, err
+	}
+	l.Width, l.Height = page.Width, page.Height
+	return l, nil
+}
+
+// ParseBBoxLayout parses pdftotext -bbox-layout XHTML for a single page.
+func ParseBBoxLayout(data []byte) (Layout, error) {
+	var d xDoc
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec.Strict = false
+	dec.Entity = xml.HTMLEntity
+	if err := dec.Decode(&d); err != nil {
+		return Layout{}, fmt.Errorf("parse bbox-layout: %w", err)
+	}
+	if len(d.Pages) != 1 {
+		return Layout{}, fmt.Errorf("parse bbox-layout: %d pages", len(d.Pages))
+	}
+	pg := d.Pages[0]
+	l := Layout{Width: pg.Width, Height: pg.Height, ReportedWidth: pg.Width, ReportedHeight: pg.Height}
+	for _, f := range pg.Flows {
+		var fl Flow
+		for _, b := range f.Blocks {
+			bl := Block{Box: b.box()}
+			for _, ln := range b.Lines {
+				li := Line{Box: ln.box()}
+				for _, w := range ln.Words {
+					li.Words = append(li.Words, Word{Box: w.box(), Text: w.Text})
+				}
+				bl.Lines = append(bl.Lines, li)
+			}
+			fl.Blocks = append(fl.Blocks, bl)
+		}
+		l.Flows = append(l.Flows, fl)
+	}
+	return l, nil
+}
+
+// Text joins the layout in pdftotext reading order: words with spaces,
+// lines with newlines, blocks with blank lines.
+func (l Layout) Text() string {
+	var sb strings.Builder
+	for _, f := range l.Flows {
+		for _, b := range f.Blocks {
+			for _, ln := range b.Lines {
+				for i, w := range ln.Words {
+					if i > 0 {
+						sb.WriteByte(' ')
+					}
+					sb.WriteString(w.Text)
+				}
+				sb.WriteByte('\n')
+			}
+			sb.WriteByte('\n')
+		}
+	}
+	return sb.String()
+}
+
+// Render writes a PNG of one page at dpi and returns its path.
+func Render(ctx context.Context, pdf string, page, dpi int, outDir string) (string, error) {
+	base := filepath.Join(outDir, fmt.Sprintf("p%03d-%ddpi", page, dpi))
+	p := strconv.Itoa(page)
+	cmd := exec.CommandContext(ctx, "pdftoppm", "-png", "-r", strconv.Itoa(dpi), "-f", p, "-l", p, "-singlefile", pdf, base)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return "", fmt.Errorf("pdftoppm: %w: %s", err, out)
+	}
+	path := base + ".png"
+	if _, err := os.Stat(path); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// Transform maps page points (top-left origin, displayed page) to pixels of a
+// render at DPI, and back.
+type Transform struct{ DPI float64 }
+
+func (t Transform) scale() float64 { return t.DPI / 72 }
+
+// ToPixels maps a point box to pixel coordinates.
+func (t Transform) ToPixels(b Box) Box {
+	s := t.scale()
+	return Box{b.XMin * s, b.YMin * s, b.XMax * s, b.YMax * s}
+}
+
+// ToPoints maps a pixel box to point coordinates.
+func (t Transform) ToPoints(b Box) Box {
+	s := t.scale()
+	return Box{b.XMin / s, b.YMin / s, b.XMax / s, b.YMax / s}
+}
