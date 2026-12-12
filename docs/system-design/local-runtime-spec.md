@@ -1,5 +1,8 @@
 # Local runtime specification — design draft 0.2
 
+Current execution scope (2026-12-12): use local Bash entry points `claude`, `codex` and `agy`. Direct model-provider APIs are outside scope. The `agy` invocation profile still requires characterization. Target the current Mac for runtime validation. See the [decision tracker](../open-design.md#user-decisions--2026-12-12).
+
+
 Updated: 2026-11-17.
 
 Scope: system design only. This document creates no application runtime, database, user data, or model evaluation. The V2.3 frontend planning baseline remains unchanged.
@@ -18,7 +21,7 @@ The user has expressed a tentative preference for Go. P-02 is now **LLM-Confirme
 
 ## Existing baseline and open technology choices
 
-**Confirmed product constraints:** local macOS browser UI, English interface, Codex CLI and Claude Code as initial access routes, source preservation, and explicit approval before current-document Apply. Sources: [confirmed requirements](../design-status.md#decisions-confirmed-on-2026-11-14), [access preference](../design-status.md#access-preference), and [review lock](../design-status.md#confirmed-single-instance-execution-and-review-lock).
+**Confirmed product constraints:** local macOS browser UI, English interface, the selected Bash routes `claude`, `codex` and `agy`, source preservation, and explicit approval before current-document Apply. Sources: [confirmed requirements](../design-status.md#decisions-confirmed-on-2026-11-14), [access preference](../design-status.md#access-preference), and [review lock](../design-status.md#confirmed-single-instance-execution-and-review-lock).
 
 | Design ID | Concrete runtime design | Status and boundary |
 |---|---|---|
@@ -41,7 +44,7 @@ Historical rationale retained from 2026-11-16. P-01/P-02/P-08 are now LLM-Confir
 |---|---|---|
 | Frontend: TypeScript / React | Display source/candidates, collect item responses, show the final approval scope and separate processing/review/Apply outcomes. | Browser code sends commands and displays acknowledged state. React state is not the durable review record. |
 | Backend: Go | Own approved execution plans, scheduling, canonical file publication, SQLite operational state, review persistence, Apply, and recovery. | Runs locally. Browser lifetime and job lifetime are separate. The language does not supply approval or recovery guarantees. |
-| CLI wrapper: Go adapters inside the backend | Translate an approved call request into route-specific arguments, input, environment, and permissions. Collect events, output, errors, and cancellation observations. | Not a third application or a separate language requirement. Codex CLI and Claude Code remain external subprocesses. The wrapper does not decide scientific correctness or grant Apply approval. |
+| CLI wrapper: Go adapters inside the backend | Translate an approved call request into route-specific arguments, input, environment, and permissions. Collect events, output, errors, and cancellation observations. | Not a third application or a separate language requirement. Each selected CLI runs as an external subprocess. The wrapper does not decide scientific correctness or grant Apply approval. |
 
 Example: selecting candidate A sends a frontend command to the backend, which durably records the response. This does not require a model call or modify current content. An approved rerun instead reaches the scheduler and CLI adapter, then returns separate candidates. Final Yes authorizes the shown change set; the backend Apply module records actual application outcomes.
 
@@ -86,7 +89,7 @@ The guidance uses Baseline Widely available by default and supports fallbacks fo
 | Location or category | LLM-Confirmed content and ownership |
 |---|---|
 | Application binary | Go backend with embedded static frontend. The launcher opens the local browser. Distribution and installation profile remain LLM-Proposed. |
-| User-installed CLI tools | Codex CLI and Claude Code, discovered by configured binary path or PATH. Availability is checked without reading credentials. |
+| User-installed CLI tools | Discover `claude`, `codex` and `agy` by configured binary path or PATH. The `agy` invocation and non-secret account metadata still require verification. Availability is checked without reading credentials. |
 | `~/Library/Application Support/Paper-EaTER-PANnel/settings.json` | Versioned app preferences, one configured workspace root, CLI paths, and non-secret route settings. |
 | `~/Library/Application Support/Paper-EaTER-PANnel/app.sqlite` | Jobs, leases, app sessions, and derived paper/review indexes. Backend is the writer. |
 | `~/Library/Logs/Paper-EaTER-PANnel/` | Redacted diagnostic logs: failures, timing, and recovery observations. Rotation/deletion policy remains Proposed for human review. |
@@ -292,11 +295,19 @@ Poppler's developer manual documents best-effort layout and block/line/word boxe
 
 Tesseract's [license](https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE) identifies Apache-2.0. Exact Poppler release/dependency license notices were not retrieved from the blocked upstream source and remain a packaging evidence gap. Maintain an inventory of all shipped code, data, and notices; do not infer distribution permission from a tool being separately executable. This is an evidence inventory, not a legal conclusion.
 
-The user's macOS/CPU/browser support, installation/startup experience, and default close/quit behavior remain **Proposed**, H-03. Destructive recovery/deletion and backup destination remain H-02. Encryption expectations remain **Unresolved**, H-06. Exact platform builds, CLI compatibility, and source fidelity are unobserved evidence, not choices that documentation alone can prove. App removal does not delete the operational database or user workspace automatically.
+H-03 confirms macOS 27.2.1 on Apple M5 Pro (arm64) as the current test target. Runtime compatibility on this Mac still requires verification. Browser support, installation, startup and close/quit defaults remain open. Destructive recovery/deletion and backup destination remain H-02. Encryption expectations remain **Unresolved**, H-06. Exact platform builds, CLI compatibility, and source fidelity are unobserved evidence, not choices that documentation alone can prove. App removal does not delete the operational database or user workspace automatically.
 
 ### Resource and lifecycle controls
 
 **LLM-Confirmed:** separate approved call count from active concurrency. Use bounded dispatch, streams, retained-event buffers, and reconnect delivery. Preserve authoritative events even when UI progress is coalesced. Buffer overflow, disk exhaustion, or unavailable durable storage must produce a visible interrupted/error outcome; do not acknowledge unsaved work or erase retained evidence. Browser closure does not terminate backend jobs.
+
+### H-05 account and quota policy
+
+For each approved CLI call, keep login and token renewal in the CLI. Exclude provider credentials from settings, manifests, paper files and diagnostics. Before sending paper input, compare supported non-secret account metadata with the approved account. If the account changed or its identity cannot be verified, hold dispatch for explicit account confirmation. Verify this behavior separately for `claude`, `codex` and `agy` (EV-01).
+
+Track an app-level call limit per account. At the local limit or on an observed provider quota-exhaustion response, hold new calls for that account. Surface the reason. Switching accounts requires explicit user approval. A local call count measures this application's activity; provider-wide quota and monetary spend require separate evidence. Report unavailable quota as unknown (EV-07).
+
+Open defaults: CLI/model, concurrency, wait limit, per-account call limit and accounting period. The initial resource values below are proposals.
 
 The initial profile below is **LLM-Proposed**, H-05. Account/model choices, waiting tolerance, and preferred concurrency still require user judgment. Numeric candidates do not establish measured limits or account entitlement.
 
