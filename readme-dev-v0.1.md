@@ -145,7 +145,7 @@ Comparison between outputs and checking against the source have different purpos
 
 ## User choices and defaults
 
-The product must provide defaults and let users change supported settings. Providing these choices is an established direction. The 1/3/5 total-call choices are established. The [2026-12-12 defaults](docs/design-status.md#platform-and-execution-defaults--2026-12-12) select `codex`, pinned `gpt-6.1-terra` at `medium` effort, concurrency 1, Chrome, and a quit prompt without a preselected choice. Notification timing, the per-account call-limit value, and other limits still need design or EV-07 evidence.
+The product must provide defaults and let users change supported settings. Providing these choices is an established direction. The 1/3/5 total-call choices are established. The [2026-12-12 defaults](docs/design-status.md#platform-and-execution-defaults--2026-12-12) select `codex` with pinned `gpt-6.1-terra` at `medium` effort, per-CLI pinned defaults `claude-sonnet-5-5` and `gemini-4-neon-medium`, concurrency 1, Chrome, and a quit prompt without a preselected choice. Notification timing, the per-account call-limit value, and other limits still need design or EV-07 evidence.
 
 | Variable | User choice | Remaining design decisions |
 |---|---|---|

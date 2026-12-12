@@ -25,8 +25,7 @@ Status: **Confirmed** user decisions for H-03 and H-05, given one at a time. Eac
 | Setting | Decision | Remaining evidence or open part |
 |---|---|---|
 | Default CLI | `codex` fills every call of a new execution plan. | Codex launch profile and account metadata: EV-01. |
-| Default model | Pin an explicit model, pass it on every call, and record it in provenance. Default: `gpt-6.1-terra`. | Availability for the user's account: EV-01. |
-| Reasoning effort | Pin `medium` by default. | EV-01. |
+| Default model and effort | Pin an explicit full model name and effort, pass them on every call, and record them in provenance. Defaults per CLI: `codex` → `gpt-6.1-terra`, effort `medium`; `claude` → `claude-sonnet-5-5`, effort `medium`; `agy` → `gemini-4-neon-medium` (the model ID carries the effort tier). These fill a call when the user assigns that CLI. | Availability for the user's account and the interaction between the `agy` ID tier and its `--effort` option: EV-01. Scientific-figure quality across models: EV-02. |
 | Concurrency | 1 active model call globally, configurable and independent of the approved 1/3/5 total calls. | Throughput and account effects: EV-07. |
 | Wait limit | No automatic wait limit and no automatic cancellation. Notify the user repeatedly while a call runs long; the user decides whether to cancel. A cancelled call is recorded as observed, not as failed; no replacement call is sent. | First-notification time and interval are deferred until EV-07 measurement. |
 | Accounting period | Count app-level calls per account per day, reset at local midnight. | — |
@@ -36,7 +35,7 @@ Status: **Confirmed** user decisions for H-03 and H-05, given one at a time. Eac
 | Quit while processing runs | Always ask, with no preselected choice among background continuation, force termination, and orderly exit. Exit immediately when no work is running. | Recovery evidence: EV-04; destructive choices: H-02. |
 | Update method | Open. Decide after the distribution form. | H-03. |
 
-Observations on 2026-12-12, not verification: installed `claude` 2.1.327, `codex` 0.177.3 and `agy` 1.5.28. The default-model candidates came from the local Codex model cache (fetched 2026-12-12 by codex-cli 0.177.3). That cache lists `gpt-6.1-terra` with text and image input and a `low` default effort. A cache entry does not show that the user's account can use the model.
+Observations on 2026-12-12, not verification: installed `claude` 2.1.327, `codex` 0.177.3 and `agy` 1.5.28. The default-model candidates came from the local Codex model cache (fetched 2026-12-12 by codex-cli 0.177.3). That cache lists `gpt-6.1-terra` with text and image input and a `low` default effort. A cache entry does not show that the user's account can use the model. The `claude` CLI has no model-list command; its `--model` option accepts an alias or a full name, and aliases move to newer models, so the default uses a full name. `agy models` (2026-12-12) listed Gemini 4 Neon, Carbon and Hydrogen, Orchestrator variants, and Claude Opus/Sonnet 5.5, each with effort-tier IDs. Model-selection evidence for `agy`: the official [Gemini 4 Neon model card](https://storage.googleapis.com/deepmind-media/Model-Cards/Gemini-4-Neon-Model-Card.pdf) and [Cloud documentation](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/4-neon) list image and PDF input. Third-party comparisons place Neon between Hydrogen and Carbon and close to Carbon on OCR, at lower latency. No independent scientific-figure comparison was found. These are documented and reported capabilities, not project measurements.
 
 ### First implementation: override vote resolution — 2026-12-12
 
