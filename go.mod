@@ -2,6 +2,8 @@ module github.com/dohyun-jose-kim/Paper-EaTER-PANnel
 
 go 1.27
 
+toolchain go1.27.5
+
 require (
 	github.com/chromedp/chromedp v0.24.8
 	modernc.org/sqlite v1.64.0
