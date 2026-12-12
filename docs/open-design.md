@@ -27,7 +27,7 @@ Open after the evidence run:
 
 - **Quit route (H-03, user choice):** (A) native Swift launcher that owns the app menu and starts the Go backend as a child — probed, receives Apple Event quit; (B) AppKit through cgo inside the Go binary — one executable, but cgo returns to the build; (C) an embedded web-view framework — changes the confirmed Chrome UI host; (D) no Dock presence, quit only from the browser UI — Dock, menu and logout quit stay unhandled.
 - **H-05 values:** first-notification time and per-account daily limit. EV-07 candidates: first notice at about 2 min (twice the longest usable page call, 58.8 s); no quota signal appeared at 18 calls per CLI.
-- **Toolchain:** Go 1.27.5 upgrade by the user, then `govulncheck ./...`.
+- **Toolchain:** done. The user upgraded Go to 1.27.5; `govulncheck ./...` then found no vulnerabilities and `go test ./... -race` passed.
 - **Evidence gaps:** power loss, signing and notarization, accessibility, more papers, spot-check of agent-annotated ground truth, H-01 cross-run eligibility.
 
 ## Next-session handoff — 2026-11-16
