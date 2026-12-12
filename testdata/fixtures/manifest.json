@@ -46,6 +46,21 @@
       "license": "http://creativecommons.org/licenses/by/4.0/",
       "bytes": 2071216,
       "sha256": "f45dc3f1d340be701e4dc97613f38dbf7ca19a29f6bb052c196e53bfd7fc60ef"
+    },
+    {
+      "file": "arxiv-2606.11275v2.pdf",
+      "arxiv_id": "2606.11275v2",
+      "url": "https://arxiv.org/pdf/2606.11275v2",
+      "abs_url": "https://arxiv.org/abs/2606.11275v2",
+      "title": "RoVE: Rotary Value Embeddings Attention for Relative Position-dependent Value Pathways",
+      "authors": [
+        "García-Castellanos, Alejandro",
+        "Weiler, Maurice",
+        "Bekkers, Erik J."
+      ],
+      "license": "http://creativecommons.org/licenses/by/4.0/",
+      "bytes": 432607,
+      "sha256": "c9a3f8e678ee9365886f28ead252058abd5c520116e06d338cb7f8026eb0fc57"
     }
   ]
 }
