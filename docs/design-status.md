@@ -127,6 +127,15 @@ Prototype observations (`prototypes/quit-spine/`, Chrome 158, launcher automatio
 | User hands-on | Most paths worked; not every path was checked. Cosmetic: the popover position shifts with the width of the menu bar text. |
 | Logout path | Unverified: not executed. |
 
+### Launcher integration — 2026-12-12
+
+Status: implementation on branch `implementation-v-1-2` (merged from `launcher-integration`), local only. It implements the [quit route](#quit-route-and-spine-panel--2026-12-12). Codex (`gpt-6.2-astra`, effort `medium`) wrote the code from Claude briefs in 2 sessions; Claude reviewed it and reran the checks.
+
+- **Code:** `internal/lifecycle` (quit choices, slow-stop force offer after 10 s, logout bound 5 s, tab grace 5 s, ask broker, `FakeRun`); lifecycle routes in `internal/api`; web close guard and Quit dialog; `cmd/paper-eater-pannel -launcher` handshake and `-dev-fake-run`; Swift launcher `build/macos/launcher/`; two-executable bundle from `build/macos/build-app.sh`; `build/macos/check-launcher.py`.
+- **LLM-Proposed values:** slow-stop threshold 10 s, logout bound 5 s, tab grace 5 s, long-call notice 120 s (H-05 value pending).
+- **Verified (2026-12-12):** `go vet`, `go test ./... -race`, the Chrome close test, `govulncheck` (no vulnerabilities), a warning-free Swift 6 build, and the launcher check (cancel and background keep the app; tab-closed after 5.0 s; stop ends backend and launcher). The user tried the app hands-on.
+- **Unverified:** logout, restart and shutdown; notification actions in a signed app; the native Force quit alert (the fake stop finishes in 2 s); signing and notarization. No real scheduler exists yet, so without `-dev-fake-run` the state is idle and quit exits at once.
+
 ## Delegated system-design review — 2026-11-17
 
 Status: **Confirmed user direction:** review the entire system design, list improvements first, implement justified design refinements, and leave decisions requiring human choice or taste. The user requested the status sequence **Confirmed / LLM-Confirmed / Proposed / LLM-Proposed / Unresolved** and expressed a tentative preference for Go.

@@ -88,7 +88,7 @@ The guidance uses Baseline Widely available by default and supports fallbacks fo
 
 | Location or category | LLM-Confirmed content and ownership |
 |---|---|
-| Application binary | Go backend with embedded static frontend. A small native launcher starts the backend, opens the local browser, shows the menu bar and Dock spine panel, and handles quit events ([quit route](../design-status.md#quit-route-and-spine-panel--2026-12-12)). Distribution and installation profile remain LLM-Proposed. |
+| Application binary | Go backend with embedded static frontend. A small native launcher starts the backend, opens the local browser, shows the menu bar and Dock spine panel, and handles quit events ([quit route](../design-status.md#quit-route-and-spine-panel--2026-12-12)). Implemented as a Swift launcher (`CFBundleExecutable`) that runs the Go backend as a child with `-launcher`; see the [implementation record](../design-status.md#launcher-integration--2026-12-12). Distribution and installation profile remain LLM-Proposed. |
 | User-installed CLI tools | Discover `claude`, `codex` and `agy` by configured binary path or PATH. The `agy` invocation and non-secret account metadata still require verification. Availability is checked without reading credentials. |
 | `~/Library/Application Support/Paper-EaTER-PANnel/settings.json` | Versioned app preferences, one configured workspace root, CLI paths, and non-secret route settings. |
 | `~/Library/Application Support/Paper-EaTER-PANnel/app.sqlite` | Jobs, leases, app sessions, and derived paper/review indexes. Backend is the writer. |

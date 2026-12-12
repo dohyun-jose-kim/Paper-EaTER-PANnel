@@ -35,7 +35,7 @@ Open after the evidence run:
 Begin by showing the two diagram links listed in the next section. Then continue from here:
 
 - **State:** branch `implementation-v-1-2`, local commits only, not pushed. The evidence run, the Go 1.27.5 upgrade, and the quit route decision are recorded in [design status](design-status.md#evidence-run-ev-01ev-07--2026-12-12).
-- **Next work:** product integration of the spine launcher, planned separately and not yet authorized. It follows the [quit route decision](design-status.md#quit-route-and-spine-panel--2026-12-12) and starts from the [prototype](../prototypes/quit-spine/README.md).
+- **Done:** [launcher integration](design-status.md#launcher-integration--2026-12-12) of the quit route. Next candidates (need authorization): a real scheduler behind `lifecycle.Work`, H-05 values, signing.
 - **Waiting for the user:** H-05 values (first-notification time, per-account daily limit). Later: H-01 cross-run eligibility, H-02, H-04, H-06.
 - **Unverified:** logout path, notifications in a signed app, power loss, signing and notarization, accessibility, more papers.
 
