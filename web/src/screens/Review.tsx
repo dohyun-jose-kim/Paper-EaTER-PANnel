@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { kindLabel, responseLabel, type CandidateView, type ItemView, type ReviewModel } from "../api/review";
-import type { Judgment, KindPlan, PaperDetail, ResponseKind } from "../api/types";
+import type { Judgment, PaperDetail, ResponseKind } from "../api/types";
 import { PdfPage } from "../components/PdfPage";
 import { go } from "../lib/hooks";
-import { pendingDrafts } from "./Plan";
+import { pendingReruns } from "./Plan";
 
 export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; snapshot: ReviewModel | undefined; reload: () => void }) {
   const [index, setIndex] = useState(0);
@@ -31,12 +31,12 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
       </section>
     );
 
-  const open = items.filter((i) => !i.response).length;
+  const open = items.filter((i) => !i.resolved).length;
 
   const send = async (kind: ResponseKind, extra: { candidate?: string; text?: string; judgment?: Judgment } = {}) => {
     try {
       await ep.respond({
-        paper: paper.id,
+        paper: paper.digest,
         run: item.runId,
         item: item.id,
         kind,
@@ -54,15 +54,9 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
     }
   };
 
-  const requestRerun = async () => {
-    const kinds: Partial<Record<"page" | "whole-paper", KindPlan>> = {};
-    try {
-      const draft = await ep.rerun({ paper: paper.id, run: item.runId, items: [item.id], kinds });
-      pendingDrafts.set(paper.id, draft);
-      go({ screen: "paper", id: paper.id, tab: "plan" });
-    } catch (e) {
-      setNotice({ text: e instanceof Error ? e.message : "Could not prepare the rerun.", error: true });
-    }
+  const requestRerun = () => {
+    pendingReruns.set(paper.digest, { run: item.runId, items: [item.id], pages: [item.page] });
+    go({ screen: "paper", id: paper.digest, tab: "plan" });
   };
 
   const boxes = [...item.candidates, ...item.minority].flatMap((c) => (c.bbox ? [c.bbox] : []));
@@ -72,7 +66,7 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
         <p className="mono">
           {items.length - open} of {items.length} items answered
         </p>
-        <a href={`#/paper/${paper.id}/confirm`}>Go to confirmation</a>
+        <a href={`#/paper/${paper.digest}/confirm`}>Go to confirmation</a>
       </div>
       <div className="review-grid">
         <nav className="queue" aria-label="Review items">
@@ -85,6 +79,7 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
               type="button"
               className={"queue-item" + (it === item ? " active" : "")}
               aria-current={it === item ? "true" : undefined}
+              data-resolved={it.resolved || undefined}
               onClick={() => setIndex(n)}
             >
               <span className="mono">{String(n + 1).padStart(2, "0")}</span>
@@ -102,7 +97,7 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
               Page <span className="mono">{item.page}</span> · {item.callKind} cohort · run <span className="mono">{item.runId.slice(0, 8)}</span>
             </small>
           </div>
-          <PdfPage path={`${paper.id}/source.pdf`} page={item.page} boxes={boxes} />
+          <PdfPage path={`${paper.digest}/source.pdf`} page={item.page} boxes={boxes} />
           {!boxes.length && <p className="meta">No region coordinates for this item. The whole page is shown.</p>}
         </section>
         <section className="panel">
@@ -158,7 +153,7 @@ function ItemPanel(props: {
           <Candidates rows={[item.pair.a, item.pair.b].filter((c): c is CandidateView => !!c)} planned={item.planned} />
           <div className="actions">
             {(["same", "different", "unsure"] as Judgment[]).map((j) => (
-              <button key={j} type="button" aria-pressed={item.response?.judgment === j} onClick={() => onRespond("judge", { judgment: j })}>
+              <button key={j} type="button" aria-pressed={item.response?.judgment === j} onClick={() => onRespond("judgment", { judgment: j })}>
                 {j[0].toUpperCase() + j.slice(1)}
               </button>
             ))}
@@ -186,9 +181,16 @@ function ItemPanel(props: {
             rows={item.candidates}
             planned={item.planned}
             selected={item.response?.kind === "select" ? item.response.candidate : undefined}
-            onSelect={(id) => onRespond("select", { candidate: id })}
+            onSelect={item.kind === "no-majority" ? (id) => onRespond("select", { candidate: id }) : undefined}
           />
         </>
+      )}
+      {item.kind === "no-majority" && item.usable < item.planned && (
+        <div className="actions">
+          <button type="button" aria-pressed={item.response?.kind === "acknowledge-absence"} onClick={() => onRespond("acknowledge-absence")}>
+            Acknowledge missing outputs
+          </button>
+        </div>
       )}
 
       {item.minority.length > 0 && (
@@ -219,8 +221,18 @@ function ItemPanel(props: {
         </div>
       ) : (
         <div className="actions">
-          <button type="button" onClick={() => setEditing(true)}>
-            Edit text…
+          {item.kind !== "near-match" && (
+            <button type="button" onClick={() => setEditing(true)}>
+              Edit text…
+            </button>
+          )}
+          {item.kind === "no-majority" && (
+            <button type="button" aria-pressed={item.response?.kind === "approve-current"} onClick={() => onRespond("approve-current")}>
+              Keep current text
+            </button>
+          )}
+          <button type="button" aria-pressed={item.response?.kind === "reject"} onClick={() => onRespond("reject")}>
+            Reject all candidates
           </button>
           <button type="button" onClick={() => onRespond("unresolved")}>
             Leave unresolved

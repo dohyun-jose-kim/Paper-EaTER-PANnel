@@ -1,19 +1,20 @@
-// Every backend call the UI makes. Route shapes for new routes are provisional
-// (see types.ts).
+// Every backend call the UI makes (contract: internal/api/contract.go).
 import { getJSON, newRequestId, postJSON, upload } from "./client";
 import type {
-  ApproveResult,
-  BenchmarkRecord,
   ConfirmResult,
+  DraftResponse,
   Lifecycle,
+  Notice,
   PaperDetail,
-  PaperSummary,
-  PlanDraft,
+  PaperRecord,
   PlanRequest,
   Preview,
+  PreviewRequest,
   RerunRequest,
   ResponseRequest,
   RouteOption,
+  RunState,
+  SavedResponse,
   WireSnapshot,
 } from "./types";
 
@@ -25,22 +26,24 @@ export const answer = (id: string, choice: string) => postJSON<unknown>("/api/an
 export const closing = () => postJSON<unknown>("/api/closing", {}, true);
 export const cancelCall = (current: string) => postJSON<unknown>("/api/cancel-call", { current });
 
-export const papers = () => getJSON<PaperSummary[]>("/api/papers");
+export const notices = () => getJSON<Notice[]>("/api/notices");
+export const ackNotice = (id: string) => postJSON<unknown>("/api/notices/ack", { id });
+
+export const papers = () => getJSON<PaperRecord[]>("/api/papers");
 export const paper = (id: string) => getJSON<PaperDetail>("/api/papers/" + q(id));
-export const importPaper = (file: File) => upload<PaperSummary>("/api/papers", file);
+export const importPaper = (file: File) => upload<PaperRecord>("/api/papers", file);
 
 export const routes = () => getJSON<RouteOption[]>("/api/routes");
-export const benchmark = () => getJSON<BenchmarkRecord[]>("/api/benchmark");
-export const buildPlan = (req: PlanRequest) => postJSON<PlanDraft>("/api/plans", req);
+export const buildPlan = (req: PlanRequest) => postJSON<DraftResponse>("/api/plans", req);
 export const approvePlan = (runId: string, displayedDigest: string) =>
-  postJSON<ApproveResult>("/api/plans/" + q(runId) + "/approve", { displayedDigest });
+  postJSON<RunState>("/api/plans/" + q(runId) + "/approve", { displayedDigest });
 
 export const review = (paperId: string) => getJSON<WireSnapshot>("/api/review?paper=" + q(paperId));
 export const respond = (req: Omit<ResponseRequest, "requestId">) =>
-  postJSON<WireSnapshot>("/api/review/responses", { requestId: newRequestId(), ...req });
-export const rerun = (req: RerunRequest) => postJSON<PlanDraft>("/api/review/rerun", req);
+  postJSON<SavedResponse>("/api/review/responses", { requestId: newRequestId(), ...req });
+export const rerun = (req: RerunRequest) => postJSON<DraftResponse>("/api/review/rerun", req);
 
-export const preview = (paperId: string) => postJSON<Preview>("/api/changeset/preview", { paper: paperId });
+export const preview = (req: PreviewRequest) => postJSON<Preview>("/api/changeset/preview", req);
 export const confirm = (previewId: string, digest: string, decision: "yes" | "no") =>
   postJSON<ConfirmResult>("/api/changeset/confirm", { previewId, digest, decision });
 

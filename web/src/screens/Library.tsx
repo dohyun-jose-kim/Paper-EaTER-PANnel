@@ -1,23 +1,24 @@
 import { useRef, useState } from "react";
 import * as ep from "../api/endpoints";
-import type { PaperSummary } from "../api/types";
+import type { PaperRecord } from "../api/types";
 import { go, href, shortId, useResource } from "../lib/hooks";
 
-export function stateText(p: Pick<PaperSummary, "state" | "reviewsWaiting" | "latestRun">): string {
-  switch (p.state) {
-    case "running":
-      return p.latestRun ? `Running ${p.latestRun.done}/${p.latestRun.planned}` : "Running";
-    case "review":
-      return `Review waiting ${p.reviewsWaiting}`;
-    default:
-      return p.state[0].toUpperCase() + p.state.slice(1);
-  }
+/** paperState derives one display state from the latest run and review counts. */
+export function paperState(p: Pick<PaperRecord, "latestRun" | "reviewCounts">): { key: string; text: string } {
+  const run = p.latestRun;
+  const open = p.reviewCounts?.unresolved ?? 0;
+  if (!run) return { key: "imported", text: "Imported" };
+  if (run.state === "draft") return { key: "planned", text: "Plan not approved" };
+  if (run.state === "finished")
+    return open ? { key: "review", text: `Review waiting ${open}` } : { key: "reviewed", text: "Review complete" };
+  if (run.state === "interrupted") return { key: "failed", text: "Run interrupted" };
+  return { key: "running", text: "Running" };
 }
 
 export function Library() {
   const list = useResource(ep.papers, [], ["paper", "run", "review", "changeset"]);
   const [query, setQuery] = useState("");
-  const shown = (list.data ?? []).filter((p) => (p.title + " " + p.filename).toLowerCase().includes(query.toLowerCase()));
+  const shown = (list.data ?? []).filter((p) => ((p.title ?? "") + " " + p.filename).toLowerCase().includes(query.toLowerCase()));
   return (
     <>
       <div className="heading">
@@ -47,22 +48,25 @@ export function Library() {
             </tr>
           </thead>
           <tbody>
-            {shown.map((p) => (
-              <tr key={p.id}>
+            {shown.map((p) => {
+              const st = paperState(p);
+              return (
+              <tr key={p.digest}>
                 <td>
                   <span className="mono meta">
-                    {shortId(p.id)} · {p.filename}
+                    {shortId(p.digest)} · {p.filename}
                   </span>
-                  <a className="title-link" href={href({ screen: "paper", id: p.id, tab: p.state === "review" ? "review" : "plan" })}>
+                  <a className="title-link" href={href({ screen: "paper", id: p.digest, tab: st.key === "review" || st.key === "reviewed" ? "review" : "plan" })}>
                     {p.title || p.filename}
                   </a>
                 </td>
                 <td>
-                  <span className={"status " + p.state}>{stateText(p)}</span>
+                  <span className={"status " + st.key}>{st.text}</span>
                 </td>
                 <td className="num mono">{p.pages}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -80,7 +84,7 @@ export function Import() {
     setBusy(`Importing ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`);
     try {
       const p = await ep.importPaper(file);
-      go({ screen: "paper", id: p.id, tab: "plan" });
+      go({ screen: "paper", id: p.digest, tab: "plan" });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Import failed.");
     } finally {

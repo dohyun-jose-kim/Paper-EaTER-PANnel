@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { stopStream, useConnection, useEvents } from "../api/events";
-import type { Lifecycle, Question } from "../api/types";
+import type { Lifecycle, Notice, Question } from "../api/types";
 import { clock } from "../lib/hooks";
 
 const phaseLabel: Record<string, string> = {
@@ -20,6 +20,8 @@ export function TopBar() {
   const [question, setQuestion] = useState<Question | null>(null);
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<Notice[]>([]);
+  const loadNotices = () => void ep.notices().then(setPending, () => {});
   const connection = useConnection();
   const dialog = useRef<HTMLDialogElement>(null);
   const prevForce = useRef(false);
@@ -42,7 +44,9 @@ export function TopBar() {
 
   useEffect(() => {
     ep.lifecycle().then(apply, () => {});
+    loadNotices();
   }, []);
+  useEvents(["warning", "resync"], loadNotices);
   useEvents(["lifecycle", "ask", "asked"], (ev) => {
     if (ev.event === "lifecycle") apply(ev.data as Lifecycle);
     if (ev.event === "ask") {
@@ -139,6 +143,14 @@ export function TopBar() {
       {state?.background && state.phase !== "stopped" && (
         <p className="strip">Processing continues in the background. You can close this tab.</p>
       )}
+      {pending.map((n) => (
+        <p key={n.id} className="strip attention" role="status">
+          {n.warning}{" "}
+          <button type="button" onClick={() => void ep.ackNotice(n.id).then(loadNotices, () => {})}>
+            I understand
+          </button>
+        </p>
+      ))}
       {notice && (
         <p className="strip error" role="alert">
           {notice}{" "}

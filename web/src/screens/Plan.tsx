@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
-import type { BenchmarkRecord, CallKind, KindPlan, PaperDetail, PlanDraft, RouteOption } from "../api/types";
+import type { CallKind, DraftResponse, MethodChoice, PaperDetail, PlanBenchmark, RouteOption } from "../api/types";
 import { percent, seconds, useResource } from "../lib/hooks";
 
 const VOTERS = [1, 3, 5]; // Confirmed: per-kind voter count is 1, 3 or 5
@@ -13,20 +13,23 @@ const KINDS: { kind: CallKind; label: string; note: string }[] = [
   { kind: "whole-paper", label: "Whole-paper calls", note: "one call per paper" },
 ];
 
-/** Drafts made elsewhere (for example a rerun from Review) wait here for approval. */
-export const pendingDrafts = new Map<string, PlanDraft>();
+/** A rerun requested in Review waits here until the user configures and builds it. */
+export const pendingReruns = new Map<string, { run: string; items: string[]; pages: number[] }>();
 
-type Form = Record<CallKind, { on: boolean; routes: string[]; repeats: number }>;
+type KindForm = { on: boolean; routes: string[]; repeats: number };
+type Form = Record<CallKind, KindForm>;
 const empty = (): Form => ({ page: { on: false, routes: [], repeats: 1 }, "whole-paper": { on: false, routes: [], repeats: 1 } });
 
 export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved: () => void }) {
   const routes = useResource(ep.routes, [], []);
   const [form, setForm] = useState<Form>(empty);
-  const [draft, setDraft] = useState<PlanDraft | undefined>(() => pendingDrafts.get(paper.id));
+  const [draft, setDraft] = useState<DraftResponse>();
+  const [rerunOf, setRerunOf] = useState(() => pendingReruns.get(paper.digest));
+  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const running = paper.runs.find((r) => r.state === "running" || r.state === "queued");
+  const running = paper.runs.find((r) => !["draft", "finished", "interrupted"].includes(r.state));
   const set = (kind: CallKind, patch: Partial<Form[CallKind]>) => {
     setDraft(undefined);
     setForm((f) => ({ ...f, [kind]: { ...f[kind], ...patch } }));
@@ -40,9 +43,21 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
     setError("");
     setBusy(true);
     try {
-      const kinds: Partial<Record<CallKind, KindPlan>> = {};
-      for (const { kind } of chosen) kinds[kind] = { routes: form[kind].routes, repeats: form[kind].repeats };
-      setDraft(await ep.buildPlan({ paper: paper.id, kinds }));
+      const byCli = new Map((routes.data ?? []).map((r) => [r.cli, r]));
+      const kinds: Partial<Record<CallKind, MethodChoice>> = {};
+      for (const { kind } of chosen)
+        kinds[kind] = {
+          repeats: form[kind].repeats,
+          routes: form[kind].routes.map((cli) => {
+            const r = byCli.get(cli)!;
+            return { cli: r.cli, model: r.model, effort: r.effort, accountConfirmed: !!confirmed[cli] };
+          }),
+        };
+      setDraft(
+        rerunOf
+          ? await ep.rerun({ paper: paper.digest, run: rerunOf.run, items: rerunOf.items, kinds })
+          : await ep.buildPlan({ paper: paper.digest, kinds }),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not build the plan.");
     } finally {
@@ -56,7 +71,8 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
     setBusy(true);
     try {
       await ep.approvePlan(draft.runId, draft.digest);
-      pendingDrafts.delete(paper.id);
+      pendingReruns.delete(paper.digest);
+      setRerunOf(undefined);
       setDraft(undefined);
       onApproved();
     } catch (e) {
@@ -78,18 +94,31 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
         {running && (
           <>
             <h2>Run in progress</h2>
-            <p className="mono">
-              {running.done} of {running.planned} calls done
+            <p>
+              Run <span className="mono">{running.runId.slice(-8)}</span> is {running.state}. Progress is shown in the header.
             </p>
-            <progress max={Math.max(1, running.planned)} value={running.done} aria-label="Completed calls" />
             <hr />
           </>
         )}
-        {draft && pendingDrafts.has(paper.id) ? (
-          <h2>Rerun draft</h2>
-        ) : (
+        {(
           <>
-            <h2>Execution plan</h2>
+            <h2>{rerunOf ? "Rerun plan" : "Execution plan"}</h2>
+            {rerunOf && (
+              <p className="notice">
+                Rerun of page{rerunOf.pages.length > 1 ? "s" : ""} <span className="mono">{rerunOf.pages.join(", ")}</span> from run{" "}
+                <span className="mono">{rerunOf.run.slice(-8)}</span>. The result is a separate cohort; it does not vote with the earlier run.{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    pendingReruns.delete(paper.digest);
+                    setRerunOf(undefined);
+                    setDraft(undefined);
+                  }}
+                >
+                  Cancel rerun
+                </button>
+              </p>
+            )}
             <p className="muted">Choose one or both call kinds. Each kind votes separately. Voters per kind = routes × repeats and must be 1, 3 or 5.</p>
             {routes.error && <p className="notice error">{routes.error.message}</p>}
             {KINDS.map(({ kind, label, note }) => (
@@ -104,6 +133,11 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
                     value={form[kind]}
                     voters={voters(kind)}
                     onRoutes={(r) => set(kind, { routes: r })}
+                    confirmed={confirmed}
+                    onConfirm={(cli, on) => {
+                      setDraft(undefined);
+                      setConfirmed((c) => ({ ...c, [cli]: on }));
+                    }}
                     onRepeats={(n) => set(kind, { repeats: n })}
                   />
                 )}
@@ -141,6 +175,8 @@ function RouteChoice(props: {
   voters: number;
   onRoutes: (r: string[]) => void;
   onRepeats: (n: number) => void;
+  confirmed: Record<string, boolean>;
+  onConfirm: (cli: string, on: boolean) => void;
 }) {
   const { options, value } = props;
   if (!options.length) return <p className="muted">No CLI routes are available.</p>;
@@ -152,24 +188,36 @@ function RouteChoice(props: {
             <th scope="col">Route</th>
             <th scope="col">Model</th>
             <th scope="col">State</th>
+            <th scope="col">Account</th>
           </tr>
         </thead>
         <tbody>
           {options.map((o) => (
-            <tr key={o.id}>
+            <tr key={o.cli}>
               <td>
                 <label>
                   <input
                     type="checkbox"
                     disabled={!o.available}
-                    checked={value.routes.includes(o.id)}
-                    onChange={(e) => props.onRoutes(e.target.checked ? [...value.routes, o.id] : value.routes.filter((r) => r !== o.id))}
+                    checked={value.routes.includes(o.cli)}
+                    onChange={(e) => props.onRoutes(e.target.checked ? [...value.routes, o.cli] : value.routes.filter((r) => r !== o.cli))}
                   />{" "}
                   {o.cli}
                 </label>
               </td>
-              <td className="mono">{o.model}</td>
+              <td className="mono">
+                {o.model}
+                {o.effort ? " · " + o.effort : ""}
+              </td>
               <td className={o.available ? "" : "muted"}>{o.available ? "Available" : o.reason || "Unavailable"}</td>
+              <td>
+                {value.routes.includes(o.cli) && (
+                  <label>
+                    <input type="checkbox" checked={!!props.confirmed[o.cli]} onChange={(e) => props.onConfirm(o.cli, e.target.checked)} /> I confirm the
+                    signed-in account
+                  </label>
+                )}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -187,7 +235,7 @@ function RouteChoice(props: {
   );
 }
 
-function Draft({ draft }: { draft: PlanDraft }) {
+function Draft({ draft }: { draft: DraftResponse }) {
   return (
     <>
       <table>
@@ -202,9 +250,13 @@ function Draft({ draft }: { draft: PlanDraft }) {
         </thead>
         <tbody>
           {draft.calls.map((c) => (
-            <tr key={c.kind + c.route}>
+            <tr key={c.kind + c.cli + c.model}>
               <td>{c.kind}</td>
-              <td className="mono">{c.route}</td>
+              <td className="mono">
+                {c.cli} · {c.model}
+                {c.effort ? " · " + c.effort : ""}
+                <small className="meta"> {c.accountVersion}</small>
+              </td>
               <td className="num mono">{c.count}</td>
             </tr>
           ))}
@@ -226,7 +278,7 @@ function Draft({ draft }: { draft: PlanDraft }) {
   );
 }
 
-export function Benchmarks({ records }: { records: BenchmarkRecord[] }) {
+export function Benchmarks({ records }: { records: PlanBenchmark[] }) {
   if (!records.length) return <p className="muted">No benchmark records yet for these routes.</p>;
   return (
     <table>
@@ -253,14 +305,14 @@ export function Benchmarks({ records }: { records: BenchmarkRecord[] }) {
       </thead>
       <tbody>
         {records.map((b) => (
-          <tr key={b.call_kind + b.cli + b.model}>
-            <td>{b.call_kind}</td>
+          <tr key={b.kind + b.cli + b.model}>
+            <td>{b.kind}</td>
             <td className="mono">
               {b.cli} · {b.model}
             </td>
-            <td className="num mono">{b.call_count}</td>
-            <td className="num mono">{seconds(b.wall_ms_p50)}</td>
-            <td className="num mono">{seconds(b.wall_ms_p90)}</td>
+            <td className="num mono">{b.callCount}</td>
+            <td className="num mono">{seconds(b.wallMsP50)}</td>
+            <td className="num mono">{seconds(b.wallMsP90)}</td>
             <td className="num mono">{percent(b.agreement)}</td>
             <td className="num mono">{percent(b.accuracy)}</td>
           </tr>

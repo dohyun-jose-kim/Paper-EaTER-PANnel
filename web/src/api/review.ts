@@ -1,6 +1,6 @@
 // Projects the backend review snapshot into the review queue. The backend owns
 // every vote calculation; this file only joins records for display.
-import type { Box, WireCandidate, WireGroup, WireResponse, WireSnapshot } from "./types";
+import type { Box, ResponseRequest, WireCandidate, WireGroup, WireSnapshot } from "./types";
 
 export type CandidateView = { id: string; text: string; kind: string; votes: number; callIds: string[]; bbox?: Box };
 export type ItemView = {
@@ -16,7 +16,8 @@ export type ItemView = {
   minority: CandidateView[];
   pair?: { a: CandidateView | undefined; b: CandidateView | undefined; metric: string };
   callId?: string;
-  response?: WireResponse;
+  response?: ResponseRequest;
+  resolved: boolean;
   comparison?: { callKind: string; candidates: CandidateView[] };
 };
 export type ReviewModel = {
@@ -39,8 +40,8 @@ function view(id: string, votes: number, callIds: string[], byId: Map<string, Wi
 }
 
 export function toReviewModel(s: WireSnapshot): ReviewModel {
-  const responses = new Map<string, WireResponse>();
-  for (const r of s.responses ?? []) responses.set(r.item, r); // last response wins
+  const responses = s.responses ?? {};
+  const states = s.itemStates ?? {};
   const model: ReviewModel = {
     paper: s.Paper,
     responseVersion: s.responseVersion ?? 0,
@@ -75,7 +76,8 @@ export function toReviewModel(s: WireSnapshot): ReviewModel {
           minority: (group?.Minority ?? []).map((g) => view(g.candidateIds[0], g.votes, g.callIds, byId)),
           pair: item.Pair ? { a: byText(item.Pair.A), b: byText(item.Pair.B), metric: item.Pair.Metric } : undefined,
           callId: item.CallID,
-          response: responses.get(item.ID),
+          response: responses[item.ID],
+          resolved: states[item.ID] === "resolved",
           comparison: page.Comparison && other ? { callKind: page.Comparison.CallKind, candidates: candidatesOf(other, byId) } : undefined,
         });
       }
@@ -90,18 +92,22 @@ export const kindLabel: Record<string, string> = {
   coverage: "Missing output",
 };
 
-export function responseLabel(r: WireResponse | undefined, item: ItemView): string {
+export function responseLabel(r: ResponseRequest | undefined, item: ItemView): string {
   if (!r) return "Open";
   switch (r.kind) {
     case "select":
-      return "Selected: " + (item.candidates.find((c) => c.id === r.candidate)?.text.slice(0, 40) ?? r.candidate);
+      return "Selected: " + (item.candidates.find((c) => c.id === r.candidate)?.text.slice(0, 40) ?? "candidate");
     case "edit":
       return "Edited";
-    case "judge":
+    case "judgment":
       return "Judged " + r.judgment;
     case "acknowledge-absence":
       return "Absence acknowledged";
+    case "approve-current":
+      return "Current text approved";
     case "unresolved":
       return "Left unresolved";
+    case "reject":
+      return "Rejected";
   }
 }
