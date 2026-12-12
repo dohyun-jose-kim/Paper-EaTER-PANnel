@@ -243,6 +243,18 @@ func (l *Lifecycle) Quit(choice, source string) error {
 	return nil
 }
 
+// CancelCall targets the item shown when the user opened the confirmation.
+func (l *Lifecycle) CancelCall(current string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	work, ok := l.work.(interface{ CancelCall(string) bool })
+	if l.phase != "" || !ok || !work.CancelCall(current) {
+		return false
+	}
+	l.changed()
+	return true
+}
+
 func (l *Lifecycle) Logout() {
 	l.mu.Lock()
 	defer l.mu.Unlock()

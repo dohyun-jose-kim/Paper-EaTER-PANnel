@@ -126,7 +126,7 @@ func Start(cfg Config) (*Server, error) {
 		mux.Handle("GET /api/lifecycle", s.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, lc.Snapshot())
 		})))
-		for _, route := range []string{"quit", "ask", "answer", "closing"} {
+		for _, route := range []string{"quit", "ask", "answer", "closing", "cancel-call"} {
 			mux.Handle("POST /api/"+route, s.guard(http.HandlerFunc(s.lifecycleCommand)))
 		}
 		go func() {
@@ -316,12 +316,18 @@ func (s *Server) lifecycleCommand(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	var in struct{ ID, Choice, Source string }
+	var in struct{ ID, Choice, Source, Current string }
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
 	switch r.URL.Path {
+	case "/api/cancel-call":
+		if !lc.CancelCall(in.Current) {
+			http.Error(w, "call is no longer cancellable", http.StatusConflict)
+			return
+		}
+		writeJSON(w, http.StatusOK, lc.Snapshot())
 	case "/api/ask":
 		writeJSON(w, http.StatusOK, lc.Ask(r.Context(), in.Source))
 	case "/api/answer":

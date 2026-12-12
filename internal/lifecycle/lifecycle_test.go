@@ -177,3 +177,18 @@ func TestPresence(t *testing.T) {
 		}
 	})
 }
+
+func TestCancelDisplayedCall(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		l := New(NewFakeRun(nil), nil)
+		time.Sleep(3*time.Second + 9*time.Nanosecond)
+		current := l.Snapshot().Current
+		if !l.CancelCall(current) || l.CancelCall(current) {
+			t.Fatal("expected only the displayed call to be cancelled")
+		}
+		s := l.Snapshot()
+		if s.Done != 1 || s.ReviewsWaiting != 0 || s.Current == current || s.ElapsedS >= 4 {
+			t.Fatal(s)
+		}
+	})
+}
