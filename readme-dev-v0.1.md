@@ -193,6 +193,7 @@ A [technical refinement draft](docs/design-status.md#technical-refinement-draft-
 The following design documents are drafts for user review:
 
 - [Design status](docs/design-status.md): established direction, evidence and limitations, provisional design, candidates, and deferred proposals.
+- [Design language](docs/design-language.md): visual rules for every screen (arXiv + sourcehut direction, no generated look).
 - [User choices and remaining design decisions](docs/open-design.md): intended user controls and behavior, unresolved details, and information needed to decide.
 
 Reusable design tool: [System diagram prompt](docs/tools/diagram-design-prompt.md), with the V2.2 palette, connector-routing conventions, responsibility separation, and communication guidance for other projects.

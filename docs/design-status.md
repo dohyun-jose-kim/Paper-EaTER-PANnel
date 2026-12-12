@@ -134,6 +134,12 @@ Prototype observations (the decision prototype from commit `d8777a9`, removed on
 | User hands-on | Most paths worked; not every path was checked. Cosmetic: the popover position shifts with the width of the menu bar text. |
 | Logout path | Unverified: not executed. |
 
+### Screen direction (H-04) — 2026-12-12
+
+- Confirmed: paper-centric navigation (Library → paper → Plan · Review · Confirm · Result).
+- Confirmed: the visual direction mixes the arXiv listing pages and sourcehut and removes the generated "AI look". The rules are in [design-language.md](design-language.md) (LLM-Proposed values).
+- Open: the review layout (3-pane, drawer or single card). A static draft with all three exists on the local branch `screens-draft`; it predates the design language and must be restyled.
+
 ### H-05 first long-call notice — 2026-12-12
 
 Confirmed: the first long-call notice appears when one call has run for **120 s**. Basis: about twice the longest usable page call in EV-07 (58.8 s, agy). The per-account daily limit remains Unresolved.
