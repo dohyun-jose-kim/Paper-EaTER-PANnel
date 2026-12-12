@@ -139,6 +139,7 @@ Status: implementation on branch `implementation-v-1-2` (merged from `launcher-i
 - **LLM-Proposed values:** slow-stop threshold 10 s, logout bound 5 s, tab grace 5 s, long-call notice 120 s (Confirmed by the user on 2026-12-12, H-05).
 - **Verified (2026-12-12):** `go vet`, `go test ./... -race`, the Chrome close test, `govulncheck` (no vulnerabilities), a warning-free Swift 6 build, and the launcher check (cancel and background keep the app; tab-closed after 5.0 s; stop ends backend and launcher). The user tried the app hands-on.
 - **Unverified:** logout, restart and shutdown; notification actions in a signed app; the native Force quit alert (the fake stop finishes in 2 s); signing and notarization. At the time of launcher integration, only the development fake supplied work.
+- **Published:** progress comment on issue #9 (2026-12-12): https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/9#issuecomment-7652590101
 - **Known gaps:** the three H-01 near-match judgments (`same`) exist only in this record; no product path writes them to the judgment log yet. `prototypes/quit-spine/` was removed on 2026-12-12 at the user's request; recover it from Git history (`d8777a9`).
 
 #### Scheduler implementation
