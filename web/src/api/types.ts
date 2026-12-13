@@ -13,7 +13,8 @@ export type Lifecycle = {
   current: string;
   elapsedS: number;
   callElapsedS: number;
-  reviewsWaiting: number;
+  reviewsWaiting: number; // open review items across papers
+  callsWaiting: number;
   longCall: boolean;
   background: boolean;
   forceAvailable: boolean;

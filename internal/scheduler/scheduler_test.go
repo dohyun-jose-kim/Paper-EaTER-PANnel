@@ -217,8 +217,16 @@ func TestTiming(t *testing.T) {
 			if got := f.one(t, "SELECT schema||'/'||outcome FROM call_timings"); got != "call-timing/v1/"+tc.outcome {
 				t.Fatal(got)
 			}
-			if tc.outcome == "usable" && (f.Snapshot().ReviewsWaiting != 1 || f.one(t, "SELECT exit_code FROM call_timings") != "3") {
+			if tc.outcome == "usable" && (f.Snapshot().CallsWaiting != 1 || f.one(t, "SELECT exit_code FROM call_timings") != "3") {
 				t.Fatal(f.Snapshot())
+			}
+			// The run clock stops at the last finished call (defect F5).
+			if tc.outcome == "usable" {
+				first := f.Snapshot().ElapsedS
+				time.Sleep(30 * time.Millisecond)
+				if p := f.Snapshot(); p.Phase != "waiting" || p.ElapsedS != first || first <= 0 {
+					t.Fatal(p, first)
+				}
 			}
 		})
 	}
@@ -346,10 +354,10 @@ func TestExplicitContinuation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer reopened.Close()
-	if reopened.Snapshot().ReviewsWaiting != 1 {
+	if reopened.Snapshot().CallsWaiting != 1 {
 		t.Fatal("lost pending review")
 	}
-	if err := reopened.ReviewResolved(t.Context(), "call-1"); err != nil || reopened.Snapshot().ReviewsWaiting != 0 {
+	if err := reopened.ReviewResolved(t.Context(), "call-1"); err != nil || reopened.Snapshot().CallsWaiting != 0 {
 		t.Fatal("review projection", err)
 	}
 }

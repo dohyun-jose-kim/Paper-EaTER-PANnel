@@ -17,13 +17,17 @@ const (
 )
 
 type Progress struct {
-	Phase          string  `json:"phase"`
-	Done           int     `json:"done"`
-	Planned        int     `json:"planned"`
-	Current        string  `json:"current"`
-	ElapsedS       float64 `json:"elapsedS"`
-	CallElapsedS   float64 `json:"callElapsedS"`
-	ReviewsWaiting int     `json:"reviewsWaiting"`
+	Phase        string  `json:"phase"`
+	Done         int     `json:"done"`
+	Planned      int     `json:"planned"`
+	Current      string  `json:"current"`
+	ElapsedS     float64 `json:"elapsedS"`
+	CallElapsedS float64 `json:"callElapsedS"`
+	// ReviewsWaiting counts unresolved review items across papers: the unit
+	// the user answers. CallsWaiting counts usable calls whose results still
+	// wait for review; the scheduler uses it to release calls.
+	ReviewsWaiting int `json:"reviewsWaiting"`
+	CallsWaiting   int `json:"callsWaiting"`
 }
 
 // Work methods are safe to call concurrently. StopOrderly stops dispatch,

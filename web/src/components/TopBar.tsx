@@ -112,7 +112,8 @@ export function TopBar() {
 
   const active = state?.phase === "processing" && state.current;
   const calls = state && state.planned ? `${state.done} of ${state.planned} calls done` : "No active run";
-  const reviews = state ? `${state.reviewsWaiting} ${state.reviewsWaiting === 1 ? "review" : "reviews"} waiting` : "";
+  // Review items, the unit the paper header and Review tab also count.
+  const reviews = state ? `${state.reviewsWaiting} review ${state.reviewsWaiting === 1 ? "item" : "items"} waiting` : "";
 
   return (
     <header>

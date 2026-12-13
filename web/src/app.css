@@ -32,7 +32,7 @@ small, .meta, .muted { font-size: 13px; color: var(--muted) }
 
 /* Controls */
 button, .button, input, select, textarea { font: inherit; max-width: 100%; border: 1px solid var(--rule); border-radius: 0; padding: 4px 8px; color: var(--ink); background: white }
-button, .button { cursor: pointer; text-decoration: none; display: inline-block }
+button, .button { cursor: pointer; text-decoration: none; display: inline-block; white-space: nowrap }
 button:hover:enabled, .button:hover { border-color: var(--ink); text-decoration: none }
 button:disabled { cursor: default; color: var(--muted) }
 button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700 }
@@ -82,8 +82,9 @@ details { margin-top: var(--gap) }
 
 /* Tables (V2) */
 table { width: 100%; border-collapse: collapse; margin: 4px 0 8px }
-th, td { border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left; padding: var(--row) 8px; overflow-wrap: anywhere }
-th { font-size: 13px }
+th, td { border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left; padding: var(--row) 8px; overflow-wrap: break-word }
+th { font-size: 13px; white-space: nowrap }
+td.mono, td .mono, .candidate-text { overflow-wrap: anywhere }
 td:first-child, th:first-child { padding-left: 0 }
 .num { text-align: right }
 .title-link { display: block; font-weight: 700; font-size: 16px; line-height: 1.35; margin: 2px 0 }

@@ -286,6 +286,13 @@ func (s *Server) refreshWaiting(paper string) {
 		log.Printf("refresh review waiting: %v", e)
 		return
 	}
+	open := 0
+	for _, state := range snap.ItemStates {
+		if state == "unresolved" {
+			open++
+		}
+	}
+	s.cfg.Loop.Scheduler.SetOpenItems(paper, open)
 	pending := map[string]bool{}
 	for _, run := range snap.Runs {
 		for _, pg := range run.Pages {

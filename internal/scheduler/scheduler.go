@@ -50,7 +50,8 @@ type Scheduler struct {
 	stopped, forced bool
 	failure         error
 	progress        lifecycle.Progress
-	since           time.Time
+	since, until    time.Time
+	openItems       map[string]int // unresolved review items by paper, from the API
 }
 
 var _ lifecycle.Work = (*Scheduler)(nil)
@@ -102,7 +103,7 @@ func Open(db *sqlite.DB, cfg Config) (*Scheduler, error) {
 		})
 	}
 	if err == nil {
-		err = db.Reader().QueryRow("SELECT count(*) FROM jobs WHERE review_waiting=1").Scan(&s.progress.ReviewsWaiting)
+		err = db.Reader().QueryRow("SELECT count(*) FROM jobs WHERE review_waiting=1").Scan(&s.progress.CallsWaiting)
 	}
 	if err != nil {
 		lock.Close()
@@ -167,8 +168,10 @@ func (s *Scheduler) Enqueue(ctx context.Context, planPath, approvalPath string) 
 }
 
 func (s *Scheduler) schedule(run string, r records, calls []Call) {
-	if s.since.IsZero() {
-		s.since = time.Now()
+	// The run clock starts when work arrives while nothing is queued or
+	// running, and stops when the last call finishes (defect F5).
+	if s.since.IsZero() || len(s.queue)+len(s.active) == 0 {
+		s.since, s.until = time.Now(), time.Time{}
 	}
 	for _, c := range calls {
 		s.queue = append(s.queue, job{r, run, c})
@@ -324,12 +327,15 @@ func (s *Scheduler) run(a *attempt) {
 	} else {
 		s.progress.Done++
 		if outcome == cli.OutcomeUsable {
-			s.progress.ReviewsWaiting++
+			s.progress.CallsWaiting++
 		}
 	}
 	delete(s.active, c.ID)
 	a.cancel()
 	s.dispatch()
+	if len(s.queue)+len(s.active) == 0 {
+		s.until = time.Now()
+	}
 	publish := s.committed
 	s.mu.Unlock()
 	if err == nil && publish != nil {
@@ -342,7 +348,10 @@ func (s *Scheduler) Snapshot() lifecycle.Progress {
 	defer s.mu.Unlock()
 	p := s.progress
 	p.Phase = "idle"
-	if p.ReviewsWaiting > 0 {
+	for _, n := range s.openItems {
+		p.ReviewsWaiting += n
+	}
+	if p.CallsWaiting > 0 || p.ReviewsWaiting > 0 {
 		p.Phase = "waiting"
 	}
 	if len(s.queue)+len(s.active) > 0 {
@@ -360,7 +369,11 @@ func (s *Scheduler) Snapshot() lifecycle.Progress {
 		p.CallElapsedS = time.Since(first).Seconds()
 	}
 	if !s.since.IsZero() && p.Phase != "idle" {
-		p.ElapsedS = time.Since(s.since).Seconds()
+		end := time.Now()
+		if p.Phase != "processing" && !s.until.IsZero() {
+			end = s.until
+		}
+		p.ElapsedS = end.Sub(s.since).Seconds()
 	}
 	if s.stopped {
 		p.Phase = "stopped"
@@ -373,6 +386,17 @@ func (s *Scheduler) Snapshot() lifecycle.Progress {
 }
 
 // ReviewResolved clears the projection after the review service has saved its decision.
+// SetOpenItems records the unresolved review items of one paper for the
+// progress snapshot.
+func (s *Scheduler) SetOpenItems(paper string, n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.openItems == nil {
+		s.openItems = map[string]int{}
+	}
+	s.openItems[paper] = n
+}
+
 func (s *Scheduler) ReviewResolved(ctx context.Context, id string) error {
 	return s.setWaiting(ctx, id, false)
 }
@@ -396,9 +420,9 @@ func (s *Scheduler) setWaiting(ctx context.Context, id string, wait bool) error 
 	})
 	if err == nil {
 		if wait {
-			s.progress.ReviewsWaiting += int(n)
+			s.progress.CallsWaiting += int(n)
 		} else {
-			s.progress.ReviewsWaiting -= int(n)
+			s.progress.CallsWaiting -= int(n)
 		}
 	}
 	return err

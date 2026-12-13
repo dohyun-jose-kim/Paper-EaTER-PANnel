@@ -295,8 +295,13 @@ func TestLoopIntegration(t *testing.T) {
 	if !bases["selected"] || !bases["query1-fallback"] || !bases["majority-fallback"] {
 		t.Fatal(bases)
 	}
-	if n := sched.Snapshot().ReviewsWaiting; n != 3 {
+	if n := sched.Snapshot().CallsWaiting; n != 3 {
 		t.Fatalf("released calls with remaining items: %d", n)
+	}
+	var mid PaperDetail
+	h.send(h.request("GET", "/api/papers/"+p.Digest, "", nil), 200, &mid)
+	if n := sched.Snapshot().ReviewsWaiting; n == 0 || n != mid.ReviewCounts["unresolved"] {
+		t.Fatalf("progress items %d, paper unresolved %d", n, mid.ReviewCounts["unresolved"])
 	}
 	edit := "Edited"
 	respond(first.ID, "edit", "", "", &edit)
@@ -313,8 +318,12 @@ func TestLoopIntegration(t *testing.T) {
 		t.Fatal(v)
 	}
 	respond(pages[2].Items[0].ID, "acknowledge-absence", "", "", nil)
-	if n := sched.Snapshot().ReviewsWaiting; n != 0 {
+	if n := sched.Snapshot().CallsWaiting; n != 0 {
 		t.Fatalf("still waiting: %d", n)
+	}
+	// Progress reports open review items, the same unit as the paper counts.
+	if p := sched.Snapshot(); p.ReviewsWaiting != 0 {
+		t.Fatalf("open items after answering all: %d", p.ReviewsWaiting)
 	}
 	complete := preview()
 	h.command("/api/changeset/confirm", ConfirmRequest{complete, ""}, 400, nil)

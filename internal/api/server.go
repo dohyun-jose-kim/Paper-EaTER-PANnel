@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -129,6 +130,7 @@ func Start(cfg Config) (*Server, error) {
 	if cfg.Loop != nil {
 		s.loopRoutes(mux)
 		cfg.Loop.Scheduler.SetResultPublisher(s.resultCommitted)
+		go s.refreshAllWaiting()
 	} else {
 		mux.Handle("GET /api/review", s.guard(http.HandlerFunc(s.review)))
 	}
@@ -536,6 +538,23 @@ func (s *Server) benchmark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, rows)
+}
+
+// refreshAllWaiting counts open review items of every paper at startup, so
+// progress reports items before any new result arrives.
+func (s *Server) refreshAllWaiting() {
+	dirs, err := os.ReadDir(s.cfg.Root)
+	if err != nil {
+		log.Printf("refresh review waiting: %v", err)
+		return
+	}
+	for _, dir := range dirs {
+		if dir.IsDir() && digestID(dir.Name()) {
+			unlock := s.cfg.Loop.Scheduler.LockPaper(dir.Name())
+			s.refreshWaiting(dir.Name())
+			unlock()
+		}
+	}
 }
 
 func (s *Server) resultCommitted(p, run string) {
