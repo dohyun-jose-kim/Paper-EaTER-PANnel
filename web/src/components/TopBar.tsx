@@ -1,0 +1,186 @@
+// Header strip: product name, Library link, global run status and Quit.
+// The quit behavior is ported from the development shell (internal/api/web).
+import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../api/client";
+import * as ep from "../api/endpoints";
+import { stopStream, useConnection, useEvents } from "../api/events";
+import type { Lifecycle, Notice, Question } from "../api/types";
+import { clock } from "../lib/hooks";
+
+const phaseLabel: Record<string, string> = {
+  idle: "Idle",
+  processing: "Processing",
+  waiting: "Waiting for your review",
+  stopping: "Stopping…",
+  stopped: "Stopped — you can close this tab",
+};
+
+export function TopBar() {
+  const [state, setState] = useState<Lifecycle>();
+  const [question, setQuestion] = useState<Question | null>(null);
+  const [open, setOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<Notice[]>([]);
+  const loadNotices = () => void ep.notices().then(setPending, () => {});
+  const connection = useConnection();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const prevForce = useRef(false);
+  const stateRef = useRef<Lifecycle>(undefined);
+  stateRef.current = state;
+
+  const apply = (s: Lifecycle) => {
+    setState(s);
+    if (s.ask) {
+      setQuestion(s.ask);
+      setOpen(true);
+    } else if (s.phase === "stopped") {
+      setQuestion(null);
+      setOpen(false);
+    }
+    if (s.forceAvailable && !prevForce.current) setOpen(true);
+    prevForce.current = s.forceAvailable;
+    if (s.phase === "stopped") stopStream();
+  };
+
+  useEffect(() => {
+    ep.lifecycle().then(apply, () => {});
+    loadNotices();
+  }, []);
+  useEvents(["warning", "resync"], loadNotices);
+  useEvents(["lifecycle", "ask", "asked"], (ev) => {
+    if (ev.event === "lifecycle") apply(ev.data as Lifecycle);
+    if (ev.event === "ask") {
+      setQuestion(ev.data as Question);
+      setOpen(true);
+    }
+    if (ev.event === "asked") {
+      const id = (ev.data as Question).id;
+      setQuestion((q) => {
+        if (q?.id === id) setOpen(false);
+        return q?.id === id ? null : q;
+      });
+    }
+  });
+
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  useEffect(() => {
+    const before = (e: BeforeUnloadEvent) => {
+      const s = stateRef.current;
+      if (s && !s.background && ["processing", "waiting", "stopping"].includes(s.phase)) e.preventDefault();
+    };
+    const hide = () => void ep.closing().catch(() => {});
+    addEventListener("beforeunload", before);
+    addEventListener("pagehide", hide);
+    return () => {
+      removeEventListener("beforeunload", before);
+      removeEventListener("pagehide", hide);
+    };
+  }, []);
+
+  const choose = async (choice: string) => {
+    const answering = question;
+    try {
+      if (answering) await ep.answer(answering.id, choice);
+      else await ep.quit(choice);
+      setQuestion(null);
+      setOpen(false);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not reach the backend.");
+    }
+  };
+
+  const onQuit = () => {
+    if (state?.phase === "idle") void choose("stop");
+    else setOpen(true);
+  };
+
+  const onCancelCall = async () => {
+    const current = state?.current;
+    if (!current || !confirm(`Cancel the current call for ${current}?`)) return;
+    try {
+      await ep.cancelCall(current);
+    } catch (e) {
+      setNotice(e instanceof ApiError && e.conflict ? "This call is no longer cancellable." : "Could not cancel the current call.");
+    }
+  };
+
+  const active = state?.phase === "processing" && state.current;
+  const calls = state && state.planned ? `${state.done} of ${state.planned} calls done` : "No active run";
+  const reviews = state ? `${state.reviewsWaiting} ${state.reviewsWaiting === 1 ? "review" : "reviews"} waiting` : "";
+
+  return (
+    <header>
+      <div className="bar-inner">
+        <a className="brand" href="#/">
+          Paper-EaTER-PANnel
+        </a>
+        <a href="#/">Library</a>
+        <span className="spacer" />
+        <span className="mono" title={state ? phaseLabel[state.phase] : undefined}>
+          {calls}
+        </span>
+        {state && state.planned > 0 && <span className="mono">{clock(state.elapsedS)}</span>}
+        {reviews && <span className="mono">{reviews}</span>}
+        {active && (
+          <button type="button" onClick={onCancelCall}>
+            Cancel current call…
+          </button>
+        )}
+        {connection !== "connected" && <span>{connection === "stopped" ? "Backend stopped" : connection === "reconnecting" ? "Reconnecting…" : "Connecting…"}</span>}
+        <button type="button" onClick={onQuit} disabled={!state || state.phase === "stopped"}>
+          Quit…
+        </button>
+      </div>
+      {state?.longCall && (
+        <p className="strip attention">This call has run for {Math.floor(state.callElapsedS)} s. You decide whether to cancel it.</p>
+      )}
+      {state?.background && state.phase !== "stopped" && (
+        <p className="strip">Processing continues in the background. You can close this tab.</p>
+      )}
+      {pending.map((n) => (
+        <p key={n.id} className="strip attention" role="status">
+          {n.warning}{" "}
+          <button type="button" onClick={() => void ep.ackNotice(n.id).then(loadNotices, () => {})}>
+            I understand
+          </button>
+        </p>
+      ))}
+      {notice && (
+        <p className="strip error" role="alert">
+          {notice}{" "}
+          <button type="button" onClick={() => setNotice("")}>
+            Dismiss
+          </button>
+        </p>
+      )}
+      <dialog ref={dialog} aria-labelledby="quit-title" onCancel={(e) => e.preventDefault()}>
+        <h2 id="quit-title">{question ? "Quit requested from " + question.source : "Quit?"}</h2>
+        <p>
+          {calls}, {reviews}. Choose what happens to processing.
+        </p>
+        <div className="actions">
+          <button type="button" onClick={() => choose("stop")}>
+            Stop and quit
+          </button>
+          <button type="button" onClick={() => choose("background")}>
+            Keep running in background
+          </button>
+          <button type="button" onClick={() => choose("cancel")}>
+            Don’t quit
+          </button>
+          {state?.forceAvailable && (
+            <button type="button" className="danger" onClick={() => choose("force")}>
+              Force quit now
+            </button>
+          )}
+        </div>
+      </dialog>
+    </header>
+  );
+}
