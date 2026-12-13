@@ -4,7 +4,7 @@ Status: Confirmed requirements incorporated; remaining design work tracked.
 
 Updated: 2026-12-13.
 
-Project version: `v0.2.1`.
+Project version: `v1.2` (2026-12-13).
 
 ## Next-session handoff — 2026-12-13
 
@@ -14,9 +14,9 @@ Begin by showing these two links, then continue from here:
 - [Detailed review, override, and termination flow](diagrams/review-workflow.html)
 
 - **State:**
-  - branch `implementation-v-1-2` includes local Phase C work through `9d55385`
+  - branch `implementation-v-1-2` includes Phase C through `9d55385`, the profile implementation `4cb8be8` and the layer diagram `a67d8d3`; all are local and unpushed
   - the one-loop UI (backend routes and React frontend) is merged; see the [implementation record](design-status.md#one-loop-ui-implementation--2026-12-13)
-  - side branches `ui-backend`, `ui-frontend` and `screens-draft` are local
+  - `ui-backend`, `ui-frontend` and `big-pic-design` were merged and deleted on 2026-12-13. The local `design` branch (from `dev`) now holds the Peter Pan mascot v1.1 and the screen prototypes; `screens-draft` and the mascot backup were deleted after a byte check. See [mascot and design branch](design-status.md#user-profile-account--2026-12-13). `dev` receives the final PR later; `main` stays unchanged
 - **Phase C progress against the approved plan**
   1. ~~commit the bbox control-character fix~~ done (`c276522`)
   2. ~~fix F1 by calling `vote.ResolveOverride`~~ done (`33f9ec0`)
@@ -28,7 +28,8 @@ Begin by showing these two links, then continue from here:
   8. **C5 done.** The [Phase C record](design-status.md#one-loop-ui-implementation--2026-12-13) records both build checks. The release bundle omitted `Contents/Resources/fakecli` and `PEPDevFakeCLI`. Its manifest recorded `"dev": false`. The checker refused it with `not a dev build`.
   9. **C6 walk-through complete with a one-page extract and the fake Codex route.** The user observed both confirmation outcomes. See the [evidence and limits](design-status.md#c6-user-walk-through).
 - **Native launcher** — The user confirmed [two independently clickable notices](design-status.md#native-launcher-notices). The dev launcher now exposes both links. Native click-through remains a user acceptance check.
-- **Current checkpoint:** the user approved the [step 6 implementation package](#profile-implementation-approval). Steps 7–9 are implemented locally. Step 10 has automated evidence below and awaits the grouped user walk-through.
+- **Current checkpoint:** the user approved the [step 6 implementation package](#profile-implementation-approval). Steps 7–9 are implemented and committed locally (`4cb8be8`). Step 10 has automated evidence below. An isolated Chrome acceptance run found two defects; both are fixed (stale bibliography draft and Freeze creation, see [step 10 fixes](design-status.md#user-profile-account--2026-12-13)). Restart checks, AC-01-6 and the grouped user walk-through remain.
+- **Status overview:** [PDF path by layer](diagrams/pdf-path-by-layer.html). Built and fake-CLI verified: launch through Yes/No confirmation. Not built: Apply writes, renames and export.
 - **Constraints:**
   - provider calls and benchmark runs need new authorization
   - pushing needs approval per batch
@@ -59,9 +60,9 @@ Steps 1–4 of this post-commit sequence are complete through the launcher desig
 
 - **C6 findings addressed in the profile build.** The Plan tab accepts individual page numbers. The Chrome profile loop selected page 1 from the full fixture. The paper header uses “1 page” for one-page inputs.
 - **Pre-implementation replay.** The older Swift snapshot decoded only the review count. Its waiting title and detail produced the old display in the table. The profile build decodes both counts and links each applicable notice to its dashboard target.
-- **Confirmed design.** Each applicable notice opens its corresponding work. The three `waiting` snapshots below compare the current panel with the [confirmed messages](design-status.md#native-launcher-notices).
+- **Confirmed design.** Each applicable notice opens its corresponding work. The three `waiting` snapshots below compare the pre-profile panel with the [confirmed messages](design-status.md#native-launcher-notices).
 
-| Paused calls | Review items | Current title / review detail | Confirmed clickable messages |
+| Paused calls | Review items | Pre-profile title / review detail (replayed) | Confirmed clickable messages, as built |
 |---:|---:|---|---|
 | 3 | 0 | Waiting for your review / 0 review items waiting | 3 calls paused after a CLI change |
 | 0 | 1 | Waiting for your review / 1 review items waiting | 1 item waiting for your review |

@@ -422,6 +422,45 @@ A `same` judgment merges candidate groups. When the re-tallied group has a stric
 
 **Fixed defect F1 (2026-12-13, `33f9ec0`):** the first built preview also applied the query-1 and first-usable fallbacks to failed cohorts (usable outputs at most half of planned calls) and to undetermined cohorts (calls still running). This contradicted the Confirmed [failure boundary](../design-status.md#failure-boundary-for-the-override-route--2026-12-12): those cases require a user decision. The preview now calls `vote.ResolveOverride` and leaves those items unresolved with the reason. If every call lacks usable content, the preview records the item and reason in `unresolved`.
 
+### Profile routes (as built, 2026-12-13)
+
+These routes were added with the profile implementation (`4cb8be8`). Every scoped route needs the `X-Profile-Scope` header of the current profile choice. A switch rotates the scope. A request with a stale scope returns 409 "Choose the current profile again." A paper, entry or approval of another profile returns 404.
+
+| Method and path | Request and result |
+|---|---|
+| GET /api/profiles | Whether profiles are enabled, the profile list, the active profile and its scope. Unscoped. |
+| GET /api/profiles/settings?from={id} | Settings to show at setup: Global defaults without `from`, otherwise the named profile's current presets and limits. Unscoped. |
+| POST /api/profiles | Choose `{id}`, or create `{name, copyFrom, settings}`. Creation stores exactly the displayed `settings` (Freeze). `copyFrom` without `settings` returns 400. An open import batch blocks a switch. |
+| GET /api/settings | The active profile's presets and limits (`?from=` reads another profile for a copy). |
+| POST /api/settings | `{base, settings, apply, copyFrom}`. A decreased hard limit needs `apply` per CLI: `retroactive` or `reset`. A missing choice returns 400. A changed `base` returns 409. |
+| GET /api/usage | Per CLI: counted and possible calls in the current allowance period, warning state, provider quota hold and pending calls. |
+| POST /api/quota/attempt | `{cli, generation, call}`. Authorizes one trial call after a provider quota hold and wakes pending work. |
+| GET /api/catalog | Shared catalog papers. Each shows its effective title and journal for this profile, with the value source (PDF metadata, Global or This profile only) and revision. |
+| POST /api/catalog/link | `{paper, role, request}`. Links a catalog paper into this profile's library as a main paper or a supplement. Replays by request ID. |
+| POST /api/library/unlink | `{entry}`. Marks this profile's library entry unlinked. The entry record and the retained source stay. |
+| POST /api/bibliography | `{paper, field, scope, value, revision}`. Corrects `title` or `journal` for Global (`""`) or This profile. A stale base `revision` returns 409. |
+| GET /api/batch/status | The open import batch of this profile, if any. |
+| POST /api/batch/open | Multipart PDF files. Opens a batch review with one row per file. |
+| POST /api/batch/register | Registers every resolved row of the batch at once, with receipts. |
+| POST /api/batch/discard | Discards the batch selections and temporary input. |
+| GET /api/papers/{id}/approvals | Accepted execution approvals of this profile for the paper. |
+| GET /api/attention?kind=pauses or reviews | Targets `{profile, paper, count}` for paused calls or waiting review items, across profiles, for notice navigation. |
+
+### Command-line flags (as built, 2026-12-13)
+
+| Flag | Effect |
+|---|---|
+| `-data-root DIR` | Application data directory. |
+| `-dev-fake-cli DIR` | Use fake provider executables from `DIR` and the separate dev data root. |
+| `-browser chrome\|none` | Open Google Chrome, or print the launch URL. |
+| `-launcher` | Print launcher credentials on stdout without opening a browser. The macOS launcher uses it. |
+| `-benchmark-reference FILE` | Optional JSON reference transcripts by paper digest and page. |
+| `-migration-inventory` | Show the number of legacy papers and exit. |
+| `-migrate-owner NAME` | Migrate the stopped legacy workspace to the named profile. Needs the user's approval for real data. |
+| `-rollback-profile-migration` | Roll back an untouched migrated generation while the app is stopped. |
+
+The dev launcher accepts `--dev-data-root DIR` and passes it as `-data-root`. A release launcher ignores it.
+
 `-data-root` defaults to `~/Library/Application Support/Paper-EaTER-PANnel/`. Uploads stage under `tmp/`. The file service exposes only `papers/`. Each paper retains its source, frozen plans under `runs/`, and review events, payloads and previews under `review/`. The production operational database keeps its existing Application Support location. Each launch checks FileVault. An off period has one notice ID. Fetches and SSE warning hints leave it pending until the browser acknowledges it. An on result clears the issued marker.
 
 The macOS dev build (`build/macos/build-app.sh --dev`) packages `cmd/fakecli` at `Contents/Resources/fakecli/fakecli`. It sets `PEPDevFakeCLI` to true in Info.plist and writes `"dev": true` to the support manifest. When the key is true, the launcher passes `-dev-fake-cli <Resources/fakecli>` to the backend. `InstalledRoutes` falls back to the shared executable for all three providers. The default build omits the key and the fake executable. It records `"dev": false`. Both builds run the scheduler. The build script signs each bundled executable before it signs the app.

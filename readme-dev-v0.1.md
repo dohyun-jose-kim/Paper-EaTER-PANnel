@@ -1,10 +1,21 @@
 # Paper-EaTER-PANnel
 
-Project version: `v0.2.1`.
+Project version: `v1.2` (2026-12-13).
 
 Development README, revision 0.1. This revision identifies the document, not a software release.
 
-The [local profile implementation and acceptance record](docs/open-design.md#implementation-verification) lists the tested workflows and remaining user walk-through. Start a fresh workspace to try profiles. For a legacy workspace, inspect the inventory with `-migration-inventory` before choosing its owner. Real migration requires the user's approval.
+## Status at a glance — 2026-12-13
+
+![PDF path by layer](docs/diagrams/pdf-path-by-layer.svg)
+
+[Open the diagram page](docs/diagrams/pdf-path-by-layer.html). Built and verified with fake CLIs only: launch, profile choice, import, plan, approval, calls, review, preview and Yes/No confirmation. Yes records the approval only. Apply writes, renames and export are not built, so the user does not yet receive a final output. Real provider calls need separate authorization.
+
+- **Branch:** `implementation-v-1-2`. Local commits are not pushed.
+- **Current step:** step 10 acceptance of the user profiles. Restart checks, AC-01-6 and the user walk-through remain.
+- **Next session:** start from the [handoff](docs/open-design.md#next-session-handoff--2026-12-13).
+- **API and flags:** the [UI loop routes, profile routes and command-line flags](docs/system-design/local-runtime-spec.md#profile-routes-as-built-2026-12-13).
+
+The [local profile implementation and acceptance record](docs/open-design.md#implementation-verification) lists the tested workflows and remaining user walk-through.
 
 ## Purpose
 
@@ -32,7 +43,7 @@ Latest [review-policy answers](docs/design-status.md#review-policy-clarification
 
 ## Current stage
 
-The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). The approved [EV-01–EV-07 evidence run](docs/design-status.md#evidence-run-ev-01ev-07--2026-12-12) (52 provider calls on fixture papers) followed; every evidence gate is now Partially observed, not closed. The [quit route](docs/design-status.md#quit-route-and-spine-panel--2026-12-12) was decided after a throwaway prototype (commit `d8777a9`, since removed). The launcher and scheduler were integrated on 2026-12-12. On 2026-12-13 the [one-loop UI](docs/design-status.md#one-loop-ui-implementation--2026-12-13) was merged: upload, plan, approval, fake-CLI calls, review and Yes/No confirmation, with Apply writes excluded. The December 13 implementation handoff reports that the revised dev launcher check passed outside the sandbox. The user completed the [C6 walk-through](docs/design-status.md#c6-user-walk-through) with the fake Codex route and a one-page extract. The user confirmed [clickable native launcher notices](docs/design-status.md#native-launcher-notices) for CLI-change pauses and pending review. Implementation is pending. See the [handoff](docs/open-design.md#next-session-handoff--2026-12-13). "Account" means a [user profile](docs/design-status.md#user-profile-account--2026-12-13), planned after Phase C.
+The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). The approved [EV-01–EV-07 evidence run](docs/design-status.md#evidence-run-ev-01ev-07--2026-12-12) (52 provider calls on fixture papers) followed; every evidence gate is now Partially observed, not closed. The [quit route](docs/design-status.md#quit-route-and-spine-panel--2026-12-12) was decided after a throwaway prototype (commit `d8777a9`, since removed). The launcher and scheduler were integrated on 2026-12-12. On 2026-12-13 the [one-loop UI](docs/design-status.md#one-loop-ui-implementation--2026-12-13) was merged: upload, plan, approval, fake-CLI calls, review and Yes/No confirmation, with Apply writes excluded. The December 13 implementation handoff reports that the revised dev launcher check passed outside the sandbox. The user completed the [C6 walk-through](docs/design-status.md#c6-user-walk-through) with the fake Codex route and a one-page extract. The user confirmed [clickable native launcher notices](docs/design-status.md#native-launcher-notices) for CLI-change pauses and pending review; the launcher now shows both. "Account" means a [user profile](docs/design-status.md#user-profile-account--2026-12-13). Profile steps 7–9 (ownership and migration, batch import and bibliography, scheduler limits and quota holds) are implemented locally (`4cb8be8`). Step 10 acceptance is in progress. See the [handoff](docs/open-design.md#next-session-handoff--2026-12-13).
 
 ### Toolchain
 
@@ -60,7 +71,9 @@ go run ./cmd/paper-eater-pannel -dev-fake-cli .tmp/fake
 
 The backend opens Chrome at the launch URL. The product UI is at `/ui/`; `/` redirects there. Fake mode uses its own data root (`Paper-EaTER-PANnel-dev`).
 
-Build the ad-hoc signed dev app and run its fake-CLI and quit checks in a temporary home directory.
+With profiles, the browser first asks whose profile to use. Legacy single-root workspaces need migration: run `-migration-inventory` first. `-migrate-owner NAME` and `-rollback-profile-migration` act on a stopped app; real migration needs the user's approval. All flags are listed in the [runtime specification](docs/system-design/local-runtime-spec.md#command-line-flags-as-built-2026-12-13).
+
+Build the ad-hoc signed dev app and run its fake-CLI and quit checks in a temporary home directory. The dev launcher accepts `--dev-data-root DIR`.
 
 ```sh
 build/macos/build-app.sh --dev
@@ -227,6 +240,7 @@ A [technical refinement draft](docs/design-status.md#technical-refinement-draft-
 
 The following design documents are drafts for user review:
 
+- [PDF path by layer](docs/diagrams/pdf-path-by-layer.html): implementation snapshot of the layers and the built and missing stages (2026-12-13).
 - [Design status](docs/design-status.md): established direction, evidence and limitations, provisional design, candidates, and deferred proposals.
 - [Design language](docs/design-language.md): visual rules for every screen (arXiv + sourcehut direction, no generated look).
 - [User choices and remaining design decisions](docs/open-design.md): intended user controls and behavior, unresolved details, and information needed to decide.

@@ -4,7 +4,7 @@ Status: Confirmed requirements preserved; system design draft 0.2 separates LLM-
 
 Updated: 2026-12-13.
 
-Project version: `v0.2.1`.
+Project version: `v1.2` (2026-12-13).
 
 ## User decisions and implementation — 2026-12-13
 
@@ -47,6 +47,8 @@ Status: **Confirmed** user clarification. It supersedes the definition of "accou
 **Profile implementation checkpoint (2026-12-13).** The user approved the step 6 package. The local implementation covers profile ownership, batch registration, field revisions, dispatch limits, quota holds and launcher navigation. Six independent implementation reviews and the isolated acceptance evidence are recorded in the [implementation verification](open-design.md#implementation-verification). The user walk-through and any real legacy migration have separate authorization boundaries.
 
 **Step 10 acceptance fixes (2026-12-13).** An isolated Chrome acceptance run found two defects. (1) A title or journal draft took its base revision at save time. After a refresh, it silently replaced a newer correction. The editor now fixes the base revision when editing starts; a stale draft receives a conflict. (2) New-profile creation re-read the copy source at write time. It could store presets that the user never saw. **Confirmed:** creation stores the displayed setup (Freeze). A copied creation without the displayed settings is rejected. Restart checks and the user walk-through remain open.
+
+**Mascot and design branch (2026-12-13).** **Confirmed:** the flying Peter Pan stays the project's independent mascot; it is not a variant of the separate personal mascot project. **Confirmed:** design assets live on a local `design` branch created from `dev`. It holds `design/mascot/peter-pan/` (approved PNG, traced SVG master, rendered PNG, rebuild files and an English README with provenance and limits) and `design/screens-e/` (the H-04 screen prototypes). The v1.0 package was dropped: its PNG is byte-identical to the v1.1 approved original. The local v1.1 source folder and ZIPs remain ignored. **Unresolved:** publication and usage terms of the mascot; the branch stays local until they are decided. `design` goes to `dev` by a later PR, after `implementation-v-1-2`.
 
 **Step 3 ownership specification.** Identical source PDFs share one retained copy. A shared catalog exposes paper identity and bibliographic metadata. The user chooses Global or This profile only when correcting a title or journal. A later Global update takes precedence over an older local correction to the same field. Each profile owns its library links, roles, rejected candidates, review responses, execution history and results. The user can switch during a run. Pending and running calls retain the approving profile and approved inputs. An unregistered import batch blocks switching. Settings and presets can be copied as a complete group by explicit choice. Paper-specific corrections and processing records stay with their owners. These are Confirmed product rules. The [ownership contract](system-design/contracts.md#user-profile-ownership) records the distinct identities, current code gaps and acceptance cases.
 
