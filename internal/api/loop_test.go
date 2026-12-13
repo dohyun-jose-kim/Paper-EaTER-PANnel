@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
@@ -375,16 +376,14 @@ func TestLoopIntegration(t *testing.T) {
 	}
 	var failedPreview PreviewResponse
 	h.command("/api/changeset/preview", PreviewRequest{Paper: p.Digest, Run: failed.RunID, Override: true}, 200, &failedPreview)
-	if len(failedPreview.Changes) == 0 || len(failedPreview.Unresolved) == 0 {
+	// Confirmed failure boundary: a failed cohort (1/3 or 0/3 usable) never
+	// receives an automatic fallback, even under override.
+	if len(failedPreview.Changes) != 0 || len(failedPreview.Unresolved) != 2 {
 		t.Fatal(failedPreview)
 	}
-	for _, c := range failedPreview.Changes {
-		if c.Page != 2 || c.Basis != "first-usable-fallback" || c.Proposed == nil || !slices.Contains(c.Warnings, "failed cohort") {
-			t.Fatal(c)
-		}
-	}
 	for _, u := range failedPreview.Unresolved {
-		if u.Page != 1 || u.Reason != "no usable candidate" {
+		want := map[int]string{1: overrideReasons[vote.ReasonNoUsableCandidate], 2: overrideReasons[vote.ReasonFailedOutcome]}[u.Page]
+		if u.Reason != want {
 			t.Fatal(u)
 		}
 	}

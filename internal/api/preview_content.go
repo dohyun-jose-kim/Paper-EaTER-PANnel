@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/items"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
 )
 
 func (v *frozenPreview) describePage(pg items.Page, responses map[string]ResponseRequest, majoritySources map[string]bool) {
@@ -123,22 +124,28 @@ func (v *frozenPreview) describeElement(pg items.Page, g items.Group, obligation
 		warn("majority formed by your same judgment")
 	case pending.ID != "":
 		change.Item, change.Kind = pending.ID, pending.Kind
-		if t.HasMajority() {
-			change.Basis = "majority-fallback"
-			change.Proposed = textByID[t.Groups[t.MajorityGroup].CandidateIDs[0]]
-			warn("selected by majority agreement")
-		} else if len(t.Groups) > 0 {
-			first := t.Groups[0]
-			change.Basis = "query1-fallback"
-			change.Proposed = textByID[first.CandidateIDs[0]]
-			if first.FirstOrder() != 1 {
-				change.Basis = "first-usable-fallback"
-				warn("query 1 unavailable; selected first usable candidate in original call order")
-			}
-			warn("arbitrary fallback, not a verified result")
-		} else {
-			unresolved(pending, "no usable candidate")
+		// The Confirmed override order lives in the vote package: strict
+		// majority; failed or undetermined cohorts need a user decision;
+		// query 1; first usable call. Same judgments enter as equivalence.
+		r, err := vote.ResolveOverride(g.Cohort, nil, judgedProfile(t))
+		if err != nil {
+			unresolved(pending, "cannot resolve override: "+err.Error())
 			return
+		}
+		if r.Outcome != vote.OutcomeSelected {
+			unresolved(pending, overrideReasons[r.Reason])
+			return
+		}
+		change.Basis = overrideBases[r.Basis]
+		change.Proposed = textByID[r.CandidateID]
+		if r.Basis == vote.BasisStrictMajority {
+			warn("selected by majority agreement")
+		}
+		if slices.Contains(r.Warnings, vote.WarningQuery1Unavailable) {
+			warn("query 1 unavailable; selected first usable candidate in original call order")
+		}
+		if slices.Contains(r.Warnings, vote.WarningArbitraryFallback) {
+			warn("arbitrary fallback, not a verified result")
 		}
 	default:
 		return
@@ -149,6 +156,39 @@ func (v *frozenPreview) describeElement(pg items.Page, g items.Group, obligation
 	if change.Basis != "approve-current" {
 		v.Changes = append(v.Changes, change)
 	}
+}
+
+var overrideBases = map[vote.Basis]string{
+	vote.BasisStrictMajority:      "majority-fallback",
+	vote.BasisQuery1Fallback:      "query1-fallback",
+	vote.BasisFirstUsableFallback: "first-usable-fallback",
+}
+
+var overrideReasons = map[vote.Reason]string{
+	vote.ReasonFailedOutcome:     "failed cohort: usable outputs are at most half of planned calls; choose a candidate, edit, acknowledge absence or rerun",
+	vote.ReasonNoUsableCandidate: "no usable candidate",
+	vote.ReasonAwaitingCalls:     "awaiting call results",
+}
+
+// judgedProfile keys each candidate by its group in the judged tally, so
+// candidates the user judged the same share one vote. Exact groups that no
+// judgment joined keep their own key.
+type judgedProfile vote.Tally
+
+func (p judgedProfile) ID() string {
+	if p.ProfileID != "" {
+		return p.ProfileID
+	}
+	return vote.ExactProjectionID
+}
+
+func (p judgedProfile) Key(o vote.CallObservation) string {
+	for i, g := range p.Groups {
+		if slices.Contains(g.CandidateIDs, o.CandidateID) {
+			return fmt.Sprint("group-", i)
+		}
+	}
+	return "exact:" + string(o.Projection)
 }
 
 // Text selections and edits agree when they propose identical content. Keeping

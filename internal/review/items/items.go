@@ -18,6 +18,8 @@ type Group struct {
 	Order    int
 	Tally    vote.Tally
 	Minority []vote.Group `json:",omitempty"`
+	// Cohort is the aligned input of Tally, kept for vote.ResolveOverride.
+	Cohort vote.Cohort `json:"-"`
 }
 type Page struct {
 	CallKind     string
@@ -49,7 +51,7 @@ func Generate(run string, n int, calls []align.Observation) (Page, error) {
 		if err != nil {
 			return Page{}, err
 		}
-		g := Group{Order: s.Order, Tally: t}
+		g := Group{Order: s.Order, Tally: t, Cohort: s.Cohort}
 		if t.HasMajority() {
 			for i, group := range t.Groups {
 				if i != t.MajorityGroup {
