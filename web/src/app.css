@@ -120,3 +120,5 @@ dialog { color: var(--ink); width: min(440px, 96vw); padding: 16px; border: 1px 
   main { padding-inline: 12px }
 }
 .block { display: block }
+
+.profile-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 8px 24px; border-bottom: 1px solid var(--rule); }

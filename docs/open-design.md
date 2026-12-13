@@ -14,25 +14,60 @@ Begin by showing these two links, then continue from here:
 - [Detailed review, override, and termination flow](diagrams/review-workflow.html)
 
 - **State:**
-  - branch `implementation-v-1-2`, local commits `583e192`…`2b21f37` plus the docs sync, not pushed
+  - branch `implementation-v-1-2` includes local Phase C work through `9d55385`
   - the one-loop UI (backend routes and React frontend) is merged; see the [implementation record](design-status.md#one-loop-ui-implementation--2026-12-13)
   - side branches `ui-backend`, `ui-frontend` and `screens-draft` are local
-- **Next: Phase C, executed by Claude (approved plan), in this order:**
+- **Phase C progress against the approved plan**
   1. ~~commit the bbox control-character fix~~ done (`c276522`)
   2. ~~fix F1 by calling `vote.ResolveOverride`~~ done (`33f9ec0`)
   3. ~~F2: remove the identity-confirmation hold and make change detection pause and ask~~ done (`28a910f`, `61dc89a`; [decision A](design-status.md#user-profile-account--2026-12-13))
   4. ~~F3–F5~~ done (`79dcce9`)
   5. ~~make `/ui/` the entry and retire the temporary shell (`internal/api/web/`, `/app/`, `/api/doc`)~~ done (`965a834`)
   6. ~~Chrome e2e tests~~ done (`f9330de`, `TestUILoop`)
-  7. **C4 implementation** (uncommitted). The December 13 implementation handoff reports that the revised launcher check passed on the dev bundle outside the sandbox. The local commit awaits user approval.
+  7. **C4 committed locally** (`9d55385`). The December 13 implementation handoff reports that the revised launcher check passed on the dev bundle outside the sandbox.
   8. **C5 done.** The [Phase C record](design-status.md#one-loop-ui-implementation--2026-12-13) records both build checks. The release bundle omitted `Contents/Resources/fakecli` and `PEPDevFakeCLI`. Its manifest recorded `"dev": false`. The checker refused it with `not a dev build`.
-  9. **C6 user walk-through.** Run `build/macos/build-app.sh --dev`. Open the app and complete the upload, plan, approval, review and confirmation loop.
-- **Unresolved** — The launcher spine still labels paused calls “Waiting for your review”.
-- **After Phase C:** a separate plan for [user profiles](#user-profiles--2026-12-13).
+  9. **C6 walk-through complete with a one-page extract and the fake Codex route.** The user observed both confirmation outcomes. See the [evidence and limits](design-status.md#c6-user-walk-through).
+- **Native launcher** — The user confirmed [two independently clickable notices](design-status.md#native-launcher-notices). The dev launcher now exposes both links. Native click-through remains a user acceptance check.
+- **Current checkpoint:** the user approved the [step 6 implementation package](#profile-implementation-approval). Steps 7–9 are implemented locally. Step 10 has automated evidence below and awaits the grouped user walk-through.
 - **Constraints:**
   - provider calls and benchmark runs need new authorization
   - pushing needs approval per batch
   - Codex has 3 sessions left of the 15 budgeted
+
+### Post-commit plan
+
+Steps 1–4 of this post-commit sequence are complete through the launcher design decision. In the ten-step plan, the user grouped the remaining design reviews at step 6. The user approved the [implementation package](#profile-implementation-approval). The remaining user action is the [dev acceptance walk-through](#implementation-verification).
+
+**2. C6 user walk-through — verify one paper in the packaged dev app.**
+
+- Completed in the existing dev bundle. The user ran three fake Codex page calls on an extract of the original first page. The [C6 record](design-status.md#c6-user-walk-through) identifies the tested build, input, route and observed transitions.
+
+**3. C6 observation record — make the user's findings reproducible.**
+
+- Completed in the [C6 record](design-status.md#c6-user-walk-through). It distinguishes the user's reports, the Confirm screenshot, earlier automated checks and unobserved behavior.
+
+**4. Native launcher notices.** The user confirmed independent conditions, wording and click destinations. The [comparison and acceptance cases](#c6-follow-up-and-launcher-wording) cover both messages.
+
+**5. User profiles — prepare a separate implementation plan after Phase C.**
+
+- Start from the [confirmed profile scope](design-status.md#user-profile-account--2026-12-13) and the [open decisions](#user-profiles--2026-12-13). Map shared CLI logins and paper storage against profile-owned presets, usage, limits, benchmark records and processing history.
+- Walk through two profiles using the same paper. Compare storage choices, switching during an active run, and first-run versus later setup. Resolve one user decision at a time. Specify migration from the single data root with the #15 layout.
+- Deliver a plan ordered by dependencies, with acceptance cases for migrating existing history, preserving profile ownership across a switch, applying optional daily limits, holding on quota exhaustion, and handling CLI changes. Use fake CLI scenarios for the proposed checks.
+- Finish when the plan identifies the chosen policies, remaining decisions, migration checks and testable outcomes. Submit it for separate approval before implementing profiles.
+
+### C6 follow-up and launcher wording
+
+- **C6 findings addressed in the profile build.** The Plan tab accepts individual page numbers. The Chrome profile loop selected page 1 from the full fixture. The paper header uses “1 page” for one-page inputs.
+- **Pre-implementation replay.** The older Swift snapshot decoded only the review count. Its waiting title and detail produced the old display in the table. The profile build decodes both counts and links each applicable notice to its dashboard target.
+- **Confirmed design.** Each applicable notice opens its corresponding work. The three `waiting` snapshots below compare the current panel with the [confirmed messages](design-status.md#native-launcher-notices).
+
+| Paused calls | Review items | Current title / review detail | Confirmed clickable messages |
+|---:|---:|---|---|
+| 3 | 0 | Waiting for your review / 0 review items waiting | 3 calls paused after a CLI change |
+| 0 | 1 | Waiting for your review / 1 review items waiting | 1 item waiting for your review |
+| 1 | 1 | Waiting for your review / 1 review items waiting | 1 call paused after a CLI change · 1 item waiting for your review |
+
+**Verification.** The Chrome test follows each notice with both types present. The packaged native quit test runs against an isolated dev bundle. Manually click both applicable notices in the native panel during user acceptance. The waiting-phase status item displays “Waiting”. The panel shows the independent counts.
 
 ## One-loop UI known defects — 2026-12-13
 
@@ -50,16 +85,65 @@ Status: all five are fixed in Phase C. F1 `33f9ec0`; F2 `28a910f` and `61dc89a`;
 
 ## User profiles — 2026-12-13
 
-Confirmed intent and touchpoints: [design status](design-status.md#user-profile-account--2026-12-13). Implementation follows Phase C as its own plan.
+Steps 3–5 specify [ownership and acceptance](system-design/contracts.md#user-profile-ownership), [Batch Review and atomic registration](system-design/contracts.md#batch-review-and-registration), and [profile dispatch and usage](system-design/local-runtime-spec.md#profile-dispatch-and-usage). Step 6 specifies [legacy migration and recovery](system-design/local-runtime-spec.md#user-profile-migration). These specifications precede the [implementation checks](#implementation-verification).
 
-| Open decision | Notes |
+### Profile implementation approval
+
+**Step 6 approved on December 13.** The user authorized implementation and the six scoped independent reviews. The table records the approved choices.
+
+| Choice | Recommendation for this implementation |
 |---|---|
-| Paper files | Shared across profiles (one digest-addressed copy) or per profile. History and runs are per profile either way. |
-| Run preset contents | Likely routes, models, efforts, voter counts and call kinds; whether a preset also carries the daily-limit mode. |
-| Switching profiles | Whether a running job blocks a switch, keeps running under its profile, or must stop first. |
-| Disk layout | Where profiles live under `<data-root>` (#15 layout); a migration of today's single root. |
-| Setup timing | First-run setup and later editing are both required; which steps the first run asks and which it defers. |
-| Daily limit | Mode (hard or warning, optional) and value per CLI within a profile; the value is still open (EV-07). |
+| Original after final unlink | Keep a committed original and catalog entry discoverable with zero memberships. Recheck live dependencies under the same guard as relinks before an authorized H-02 purge. Profile-specific Trash and Ignore bins remain deferred. |
+| Bibliographic revisions | Order edits per paper and field at commit. A later Global edit supersedes an older local edit of that field. A subsequent deliberate local correction can override it. Freeze the effective value, source and revision in approvals. Require a fresh preview if an effective field changed before confirmation. Mark missing legacy evidence unknown. Preserve revisions referenced by surviving approvals. |
+| Setup and limits | Use the [setup and counting rules](system-design/local-runtime-spec.md#profile-dispatch-and-usage). Offer Global defaults or complete settings-and-presets copy and per-CLI limit setup without a preset number. The final dispatch grant sets the allowance period. An observed start counts once. Report possible starts separately and bound their effect on capacity. |
+| Provider quota | Hold the affected shared CLI account across profiles on confirmed exhaustion. Require current, matching recovery evidence or one owner-authorized pending call per shared hold at a time. Keep the hold on an inconclusive attempt and consume that attempt's authorization. Verify with fake signals. |
+| Migration and ownership | Use the [staged migration](system-design/local-runtime-spec.md#user-profile-migration) and preserve legacy identifiers and digests. The user chooses the real destination profile at migration time. Rehearse interruption, legacy-writer exclusion and empty-profile reads on a copy before any real cutover. |
+| Implementation and review scope | Astra implements steps 7–10 using fake CLIs and reviews findings against the contracts. The requested reviewer allowance is six AGY calls on sanitized specifications, minimal relevant diff excerpts and synthetic test cases. Opus Medium reviews steps 7, 8 and 10. Neon High reviews steps 8, 9 and 10. Exclude real PDFs, profile or run data, credentials, user identifiers and local paths from review inputs. Product-provider calls and benchmarks require separate authorization. |
+
+| Step | Work and evidence required to exit |
+|---|---|
+| 7 · Profiles and migration | Implement ownership from the profile picker through library, service and storage reads. Exercise two independent histories, settings copy and legacy migration on a copy. Verify counts, byte digests, interruption, retry and rollback. Opus reviews the ownership and retention diff. |
+| 8 · Batch and bibliography | Implement catalog search and direct import, same-batch parent selection, explicit field scope, revision display and atomic submission. Verify abandoned review, concurrent requests, lost response and intentional relink on the filesystem and SQLite. Opus reviews isolation. Neon tests dependency and failure cases. |
+| 9 · Scheduler and UI | Implement the owner-bound execution contract, usage reservations, limit choices, quota holds, cross-profile pause navigation and independently clickable launcher notices. Exercise two profiles and fake routes across concurrent dispatch, midnight, switching and the batch lock. Neon reviews state transitions. |
+| 10 · Integration and acceptance | Run Go vet and the race suite, TypeScript checks, the frontend build, Chrome loop and isolated macOS dev/release packaging checks. Opus compares the diff with approved policy. Neon checks remaining coverage. Fix material failures, repeat affected checks, then ask the user to exercise two profiles, independent judgments on one PDF, batch abandonment and a run switch in the dev app. |
+
+Record each review finding, evidence and disposition. Report a missing reviewer or blocked test explicitly. The approved plan covers only the agreed Dashboard and native controls. Broad redesign, profile bins, real provider tests and production migration remain separate. Consult the user before commit or push.
+
+#### Implementation verification
+
+Steps 7–9 are implemented in the working tree. Step 10 includes these checks on isolated data.
+
+| Path | Evidence |
+|---|---|
+| Migration | A backend built from the pre-profile commit created a disposable library. After migration, the old executable failed to start against both roots, with the new app running and after it exited. The retired and active files retained their post-shutdown hashes. A second profile could search the catalog and had an empty library. SQLite fixtures exercise cutover retry, rollback, changed approvals and post-cutover writes. |
+| Library and batch | Workspace tests cover separate row identities for identical bytes, a link preceding its same-batch parent, concurrent replay, conflicting decisions, private filename aliases, field-specific Global precedence and last unlink. The Chrome test discards an open batch, registers a PDF, switches during its run, links its original and verifies that the second profile cannot open the first profile's review. |
+| Dispatch | Race tests exercise concurrent final grants, hard-limit changes, local midnight and owner-bound quota trials. The fake CLI emits an explicit quota error in a Chrome test. Two pending calls resume under the original approval after one authorized recovery succeeds. |
+| UI and packaging | The Chrome loop exercises both attention links with pending CLI changes and review items. The isolated dev bundle ran three fake calls and reached a no-majority item. The native quit check covered cancel, background and stop. The release manifest and bundle exclude the fake route. Both ad-hoc signatures passed verification. |
+
+**Independent reviews.** Six separate AGY calls used sanitized excerpts and synthetic cases.
+
+| Stage and reviewer | Disposition |
+|---|---|
+| 7 · Claude Opus 5.5 Medium | Accepted checks for invalid identifiers and interruption at the legacy fence. The active and retired databases are separate. The trigger applies to the retired database. The rollback manifest covers files and the database, including later judgments. |
+| 8 · Claude Opus 5.5 Medium | Bound filename aliases to their profile, and read effective title and journal in a single SQLite snapshot. Replay tests confirm that changed payloads cannot reuse a receipt. |
+| 8 · Gemini 4 Neon High | Added a consumed-batch check and conflicting-role validation. Registration already resolves new parents before links. Distinct logical registrations can refer to one retained source only after explicit user choices. |
+| 9 · Gemini 4 Neon High | Checked the effective CLI and immutable owner at dispatch. A proven spawn failure releases capacity. An ambiguous start holds capacity for its assigned period. A second exhaustion invalidates earlier recovery authority. |
+| 10 · Claude Opus 5.5 Medium | Verified the legacy owner mapping and scoped command checks, and moved the preview identity check ahead of confirmation replay. Filename fallback is used for the title. Journal uses an explicit unknown value. |
+| 10 · Gemini 4 Neon High | Added joined fake quota, both-link Chrome and old executable checks. Native pointer clicks and real provider recovery still have separate evidence requirements. |
+
+**User acceptance.** In the dev build, use two user-named profiles. Register and link the same original, compare independent judgments, abandon a batch and switch profiles while a run continues. Click the applicable notices in the native panel. Record user acceptance separately from automated results.
+
+#### Step 6 adversarial review
+
+Five independent Claude Opus 5.5 Medium calls reviewed the five policy rows on December 13. Each reviewer response recommended amendment. The calls used written briefs. The maintainer compared the responses against the implementation and existing contracts. The five design calls precede the six implementation reviews.
+
+| Review | Maintainer disposition |
+|---|---|
+| Last unlink | Adopted the purge/relink race case and committed-entry distinction. Owner-filtered reads were already specified. Kept durable file publication before the SQLite visibility transaction. A SQLite rollback alone cannot undo a filesystem rename. |
+| Revisions | Adopted commit order and freshness checks for the effective fields in the preview. A paper-and-field order suffices for the suggested commit sequencing. Keep internal order private and retain the existing explicit deletion policy for older revisions. |
+| Settings and usage | Adopted an explicit period boundary and bounded uncertain reservations. Applied the current allowance at the final dispatch grant so an early queue reservation cannot spend yesterday's capacity after midnight. Process identity alone does not establish provider consumption. |
+| Provider quota | Adopted one durable, owner-bound attempt per shared hold generation and a defined inconclusive outcome. A stale signal, an estimated reset time or an app restart cannot authorize another dispatch. Live provider capabilities remain unverified. |
+| Migration | Adopted a legacy-writer test and owner-scoped checks on normal and legacy read paths. A synthetic fixture demonstrated that a higher migration row alone does not stop this v4 scheduler writing. Keep lease evidence and reconcile uncertain attempts under the existing recovery contract. |
 
 ## User decisions — 2026-12-12
 

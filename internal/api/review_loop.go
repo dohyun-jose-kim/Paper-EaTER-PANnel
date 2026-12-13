@@ -37,13 +37,23 @@ type history struct {
 	responses map[string]ResponseRequest
 	requests  map[string]responseRecord
 	decisions map[string]ChangeDecision
+	accepted  []ChangeDecision
 	judgments int
 }
 
-func (s *Server) reviewDir(p string) string { return filepath.Join(s.cfg.Root, p, "review") }
+func (s *Server) reviewDir(p string) string {
+	e, base, err := s.location(p)
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(base, e.Directory(), "review")
+}
 func (s *Server) history(p string) (history, error) {
 	h := history{responses: map[string]ResponseRequest{}, requests: map[string]responseRecord{}, decisions: map[string]ChangeDecision{}, plans: map[string]string{}}
 	dir := s.reviewDir(p)
+	if dir == "" {
+		return h, os.ErrNotExist
+	}
 	log, e := paperfs.Replay(filepath.Join(dir, "events.jsonl"))
 	if e != nil {
 		return h, e
@@ -54,7 +64,7 @@ func (s *Server) history(p string) (history, error) {
 		if json.Unmarshal(event.Payload, &ref) != nil || ref.Schema != 1 || !digestID(ref.Digest) {
 			return h, errors.New("invalid review reference")
 		}
-		data, e := os.ReadFile(filepath.Join(dir, "payloads", ref.Digest+".json"))
+		data, e := readInside(dir, filepath.Join("payloads", ref.Digest+".json"))
 		if e != nil {
 			return h, e
 		}
@@ -90,6 +100,9 @@ func (s *Server) history(p string) (history, error) {
 				return h, e
 			}
 			h.decisions[d.PreviewID] = d
+			if d.Decision == "yes" {
+				h.accepted = append(h.accepted, d)
+			}
 		default:
 			return h, errors.New("unknown review event")
 		}
@@ -98,6 +111,9 @@ func (s *Server) history(p string) (history, error) {
 }
 func (s *Server) appendRecord(p, kind string, v any) error {
 	dir := s.reviewDir(p)
+	if dir == "" {
+		return os.ErrNotExist
+	}
 	data, e := json.Marshal(v)
 	if e != nil {
 		return e
@@ -393,16 +409,27 @@ func (s *Server) freeze(ctx context.Context, in PreviewRequest) (frozenPreview, 
 	if e != nil {
 		return out, e
 	}
-	fp, e := paperfs.FingerprintFile(filepath.Join(s.cfg.Root, in.Paper, "source.pdf"))
+	entry, base, e := s.location(in.Paper)
 	if e != nil {
 		return out, e
 	}
-	if fp.SHA256 != in.Paper {
+	if s.cfg.Workspace != nil {
+		m, err := s.cfg.Workspace.Metadata(ctx, entry.Paper, entry.Profile)
+		if err != nil {
+			return out, err
+		}
+		out.Bibliography = &m
+	}
+	fp, e := paperfs.FingerprintFile(filepath.Join(s.cfg.Root, entry.Source, "source.pdf"))
+	if e != nil {
+		return out, e
+	}
+	if fp.SHA256 != entry.Source {
 		return out, stale(in.Paper)
 	}
 	out.Base = fp.SHA256
 	out.BaseRevision = "source:" + fp.SHA256
-	pointer, e := s.root.ReadFile(filepath.Join(in.Paper, "current.json"))
+	pointer, e := readInside(base, filepath.Join(entry.Directory(), "current.json"))
 	if e == nil {
 		out.BaseRevision = "current:" + paperfs.Digest(pointer)
 	} else if !errors.Is(e, os.ErrNotExist) {
@@ -457,13 +484,19 @@ func (s *Server) preview(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, e
 	}
 	ref := PreviewRef{in.Paper + "-" + randHex(16), paperfs.Digest(content)}
-	e = paperfs.WriteImmutable(filepath.Join(s.reviewDir(in.Paper), "previews", ref.PreviewID+".json"), b)
+	dir := s.reviewDir(in.Paper)
+	if dir == "" {
+		return nil, os.ErrNotExist
+	}
+	e = paperfs.WriteImmutable(filepath.Join(dir, "previews", ref.PreviewID+".json"), b)
 	if e == nil {
 		s.notify("changeset", in.Paper, in.Run)
 	}
 	return PreviewResponse{ref, v.PreviewContent}, e
 }
 func (s *Server) confirm(_ http.ResponseWriter, r *http.Request) (any, error) {
+	s.metadataMu.RLock()
+	defer s.metadataMu.RUnlock()
 	var in ConfirmRequest
 	if e := decode(r, &in); e != nil {
 		return nil, e
@@ -477,13 +510,16 @@ func (s *Server) confirm(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	unlock := s.cfg.Loop.Scheduler.LockPaper(p)
 	defer unlock()
-	b, e := s.root.ReadFile(filepath.Join(p, "review", "previews", in.PreviewID+".json"))
+	b, e := s.previewFile(p, in.PreviewID)
 	if e != nil {
 		return nil, e
 	}
 	var prev frozenPreview
 	if e = json.Unmarshal(b, &prev); e != nil {
 		return nil, e
+	}
+	if prev.Paper != p {
+		return nil, fmt.Errorf("preview identity mismatch")
 	}
 	h, e := s.history(p)
 	if e != nil {
@@ -503,9 +539,6 @@ func (s *Server) confirm(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, stale(p)
 	}
 	d := ChangeDecision{ConfirmRequest: in, Override: prev.Override, PreviewContent: &prev.PreviewContent}
-	if prev.Paper != p {
-		return nil, fmt.Errorf("preview identity mismatch")
-	}
 	current, e := s.freeze(r.Context(), prev.PreviewRequest)
 	if e != nil {
 		return nil, e

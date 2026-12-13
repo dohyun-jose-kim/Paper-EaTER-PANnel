@@ -2,12 +2,14 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	strict "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"maps"
 	"mime"
@@ -25,6 +27,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/plan"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 type Loop struct {
@@ -104,7 +107,7 @@ func (s *Server) registerRoutes(m *http.ServeMux, routes map[string]handler) {
 				}
 				expected := "application/json"
 				limit := int64(1 << 20)
-				if pattern == "POST /api/papers" {
+				if pattern == "POST /api/papers" || pattern == "POST /api/batch/open" {
 					expected = "multipart/form-data"
 					limit = 200 << 20
 				} // LLM-Proposed request limits.
@@ -115,7 +118,7 @@ func (s *Server) registerRoutes(m *http.ServeMux, routes map[string]handler) {
 				}
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
-			v, err := f(w, r)
+			v, err := s.scopedRoute(pattern, r, f, w)
 			if err == nil {
 				writeJSON(w, 200, v)
 				return
@@ -127,6 +130,8 @@ func (s *Server) registerRoutes(m *http.ServeMux, routes map[string]handler) {
 				writeJSON(w, 413, Conflict{Error: "request too large"})
 			case errors.As(err, &ce):
 				writeJSON(w, ce.code, ce.body)
+			case errors.Is(err, workspace.ErrStale):
+				writeJSON(w, 409, Conflict{Error: err.Error()})
 			case errors.Is(err, os.ErrNotExist):
 				writeJSON(w, 404, Conflict{Error: "not found"})
 			default:
@@ -166,6 +171,9 @@ func (s *Server) notify(kind, p, run string) {
 	s.noticeMu.Lock()
 	defer s.noticeMu.Unlock()
 	s.noticeVersion++
+	if s.cfg.Workspace != nil {
+		p, run = "", ""
+	}
 	b, _ := json.Marshal(Notification{p, run, s.noticeVersion})
 	s.Publish(kind, b)
 }
@@ -174,17 +182,24 @@ func (s *Server) paper(p string) (importer.Paper, error) {
 	if !digestID(p) {
 		return rec, invalid("invalid paper")
 	}
-	b, e := s.root.ReadFile(filepath.Join(p, "paper.json"))
+	entry, _, e := s.location(p)
+	if e != nil {
+		return rec, e
+	}
+	b, e := s.root.ReadFile(filepath.Join(entry.Source, "paper.json"))
 	if e != nil {
 		return rec, e
 	}
 	e = json.Unmarshal(b, &rec)
-	if rec.Digest != p {
+	if rec.Digest != entry.Source {
 		return rec, fmt.Errorf("paper identity mismatch")
 	}
 	return rec, e
 }
 func (s *Server) upload(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if s.cfg.Workspace != nil {
+		return nil, invalid("Use Batch Review to register PDFs.")
+	}
 	mr, err := r.MultipartReader()
 	if err != nil {
 		return nil, invalid("invalid multipart body")
@@ -230,6 +245,21 @@ func (s *Server) upload(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return d.PaperRecord, err
 }
 func (s *Server) listPapers(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if s.cfg.Workspace != nil {
+		es, err := s.cfg.Workspace.Entries(r.Context(), requestOwner(r.Context()), false)
+		if err != nil {
+			return nil, err
+		}
+		out := []PaperRecord{}
+		for _, entry := range es {
+			d, err := s.detail(r.Context(), entry.ID)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, d.PaperRecord)
+		}
+		return out, nil
+	}
 	dirs, err := os.ReadDir(s.cfg.Root)
 	if err != nil {
 		return nil, err
@@ -268,7 +298,37 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 	for _, v := range snap.ItemStates {
 		d.ReviewCounts[v]++
 	}
-	dirs, e := os.ReadDir(filepath.Join(s.cfg.Root, p, "runs"))
+	entry, base, e := s.location(p)
+	if e != nil {
+		return d, e
+	}
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return d, err
+	}
+	defer root.Close()
+	if s.cfg.Workspace != nil {
+		meta, err := s.cfg.Workspace.Metadata(ctx, entry.Paper, entry.Profile)
+		if err != nil {
+			return d, err
+		}
+		name := ""
+		err = s.cfg.Workspace.DB.Reader().QueryRowContext(ctx, "SELECT name FROM profile_filenames WHERE profile=? AND source=?", entry.Profile, entry.Source).Scan(&name)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return d, err
+		}
+		if name != "" {
+			d.Filename = name
+		} else if !entry.Legacy {
+			d.Filename = "source.pdf"
+		}
+		d.Metadata = &meta
+		d.Title = meta.Title.Value
+		d.CatalogID = entry.Paper
+		d.SourceDigest = entry.Source
+		d.Role = entry.Role
+	}
+	dirs, e := fs.ReadDir(root.FS(), filepath.Join(entry.Directory(), "runs"))
 	if e != nil && !errors.Is(e, os.ErrNotExist) {
 		return d, e
 	}
@@ -285,12 +345,12 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 		if !dir.IsDir() {
 			continue
 		}
-		path := filepath.Join(p, "runs", dir.Name(), "plan.json")
-		info, e := s.root.Stat(path)
+		path := filepath.Join(entry.Directory(), "runs", dir.Name(), "plan.json")
+		info, e := root.Stat(path)
 		if e != nil {
 			return d, e
 		}
-		b, e := s.root.ReadFile(path)
+		b, e := root.ReadFile(path)
 		if e != nil {
 			return d, e
 		}
@@ -367,7 +427,14 @@ func (s *Server) build(ctx context.Context, in PlanRequest, origin string, items
 	if _, e := s.paper(in.Paper); e != nil {
 		return nil, e
 	}
-	cfg := plan.Config{ExpectedPaper: in.Paper, RunID: in.Paper + "-" + randHex(16), Pages: in.Pages, OriginRun: origin, OriginItems: items}
+	entry, base, e := s.location(in.Paper)
+	if e != nil {
+		return nil, e
+	}
+	cfg := plan.Config{ExpectedPaper: entry.Source, RunID: in.Paper + "-" + randHex(16), Pages: in.Pages, OriginRun: origin, OriginItems: items}
+	if s.cfg.Workspace != nil {
+		cfg.PrivateRoot, cfg.EntryDirectory, cfg.LibraryEntry, cfg.OwnerProfile = base, entry.Directory(), entry.ID, entry.Profile
+	}
 	if len(in.Kinds) == 0 {
 		return nil, invalid("choose a method")
 	}
@@ -414,11 +481,11 @@ func (s *Server) build(ctx context.Context, in PlanRequest, origin string, items
 	if len(cfg.PageRoutes) > 0 && len(cfg.WholeRoutes) > 0 {
 		cfg.Method = "both"
 	}
-	b, e := s.cfg.Benchmark(ctx)
+	b, e := s.workspaceBenchmarks(ctx)
 	if e != nil {
 		return nil, e
 	}
-	d, e := plan.Build(ctx, s.cfg.Root, filepath.Join(s.cfg.Root, in.Paper, "source.pdf"), cfg)
+	d, e := plan.Build(ctx, s.cfg.Root, filepath.Join(s.cfg.Root, entry.Source, "source.pdf"), cfg)
 	if e != nil {
 		log.Printf("plan build for %s: %v", in.Paper, e)
 		return nil, invalid("could not freeze selected scope and routes")
@@ -458,8 +525,12 @@ func (s *Server) approve(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	unlock := s.cfg.Loop.Scheduler.LockPaper(p)
 	defer unlock()
-	path := filepath.Join(p, "runs", id, "plan.json")
-	b, e := s.root.ReadFile(path)
+	entry, base, e := s.location(p)
+	if e != nil {
+		return nil, e
+	}
+	path := filepath.Join(entry.Directory(), "runs", id, "plan.json")
+	b, e := readInside(base, path)
 	if e != nil {
 		return nil, e
 	}
@@ -475,7 +546,7 @@ func (s *Server) approve(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if state.State != "draft" {
 		return state, nil
 	}
-	a, e := plan.Approve(s.cfg.Root, plan.Draft{Path: path, Digest: digest}, digest)
+	a, e := plan.Approve(base, plan.Draft{Path: path, Digest: digest}, digest)
 	if e != nil {
 		return nil, e
 	}
@@ -510,7 +581,7 @@ func (s *Server) loopReview(_ http.ResponseWriter, r *http.Request) (any, error)
 }
 
 func (s *Server) listPauses(_ http.ResponseWriter, r *http.Request) (any, error) {
-	return s.cfg.Loop.Scheduler.Pauses(r.Context())
+	return s.ownerPauses(r.Context())
 }
 
 func (s *Server) resolvePause(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -530,6 +601,12 @@ func (s *Server) resolvePause(_ http.ResponseWriter, r *http.Request) (any, erro
 		return nil, commandError{409, Conflict{Error: "no_open_pause"}}
 	}
 	p := pauses[i]
+	if s.cfg.Workspace != nil {
+		e, _, err := s.location(p.Paper)
+		if err != nil || e.Profile != requestOwner(r.Context()) {
+			return nil, os.ErrNotExist
+		}
+	}
 	var blocked scheduler.PauseBlocked
 	switch e = s.cfg.Loop.Scheduler.ResolvePause(r.Context(), in.ID, in.Decision == "continue"); {
 	case errors.Is(e, scheduler.ErrNoPause):
@@ -549,5 +626,23 @@ func (s *Server) resolvePause(_ http.ResponseWriter, r *http.Request) (any, erro
 	}
 	s.notify("run", p.Paper, p.Run)
 	s.notify("review", p.Paper, p.Run)
-	return s.cfg.Loop.Scheduler.Pauses(r.Context())
+	return s.ownerPauses(r.Context())
+}
+
+func (s *Server) ownerPauses(ctx context.Context) ([]ChangePause, error) {
+	ps, err := s.cfg.Loop.Scheduler.Pauses(ctx)
+	if err != nil || s.cfg.Workspace == nil {
+		return ps, err
+	}
+	out := []ChangePause{}
+	for _, p := range ps {
+		e, _, err := s.location(p.Paper)
+		if err != nil {
+			return nil, err
+		}
+		if e.Profile == requestOwner(ctx) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }

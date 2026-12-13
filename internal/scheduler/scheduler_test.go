@@ -438,7 +438,7 @@ func TestRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := f.db.Write(t.Context(), func(tx *sql.Tx) error {
-		_, err := tx.Exec(`INSERT INTO app_sessions VALUES('old','active','yesterday');
+		_, err := tx.Exec(`INSERT INTO app_sessions(id,state,started_at) VALUES('old','active','yesterday');
  INSERT INTO approved_plans VALUES('old-run','plan','digest','approval','digest');
  INSERT INTO jobs(call_id,run_id,owner,state) VALUES('before','old-run','old','dispatching'),('after','old-run','old','running'),('later','old-run','old','queued');
  INSERT INTO process_leases(call_id,session_id,claimed_at,state) VALUES('before','old','then','dispatching'),('after','old','then','running');`)

@@ -31,15 +31,16 @@ type Route struct {
 
 // Method and the repeats for each selected kind must be explicit.
 type Config struct {
-	ExpectedPaper             string
-	Pages                     []int
-	OriginRun                 string
-	OriginItems               []string
-	Method                    string
-	RunID                     string
-	DPI                       int
-	PageRoutes, WholeRoutes   []Route
-	PageRepeats, WholeRepeats int
+	PrivateRoot, EntryDirectory, LibraryEntry, OwnerProfile string
+	ExpectedPaper                                           string
+	Pages                                                   []int
+	OriginRun                                               string
+	OriginItems                                             []string
+	Method                                                  string
+	RunID                                                   string
+	DPI                                                     int
+	PageRoutes, WholeRoutes                                 []Route
+	PageRepeats, WholeRepeats                               int
 }
 type Draft struct {
 	Path, Digest string
@@ -86,8 +87,12 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 	if cfg.Pages != nil && len(selected) == 0 {
 		return draft, fmt.Errorf("empty page scope")
 	}
-	plan := scheduler.Plan{OriginRun: cfg.OriginRun, OriginItems: cfg.OriginItems, Method: cfg.Method, RunID: cfg.RunID, PaperDigest: p.Digest, PageCount: len(p.Pages)}
-	run := filepath.Join(p.Digest, "runs", cfg.RunID)
+	plan := scheduler.Plan{OwnerProfile: cfg.OwnerProfile, LibraryEntry: cfg.LibraryEntry, OriginRun: cfg.OriginRun, OriginItems: cfg.OriginItems, Method: cfg.Method, RunID: cfg.RunID, PaperDigest: p.Digest, PageCount: len(p.Pages)}
+	workRoot, entryDir := root, p.Digest
+	if cfg.PrivateRoot != "" {
+		workRoot, entryDir = cfg.PrivateRoot, cfg.EntryDirectory
+	}
+	run := filepath.Join(entryDir, "runs", cfg.RunID)
 	// LLM-Proposed: stage a complete run privately and publish its directory
 	// once, so failed or competing builders cannot modify a dispatchable plan.
 	stage, err := os.MkdirTemp(dir, ".draft-*")
@@ -165,12 +170,12 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 	if err := paperfs.WriteImmutable(filepath.Join(stage, path), b); err != nil {
 		return draft, err
 	}
-	target := filepath.Join(root, run)
+	target := filepath.Join(workRoot, run)
 	if err = os.MkdirAll(filepath.Dir(target), 0700); err != nil {
 		return draft, err
 	}
 	if err = os.Rename(filepath.Join(stage, run), target); err != nil {
-		existing, readErr := paperfs.FingerprintFile(filepath.Join(root, path))
+		existing, readErr := paperfs.FingerprintFile(filepath.Join(workRoot, path))
 		if readErr != nil || existing.SHA256 != paperfs.Digest(b) {
 			return draft, fmt.Errorf("publish frozen run: %w", err)
 		}

@@ -34,10 +34,18 @@ func (s *Scheduler) Results(ctx context.Context, paper string) ([]RunResults, er
 func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults, error) {
 	// One query gives every job state the same SQLite snapshot. Release the
 	// reader before loading potentially large immutable plans and payloads.
+	dir, source := paper, paper
+	if paper != "" && s.cfg.Workspace != nil {
+		entry, e := s.cfg.Workspace.Entry(ctx, paper)
+		if e != nil {
+			return nil, e
+		}
+		dir, source = entry.Directory(), entry.Source
+	}
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT p.plan_path,p.approval_path,p.plan_digest,p.approval_digest,
  j.call_id,j.state,j.observation,t.wall_ms,coalesce(t.usage_source,'none'),coalesce(t.usage_raw,'') FROM approved_plans p JOIN jobs j ON j.run_id=p.run_id
  LEFT JOIN call_timings t ON t.call_id=j.call_id AND t.run_id=p.run_id
- WHERE (?='' OR substr(p.plan_path,1,?)=?) ORDER BY p.rowid,j.rowid`, paper, len(paper)+1, paper+"/")
+ WHERE (?='' OR substr(p.plan_path,1,?)=?) ORDER BY p.rowid,j.rowid`, paper, len(dir)+1, dir+"/")
 	if err != nil {
 		return nil, err
 	}
@@ -65,10 +73,10 @@ func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults
 	}
 	if len(recs) == 0 && paper != "" {
 		var imported struct{ Digest string }
-		if _, err := readRecord(s.cfg.Root, filepath.Join(paper, "paper.json"), &imported); err != nil {
+		if _, err := readRecord(s.cfg.Root, filepath.Join(source, "paper.json"), &imported); err != nil {
 			return nil, err
 		}
-		if imported.Digest != paper {
+		if imported.Digest != source {
 			return nil, os.ErrNotExist
 		}
 	}
@@ -81,7 +89,7 @@ func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults
 		if paper == "" && p.PaperDigest == "" {
 			continue
 		}
-		if (paper != "" && p.PaperDigest != paper) || p.PageCount <= 0 {
+		if (paper != "" && p.PaperDigest != source) || p.PageCount <= 0 {
 			return nil, fmt.Errorf("invalid approved paper identity")
 		}
 		run := RunResults{Plan: p}
@@ -107,7 +115,7 @@ func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults
 					Observation struct{ Timing cli.CallTiming }
 					Payload     string
 				}
-				_, err := readRecord(s.cfg.Root, filepath.Join(filepath.Dir(c.Dir), "observation.json"), &saved)
+				_, err := readRecord(s.storageRoot(c.Dir), filepath.Join(filepath.Dir(c.Dir), "observation.json"), &saved)
 				if err != nil {
 					return nil, err
 				}

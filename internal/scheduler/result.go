@@ -16,6 +16,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 // Only the route's final answer is a candidate. Events and usage envelopes
@@ -119,6 +120,11 @@ func (s *Scheduler) finish(a *attempt, r cli.Result, outcome, state string) erro
 	}
 	ctx := context.Background()
 	indexErr := s.db.Write(ctx, func(tx *sql.Tx) error {
+		if s.cfg.Workspace != nil {
+			if e := workspace.RecordQuota(tx, string(c.Profile.CLI), c.ID, quotaExhausted(r), outcome == cli.OutcomeUsable); e != nil {
+				return e
+			}
+		}
 		if err := sqlite.InsertTiming(ctx, tx, t); err != nil {
 			return err
 		}
@@ -134,7 +140,7 @@ func (s *Scheduler) finish(a *attempt, r cli.Result, outcome, state string) erro
 
 // Link the synced temporary file into its final name without replacing prior evidence.
 func (s *Scheduler) saveObservation(a *attempt, r cli.Result, observation json.RawMessage) error {
-	parent, err := resolve(s.cfg.Root, filepath.Dir(a.call.Dir))
+	parent, err := resolve(s.storageRoot(a.call.Dir), filepath.Dir(a.call.Dir))
 	if err != nil {
 		return err
 	}

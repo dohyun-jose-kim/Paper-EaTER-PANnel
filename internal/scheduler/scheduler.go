@@ -18,6 +18,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 type job struct {
@@ -34,6 +35,8 @@ type attempt struct {
 	concurrency      int
 	inputBytes       int64
 	rejected         bool
+	holdEpoch        uint64
+	hold             string
 	change           *ChangeError
 }
 
@@ -45,6 +48,8 @@ type Scheduler struct {
 	db              *sqlite.DB
 	lock            *os.File
 	session         string
+	policyEpoch     uint64
+	pendingLimits   int
 	queue           []job
 	active          map[string]*attempt
 	wg              sync.WaitGroup
@@ -62,6 +67,17 @@ func Open(db *sqlite.DB, cfg Config) (*Scheduler, error) {
 	root, err := filepath.Abs(cfg.Root)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.Workspace != nil {
+		canonical, e := filepath.EvalSymlinks(cfg.Workspace.Root)
+		if e != nil {
+			return nil, e
+		}
+		absolute, e := filepath.Abs(canonical)
+		if e != nil {
+			return nil, e
+		}
+		cfg.Workspace = &workspace.Store{DB: db, Root: absolute}
 	}
 	cfg.Root, err = filepath.EvalSymlinks(root)
 	if err != nil {
@@ -90,7 +106,11 @@ func Open(db *sqlite.DB, cfg Config) (*Scheduler, error) {
 	}
 	s := &Scheduler{db: db, cfg: cfg, session: rand.Text(), lock: lock, active: map[string]*attempt{}}
 	ctx := context.Background()
-	if _, err = db.Migrate(ctx, sqlite.Migrations); err == nil {
+	_, err = db.Migrate(ctx, sqlite.Migrations)
+	if err == nil && cfg.Workspace != nil {
+		_, err = workspace.Open(ctx, db, cfg.Workspace.Root)
+	}
+	if err == nil {
 		err = db.Write(ctx, func(tx *sql.Tx) error {
 			_, err := tx.Exec(`UPDATE process_leases SET state='interrupted' WHERE state IN ('dispatching','running');
  UPDATE jobs SET state='interrupted', observation='execution_unknown' WHERE state IN ('dispatching','running');
@@ -99,7 +119,7 @@ func Open(db *sqlite.DB, cfg Config) (*Scheduler, error) {
 			if err != nil {
 				return err
 			}
-			_, err = tx.Exec("INSERT INTO app_sessions VALUES (?,'active',?)", s.session, time.Now().UTC().Format(time.RFC3339Nano))
+			_, err = tx.Exec("INSERT INTO app_sessions (id,state,started_at) VALUES (?,'active',?)", s.session, time.Now().UTC().Format(time.RFC3339Nano))
 			return err
 		})
 	}
@@ -110,6 +130,24 @@ func Open(db *sqlite.DB, cfg Config) (*Scheduler, error) {
 		// Calls paused by a CLI change still wait for the user's decision.
 		err = db.Reader().QueryRow("SELECT count(*) FROM jobs WHERE state='change_paused'").Scan(&s.progress.CallsPaused)
 		s.progress.Planned = s.progress.CallsPaused
+	}
+	if err == nil && cfg.Workspace != nil {
+		err = db.Write(ctx, func(tx *sql.Tx) error {
+			_, e := tx.Exec(`UPDATE quota_attempts SET outcome='inconclusive' WHERE outcome='possible';
+ UPDATE quota_holds SET trial='',owner='' WHERE trial!='';
+ DELETE FROM process_leases WHERE pid IS NULL AND call_id IN(SELECT call FROM pending_dispatch) AND call_id NOT IN(SELECT call FROM dispatch_grants);
+ UPDATE jobs SET state=(SELECT reason FROM pending_dispatch WHERE call=jobs.call_id) WHERE call_id IN(SELECT call FROM pending_dispatch) AND NOT EXISTS(SELECT 1 FROM process_leases p WHERE p.call_id=jobs.call_id)`)
+			return e
+		})
+		var n int
+		if err == nil {
+			err = db.Reader().QueryRow("SELECT count(*) FROM jobs WHERE state IN('hard_limit','provider_quota')").Scan(&n)
+			s.progress.Planned += n
+			s.pendingLimits = n
+		}
+		if err == nil {
+			err = s.WakePending(ctx)
+		}
 	}
 	if err != nil {
 		lock.Close()
@@ -299,7 +337,31 @@ func (s *Scheduler) run(a *attempt) {
 		// Record the CLI state the call actually ran under.
 		a.call = effective
 		a.inputBytes = bytes
+		if ws := s.cfg.Workspace; ws != nil {
+			entry, e := ws.Entry(a.ctx, planEntry(a.planPath))
+			if e != nil {
+				return e
+			}
+			a.holdEpoch = s.policyEpoch
+			a.hold, e = ws.Grant(a.ctx, entry.Profile, string(effective.Profile.CLI), effective.ID, time.Now())
+			if e != nil {
+				s.failure = e
+				return e
+			}
+			if a.hold != "" {
+				return errors.New(a.hold)
+			}
+		}
 		if err := spawn(); err != nil {
+			if s.cfg.Workspace != nil {
+				e := s.db.Write(context.Background(), func(tx *sql.Tx) error {
+					_, e := tx.Exec("UPDATE dispatch_grants SET state='released' WHERE call=?", c.ID)
+					return e
+				})
+				if e != nil {
+					s.failure = e
+				}
+			}
 			return err
 		}
 		a.started = time.Now()
@@ -309,6 +371,11 @@ func (s *Scheduler) run(a *attempt) {
 			}
 		}
 		err = s.db.Write(context.Background(), func(tx *sql.Tx) error {
+			if s.cfg.Workspace != nil {
+				if _, e := tx.Exec("UPDATE dispatch_grants SET state='started' WHERE call=?", c.ID); e != nil {
+					return e
+				}
+			}
 			_, err := tx.Exec("UPDATE process_leases SET state='running',pid=?,spawned_at=? WHERE call_id=?", cmd.Process.Pid, a.started.UTC().Format(time.RFC3339Nano), c.ID)
 			if err != nil {
 				return err
@@ -323,7 +390,7 @@ func (s *Scheduler) run(a *attempt) {
 		return nil
 	}
 	// Resolve before handing the directory to the runner; the gate checks it again at Start.
-	dir, err := resolve(s.cfg.Root, c.Dir)
+	dir, err := resolve(s.storageRoot(c.Dir), c.Dir)
 	var res cli.Result
 	if err != nil {
 		a.rejected = true
@@ -331,11 +398,19 @@ func (s *Scheduler) run(a *attempt) {
 	} else {
 		res = cli.RunManaged(a.ctx, c.Profile, cli.Request{ID: c.ID, Prompt: c.Prompt, Images: c.Images, Schema: c.Schema, Dir: dir}, cli.Launch{Executable: c.Executable, Start: start, Force: a.force})
 	}
-	paper, _, _ := strings.Cut(a.planPath, "/")
+	paper := planEntry(a.planPath)
 	unlock := s.LockPaper(paper)
 	defer unlock()
 	s.mu.Lock()
-	if a.change != nil && a.ctx.Err() == nil && !s.stopped {
+	if a.hold != "" {
+		err = s.park(a)
+		if err == nil {
+			s.pendingLimits++
+		}
+		if err != nil {
+			s.failure = err
+		}
+	} else if a.change != nil && a.ctx.Err() == nil && !s.stopped {
 		var n int
 		if n, err = s.pauseForChange(a, a.change); err != nil {
 			s.failure = err
@@ -368,7 +443,23 @@ func (s *Scheduler) run(a *attempt) {
 		s.until = time.Now()
 	}
 	publish := s.committed
+	recheck := a.hold != "" && a.holdEpoch != s.policyEpoch
 	s.mu.Unlock()
+	if recheck && err == nil {
+		err = s.WakePending(context.Background())
+		if err != nil {
+			s.mu.Lock()
+			s.failure = err
+			s.mu.Unlock()
+		}
+	}
+	if err == nil && a.hold == "" && s.cfg.Workspace != nil && !a.started.IsZero() {
+		if e := s.wakeAfterRecovery(c.ID); e != nil {
+			s.mu.Lock()
+			s.failure = e
+			s.mu.Unlock()
+		}
+	}
 	if err == nil && publish != nil {
 		publish(paper, a.run)
 	}
@@ -382,7 +473,7 @@ func (s *Scheduler) Snapshot() lifecycle.Progress {
 	for _, n := range s.openItems {
 		p.ReviewsWaiting += n
 	}
-	if p.CallsWaiting > 0 || p.ReviewsWaiting > 0 || p.CallsPaused > 0 {
+	if p.CallsWaiting > 0 || p.ReviewsWaiting > 0 || p.CallsPaused > 0 || s.pendingLimits > 0 {
 		p.Phase = "waiting"
 	}
 	if len(s.queue)+len(s.active) > 0 {
@@ -419,6 +510,27 @@ func (s *Scheduler) Snapshot() lifecycle.Progress {
 // ReviewResolved clears the projection after the review service has saved its decision.
 // SetOpenItems records the unresolved review items of one paper for the
 // progress snapshot.
+func (s *Scheduler) OpenItems(id string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.openItems[id]
+}
+func (s *Scheduler) CurrentFor(entries map[string]bool) (string, float64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var start time.Time
+	id := ""
+	for _, a := range s.active {
+		if entries[planEntry(a.planPath)] && !a.started.IsZero() && (start.IsZero() || a.started.Before(start)) {
+			id = a.call.ID
+			start = a.started
+		}
+	}
+	if id != "" {
+		return id, time.Since(start).Seconds()
+	}
+	return "", 0
+}
 func (s *Scheduler) SetOpenItems(paper string, n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -53,6 +53,10 @@ func main() {
 		fmt.Println(`{"status":"SUCCESS"}`)
 		return
 	}
+	if _, ok := marker("quota"); ok {
+		fmt.Println(`{"type":"error","error":{"code":"quota_exhausted"}}`)
+		os.Exit(1)
+	}
 	dir, err := os.Getwd()
 	if err != nil {
 		log.Fatal(err)

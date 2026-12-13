@@ -4,6 +4,10 @@ import { captureToken, token } from "./api/client";
 import { TopBar } from "./components/TopBar";
 import { useRoute } from "./lib/hooks";
 import { Import, Library } from "./screens/Library";
+import { BatchImport, Catalog } from "./screens/Batch";
+import { Settings } from "./screens/Settings";
+import { Attention } from "./screens/Attention";
+import { Profiles } from "./screens/Profiles";
 import { Paper } from "./screens/Paper";
 import "./app.css";
 
@@ -23,14 +27,29 @@ function App() {
       </main>
     );
   return (
-    <>
-      <TopBar />
-      <main>
-        {route.screen === "library" && <Library />}
-        {route.screen === "import" && <Import />}
-        {route.screen === "paper" && <Paper id={route.id} tab={route.tab} />}
-      </main>
-    </>
+    <Profiles>
+      {(s) => (
+        <>
+          <TopBar />
+          <main>
+            {s.enabled && route.screen === "attention" && <Attention s={s} kind={route.kind} />}
+            {route.screen === "library" && (
+              <>
+                <Library />
+                {s.enabled && (
+                  <>
+                    <Catalog />
+                    <Settings selection={s} />
+                  </>
+                )}
+              </>
+            )}
+            {route.screen === "import" && (s.enabled ? <BatchImport /> : <Import />)}
+            {route.screen === "paper" && <Paper id={route.id} tab={route.tab} />}
+          </main>
+        </>
+      )}
+    </Profiles>
   );
 }
 

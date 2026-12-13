@@ -26,6 +26,7 @@ var Migrations = []Migration{
 	{2, "call_timings", schemaV2},
 	{3, "scheduler", schemaV3},
 	{4, "change_pauses", schemaV4},
+	{5, "workspace_sessions", "ALTER TABLE app_sessions ADD COLUMN generation INTEGER NOT NULL DEFAULT 0"},
 }
 
 // schemaV4 records CLI changes detected at claim time and the user's
@@ -151,6 +152,10 @@ func (db *DB) Migrate(ctx context.Context, ms []Migration) (int, error) {
 		if err := rows.Scan(&v, &c); err != nil {
 			rows.Close()
 			return 0, err
+		}
+		if v > len(ms) {
+			rows.Close()
+			return 0, fmt.Errorf("%w: database schema %d exceeds supported version %d", ErrMigrationDrift, v, len(ms))
 		}
 		applied[v] = c
 	}

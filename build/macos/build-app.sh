@@ -14,7 +14,7 @@ elif [ "$#" -ne 0 ]; then
 fi
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
-out="$here/out"
+out="${PEP_BUILD_OUT:-$here/out}"
 app="$out/Paper-EaTER-PANnel.app"
 cd "$repo"
 export GOCACHE="$PWD/.gocache" GOTMPDIR="$PWD/.tmp" TMPDIR="$PWD/.tmp" GOFLAGS=-mod=readonly GOPROXY=off
@@ -30,6 +30,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$here/launcher/Info.plist" "$app/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 if $dev; then
+  if [ -n "${PEP_TEST_BUNDLE_ID:-}" ]; then plutil -replace CFBundleIdentifier -string "$PEP_TEST_BUNDLE_ID" "$app/Contents/Info.plist"; fi
   mkdir -p "$app/Contents/Resources/fakecli"
   (cd "$repo" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -buildvcs=false -trimpath \
     -ldflags "-s -w" -o "$app/Contents/Resources/fakecli/fakecli" ./cmd/fakecli)

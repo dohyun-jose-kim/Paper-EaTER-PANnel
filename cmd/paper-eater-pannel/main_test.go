@@ -92,7 +92,7 @@ func checkLauncher(t *testing.T, mode string) {
 	if _, err := os.Stat(filepath.Join(cfg, other)); !os.IsNotExist(err) {
 		t.Fatalf("%s mode created %s", mode, other)
 	}
-	db, err := sqlite.Open(ctx, filepath.Join(cfg, used, "app.sqlite"))
+	db, err := sqlite.Open(ctx, filepath.Join(cfg, used, "profile-workspace-v1", "app.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}

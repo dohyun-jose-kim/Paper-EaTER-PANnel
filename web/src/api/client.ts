@@ -6,10 +6,25 @@ export function captureToken(): void {
   const m = /^#t=([0-9a-f]{64})$/.exec(location.hash);
   if (!m) return;
   sessionStorage.setItem(KEY, m[1]);
-  history.replaceState(null, "", location.pathname + location.search + "#/");
+  history.replaceState(
+    null,
+    "",
+    location.pathname +
+      location.search +
+      (new URLSearchParams(location.search).get("view") === "reviews"
+        ? "#/attention/reviews"
+        : new URLSearchParams(location.search).get("view") === "pauses"
+          ? "#/attention/pauses"
+          : "#/"),
+  );
 }
 
 export const token = (): string => sessionStorage.getItem(KEY) ?? "";
+
+export let profileScope = "";
+export function setProfileScope(scope: string) {
+  profileScope = scope;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -33,10 +48,11 @@ function describe(status: number, body: unknown): string {
 export function api(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("X-App-Token", token());
+  if (profileScope) headers.set("X-Profile-Scope", profileScope);
   return fetch(path, { ...init, headers });
 }
 
-async function parse<T>(r: Response): Promise<T> {
+export async function parse<T>(r: Response): Promise<T> {
   const text = await r.text();
   let body: unknown = text;
   try {

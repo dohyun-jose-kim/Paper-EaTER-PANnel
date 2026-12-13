@@ -13,7 +13,7 @@ Status: **LLM-Confirmed engineering contract**, except explicitly labeled candid
 
 | Topic | LLM-Confirmed contract |
 |---|---|
-| Identity | Use opaque generated UUIDs for paper, plan, run, call, item, response, approval, Apply and revision identities. Never recover identity by parsing a display name or filename. Provider session IDs remain separate namespaced observations. |
+| Identity | Use stable identifiers for paper, plan, run, call, item, response, approval, Apply and revision records. The legacy paper ID is the source digest. The profile design distinguishes its catalog and source references as specified below. Never recover identity by parsing a display name or filename. Provider session IDs remain separate namespaced observations. |
 | Immutable evidence | SHA-256 identifies original source bytes and immutable stored payload bytes. Retain the bytes used for each digest. Do not hash a JSON object after an unspecified reserialization and assume the digest is unchanged. A digest is an integrity reference, not scientific verification. |
 | Time and order | Use UTC RFC 3339 timestamps with available fractional precision. A per-paper event sequence defines mutation order; wall-clock order does not. Capture actor and settings-at-time references. |
 | Serialization | UTF-8 JSON for records, one complete versioned JSON event per JSONL line, UTF-8 Markdown for readable projections. JSON examples below are illustrative. Versioned JSON Schema Draft 2020-12 is the schema baseline; schema IDs and hashes accompany records. |
@@ -23,6 +23,53 @@ Status: **LLM-Confirmed engineering contract**, except explicitly labeled candid
 | Validation | Validate command schemas and semantic authorization in Go. Validate responses at the browser boundary as well. Shared schema-generated types may reduce drift, but compile-time types do not replace runtime validation. |
 
 [JSON Schema Draft 2020-12](https://json-schema.org/draft/2020-12) supplies schema vocabulary. The selected field meanings and semantic invariants here are application decisions. Exact generator/validator package pins are part of EV-03/EV-05.
+
+## User profile ownership
+
+**Current implementation.** The [importer](../../internal/pipeline/importer/importer.go) reuses identical bytes at `<digest>/source.pdf`. The [paper detail handler](../../internal/api/loop.go) derives the display title from the filename and joins review counts and runs by digest. The [review log](../../internal/api/review_loop.go) is paper-local. The [execution plan](../../internal/scheduler/plan.go) binds the paper digest and per-call page evidence. Its CLI profile identifies a route, model and effort. It does not identify a human workspace.
+
+**Confirmed ownership rules.** Profile names are user-defined. CLI login belongs to the machine. The following scopes apply to persisted records and to the lists, counts, rankings and notifications derived from them.
+
+| Scope | Record and identity | Observable behavior |
+|---|---|---|
+| Shared original | SHA-256 of the original PDF bytes | Two identical uploads share one retained original, including when their filenames differ. Different bytes retain distinct digests even when the user relates them to the same paper. |
+| Shared catalog | Stable logical paper reference and shared bibliographic fields | Every profile can find a registered paper and compare its title and journal. A profile may link from search or import a PDF and confirm a candidate. New catalog entries and explicit Global corrections can change shared search results. |
+| Profile library | Owner profile and its library entry, with source-to-paper links | Membership, main/supplement roles, accepted and rejected candidates, and confirmation state belong to the deciding profile. Searching the catalog does not enroll a paper or confirm a relationship. With the same catalog and query, another profile's private decisions cannot change candidate inclusion, order or preselection. |
+| Bibliographic corrections | Paper and field, with explicit Global or This profile only scope | A local correction affects its owner. A later Global update to the same field takes display precedence, including for a profile with an older local correction. Editing the journal does not displace a local title. Keep source observations, filename fallback and corrections distinguishable. |
+| Run and review | Approving profile, run and frozen input scope | Bind source digests, selected pages and execution settings at approval. Calls, responses, approvals, change sets, results, usage and benchmark records follow that owner through queueing, execution and profile switches. A later attachment or role correction cannot expand or replace approved inputs. |
+| Settings and presets | Owning profile | Setup offers Global defaults or an explicit full settings-and-presets copy from a chosen profile. Copying replaces those target settings and presets. Each profile retains its paper corrections, library decisions, history, results and usage. |
+
+**LLM-Confirmed engineering contract.** Carry separate references for source bytes, logical paper, profile library entry and approved run inputs. Validate owner and record together for history reads, writes, response replay and result lookup. A stale tab keeps its original command scope through a profile switch. A mismatched command must not write into the newly selected profile. Group benchmark queries and counters by owner before projecting them. A cross-profile CLI-change notice can direct the user to the owner for a decision. Review contents and user responses stay with the owner. The physical layout and legacy ID mapping belong to migration.
+
+**Acceptance cases for implementation.**
+
+1. Two profiles import identical bytes. The first accepts the file as a supplement. The second finds the shared paper and rejects that link. Verify one source copy, independent library entries and no change to either profile's decisions when revisiting the other.
+2. Hold the shared catalog fixed. Correct a title locally, reject a candidate and answer a review item. The other profile's search order, confirmation indicators, review counts and results stay as before. Then publish an explicit Global title update. Both profiles see that title, and any local journal correction still applies.
+3. Approve a run on page 1 of one source, link another PDF as a supplement, then switch profiles. Queued calls still use the original digest and page 1. Results, review, benchmark and usage accrue only to the approving profile. Copy its settings into the other profile and repeat the history checks.
+4. Remove one profile's reference while another profile still references the original. Reopen the retained reference and its approved inputs. Verify the original digest and the other profile's decisions. The disposition of a final reference is a separate lifecycle policy.
+
+**Last unlink and purge (approved at step 6).** A committed catalog entry with zero memberships remains discoverable. Unlink changes membership only. Cleanup must consult the committed catalog and publication receipts before treating unregistered bytes as abandoned. For an explicit H-02 purge, serialize the final dependency check with new links, batch publication and approval creation for that source. Include all catalog references, memberships, approved inputs and retained evidence. A newly acquired reference outside the approved deletion scope makes the preview stale. Test a concurrent relink and purge on the same digest, alongside an interrupted upload. Verify that each surviving reference resolves and that cleanup preserves the committed, unlinked entry.
+
+**Title and journal revisions (approved at step 6).** Assign an internal commit order shared by Global and private edits of the same paper and field. Compare the latest applicable Global and owner-local revisions in that order. Expose only an opaque reference to the effective revision. A deliberate local edit based on the current field can supersede a Global update. If the edit was based on a superseded value, show the current value before accepting the correction. For fields shown for approval, bind the value, source and effective revision to the preview. Recheck these under the confirmation gate. A changed effective field requires a fresh preview. An edit private to another profile must not invalidate it. Keep older revisions under the existing retention and explicit deletion policy. Protect those needed by surviving approvals.
+
+For acceptance, open a preview showing a Global title, update that title in another window and submit the old preview. A fresh preview must show the new Global value and preserve the local journal. After approval, edit the title locally. The approving profile sees its new title, another profile sees the Global title, and reopening the approval reproduces the value originally approved.
+
+## Batch Review and registration
+
+**Confirmed workflow.** Select one or more PDFs. For each file, show the filename, available title and journal, their sources, and candidates from both the shared catalog and main papers in the same batch. Label filename-derived titles as fallbacks. Show an unknown journal as unknown. The user compares candidates and chooses to register a paper, link to a paper with a role, or exclude this file. A byte match can suggest reuse. Only the user's decision establishes the relationship. Searching the catalog directly also supports linking an existing original into the current profile.
+
+| State or event | Required outcome |
+|---|---|
+| Review in progress | Pending decisions belong to the current profile and batch. Block profile switching across its app windows. A cross-profile pause notification remains visible. If a proposed parent is excluded or replaced, return its dependent rows to undecided and explain which target changed. |
+| Quit or discard before submission | Warn on orderly exit and let the user stay or discard. Discard all unregistered selections and temporary inputs on exit. After a forced exit, reclaim abandoned staging on restart. The user starts again by selecting files. Preserve source files and existing registrations. |
+| Final registration | Enable submission only after every row has a valid disposition. Revalidate owner, targets, dependencies and source digests together. An excluded row creates no registration. A stale target returns to review with no partial publication. |
+| Submission outcome unknown | Reconcile the submitted request against a durable receipt. A committed batch is visible in full, including after restart. A failed publication leaves no visible partial batch. The receipt records a submitted operation and never restores an unfinished review. |
+
+**LLM-Confirmed engineering contract.** Use a distinct row identity even for identical bytes. Identify final submission by owner and request ID, and bind that ID to the exact decisions and target references. Replay of the same payload returns the original receipt. Reuse of the ID with different decisions returns a conflict. A later intentional link starts a new review and request. Check existing equivalent relationships before inserting an edge. Registering the same bytes twice never duplicates the retained source.
+
+**Approved publication design.** Stage and verify new bytes outside public reads. Publish immutable bytes with digest checks before a single SQLite transaction exposes catalog entries, owner links, decisions and the receipt. Concurrent publishers may reuse verified bytes. Every reader, including search and direct asset lookup, must consult committed references. A directory scan cannot publish a batch. After a crash, remove only unreferenced staging with no active publisher or committed reference. Verify both filesystem bytes and SQLite rows at failure boundaries.
+
+**Acceptance.** Exercise renamed identical files in one selection, an existing paper and a same-batch parent, a rejected suggestion, a removed parent, two concurrent submissions of one request, a lost success response, an intentional later link, an invalid file, and quit before submission. Interrupt before and after the visibility transaction. For every case check the original count, visible references, owner-specific roles and receipt. Reopening after an abandoned review must offer a fresh file selection.
 
 ## Minimum entity records and authority
 

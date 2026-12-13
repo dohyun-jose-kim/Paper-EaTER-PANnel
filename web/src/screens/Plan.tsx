@@ -2,7 +2,7 @@
 // with call counts and benchmark records, and approves it. Nothing runs before
 // approval. No call kind is preselected: the default waits for benchmark data.
 import { useState } from "react";
-import { ApiError } from "../api/client";
+import { profileScope, getJSON, postJSON, ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import type { CallKind, DraftResponse, MethodChoice, PaperDetail, PlanBenchmark, RouteOption } from "../api/types";
 import { percent, seconds, useResource } from "../lib/hooks";
@@ -24,6 +24,42 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
   const routes = useResource(ep.routes, [], []);
   const [form, setForm] = useState<Form>(empty);
   const [draft, setDraft] = useState<DraftResponse>();
+  const [pages, setPages] = useState("");
+  const [preset, setPreset] = useState("");
+  const config = useResource(profileScope ? () => getJSON<import("../api/types").ProfileSettings>("/api/settings") : null, [profileScope], []);
+  const selectedPages = pages.trim() ? pages.split(",").map((p) => Number(p.trim())) : undefined;
+  const pagesValid = !selectedPages || selectedPages.every((n) => Number.isInteger(n) && n >= 1 && n <= paper.pages);
+  async function savePreset() {
+    if (!config.data || !preset.trim()) return;
+    const profiles = (routes.data ?? [])
+      .filter((r) => Object.values(form).some((v) => v.routes.includes(r.cli)))
+      .map(({ cli, model, effort }) => ({ cli, model, effort }));
+    try {
+      await postJSON("/api/settings", {
+        base: config.data,
+        settings: { ...config.data, presets: { ...config.data.presets, [preset.trim()]: { form, profiles } } },
+        apply: {},
+      });
+      config.reload();
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  function usePreset(name: string) {
+    const saved = config.data?.presets[name] as { form: Form; profiles: { cli: string; model: string; effort?: string }[] } | undefined;
+    if (
+      !saved?.form ||
+      !saved.profiles.every((p) => routes.data?.some((r) => r.cli === p.cli && r.model === p.model && r.effort === p.effort))
+    ) {
+      setError("Check the preset against the available CLI routes.");
+      return;
+    }
+    setForm(saved.form);
+    setPreset(name);
+    setDraft(undefined);
+    setError("");
+  }
   const [rerunOf, setRerunOf] = useState(() => pendingReruns.get(paper.digest));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +72,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
   const voters = (kind: CallKind) => form[kind].routes.length * form[kind].repeats;
   const chosen = KINDS.filter(({ kind }) => form[kind].on);
   const invalid = chosen.find(({ kind }) => !VOTERS.includes(voters(kind)));
-  const ready = chosen.length > 0 && !invalid;
+  const ready = pagesValid && chosen.length > 0 && !invalid;
 
   const build = async () => {
     setError("");
@@ -55,7 +91,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
       setDraft(
         rerunOf
           ? await ep.rerun({ paper: paper.digest, run: rerunOf.run, items: rerunOf.items, kinds })
-          : await ep.buildPlan({ paper: paper.digest, kinds }),
+          : await ep.buildPlan({ paper: paper.digest, kinds, pages: selectedPages }),
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not build the plan.");
@@ -99,7 +135,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
             <hr />
           </>
         )}
-        {(
+        {
           <>
             <h2>{rerunOf ? "Rerun plan" : "Execution plan"}</h2>
             {rerunOf && (
@@ -118,7 +154,43 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
                 </button>
               </p>
             )}
-            <p className="muted">Choose one or both call kinds. Each kind votes separately. Voters per kind = routes × repeats and must be 1, 3 or 5.</p>
+            <p className="muted">
+              Choose one or both call kinds. Each kind votes separately. Voters per kind = routes × repeats and must be 1, 3 or 5.
+            </p>
+            {profileScope && (
+              <>
+                <label>
+                  Run preset{" "}
+                  <select defaultValue="" onChange={(e) => usePreset(e.target.value)}>
+                    <option value="">Choose a saved preset</option>
+                    {Object.keys(config.data?.presets || {}).map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Preset name <input value={preset} onChange={(e) => setPreset(e.target.value)} />
+                </label>
+                <button disabled={!ready || !preset.trim() || !config.data} onClick={() => void savePreset()}>
+                  Save current method as preset
+                </button>
+              </>
+            )}
+            {!rerunOf && (
+              <label>
+                Pages{" "}
+                <input
+                  aria-label="Pages to process"
+                  placeholder="All pages, or 1, 3"
+                  value={pages}
+                  onChange={(e) => {
+                    setPages(e.target.value);
+                    setDraft(undefined);
+                  }}
+                />
+              </label>
+            )}
+            {!pagesValid && <p role="alert">Enter page numbers from 1 to {paper.pages}, separated by commas.</p>}
             {routes.error && <p className="notice error">{routes.error.message}</p>}
             {KINDS.map(({ kind, label, note }) => (
               <fieldset key={kind}>
@@ -146,7 +218,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
               Build plan
             </button>
           </>
-        )}
+        }
         {error && <p className="notice error">{error}</p>}
       </section>
       <section className="panel">

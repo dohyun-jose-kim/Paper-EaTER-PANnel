@@ -5,6 +5,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 type AvailableRoute struct {
@@ -75,12 +76,16 @@ type RunState struct {
 	Digest string `json:"digest"`
 }
 type PaperRecord struct {
-	Digest       string         `json:"digest"`
-	Filename     string         `json:"filename"`
-	Title        string         `json:"title"`
-	Pages        int            `json:"pages"`
-	LatestRun    *RunState      `json:"latestRun"`
-	ReviewCounts map[string]int `json:"reviewCounts"`
+	CatalogID    string              `json:"catalogId,omitempty"`
+	SourceDigest string              `json:"sourceDigest,omitempty"`
+	Role         string              `json:"role,omitempty"`
+	Metadata     *workspace.Metadata `json:"metadata,omitempty"`
+	Digest       string              `json:"digest"`
+	Filename     string              `json:"filename"`
+	Title        string              `json:"title"`
+	Pages        int                 `json:"pages"`
+	LatestRun    *RunState           `json:"latestRun"`
+	ReviewCounts map[string]int      `json:"reviewCounts"`
 }
 type PaperDetail struct {
 	PaperRecord
@@ -140,9 +145,10 @@ type Unresolved struct {
 	Reason string `json:"reason"`
 }
 type PreviewContent struct {
-	Changes    []Change     `json:"changes"`
-	Unresolved []Unresolved `json:"unresolved"`
-	Warnings   []string     `json:"warnings"`
+	Bibliography *workspace.Metadata `json:"bibliography,omitempty"`
+	Changes      []Change            `json:"changes"`
+	Unresolved   []Unresolved        `json:"unresolved"`
+	Warnings     []string            `json:"warnings"`
 }
 type PreviewResponse struct {
 	PreviewRef

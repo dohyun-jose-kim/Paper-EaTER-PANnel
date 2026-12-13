@@ -40,7 +40,7 @@ func TestContract(t *testing.T) {
 	choices := MethodChoice{[]RouteChoice{{cli.DefaultProfiles[cli.Claude]}}, 3}
 	plan := PlanRequest{paper, map[string]MethodChoice{"page": choices}, []int{1}}
 	state := RunState{run, "finished", digest}
-	record := PaperRecord{paper, "paper.pdf", "paper", 3, &state, map[string]int{"resolved": 1, "unresolved": 0}}
+	record := PaperRecord{Digest: paper, Filename: "paper.pdf", Title: "paper", Pages: 3, LatestRun: &state, ReviewCounts: map[string]int{"resolved": 1, "unresolved": 0}}
 	result := scheduler.RunResults{Plan: scheduler.Plan{Method: "page", RunID: run, PaperDigest: paper, PageCount: 3}}
 	for i, v := range []string{"Alpha", "Beta", "Gamma"} {
 		result.Plan.Calls = append(result.Plan.Calls, scheduler.Call{ID: run + []string{"-000001", "-000002", "-000003"}[i], TaskKind: "page", TaskRef: "1", Evidence: []scheduler.PageInput{{Page: 1}}})
@@ -66,7 +66,7 @@ func TestContract(t *testing.T) {
 	imported.ReviewCounts = map[string]int{"resolved": 0, "unresolved": 0}
 	stale := Conflict{Error: "version_conflict", Latest: reviewRef(paper)}
 	approve := "/api/plans/" + run + "/approve"
-	v := frozenPreview{PreviewRequest: PreviewRequest{Paper: paper, Run: run}, PreviewContent: PreviewContent{[]Change{}, []Unresolved{}, []string{}}}
+	v := frozenPreview{PreviewRequest: PreviewRequest{Paper: paper, Run: run}, PreviewContent: PreviewContent{Changes: []Change{}, Unresolved: []Unresolved{}, Warnings: []string{}}}
 	v.describePage(cohort.Pages[0], review.Responses, nil)
 	data, _ := json.Marshal(v.PreviewContent)
 	preview.Digest = paperfs.Digest(data)
@@ -100,7 +100,7 @@ func TestContract(t *testing.T) {
 		c := ConfirmRequest{preview, decision}
 		cases["confirm-"+decision] = example{"POST", "/api/changeset/confirm", c, 200, c}
 	}
-	pending := frozenPreview{PreviewRequest: v.PreviewRequest, PreviewContent: PreviewContent{[]Change{}, []Unresolved{}, []string{}}}
+	pending := frozenPreview{PreviewRequest: v.PreviewRequest, PreviewContent: PreviewContent{Changes: []Change{}, Unresolved: []Unresolved{}, Warnings: []string{}}}
 	pending.describePage(cohort.Pages[0], nil, nil)
 	for _, name := range []string{"preview-pending", "preview-override"} {
 		content, _ := json.Marshal(pending.PreviewContent)
@@ -112,7 +112,7 @@ func TestContract(t *testing.T) {
 		} else {
 			cases["confirm-incomplete"] = example{"POST", "/api/changeset/confirm", c, 409, Conflict{Error: "review incomplete", Latest: reviewRef(paper)}}
 			pending.Override = true
-			pending.PreviewContent = PreviewContent{[]Change{}, []Unresolved{}, []string{}}
+			pending.PreviewContent = PreviewContent{Changes: []Change{}, Unresolved: []Unresolved{}, Warnings: []string{}}
 			pending.describePage(cohort.Pages[0], nil, nil)
 		}
 	}

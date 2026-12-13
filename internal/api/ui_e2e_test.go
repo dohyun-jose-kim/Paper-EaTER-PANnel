@@ -23,6 +23,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 // e2e drives the product UI in Chrome against the real backend with the
@@ -39,7 +40,8 @@ type e2e struct {
 	problems []string // CSP violations and uncaught exceptions
 }
 
-func newE2E(t *testing.T) *e2e {
+func newE2E(t *testing.T) *e2e { return newProfileE2E(t, false) }
+func newProfileE2E(t *testing.T, enabled bool) *e2e {
 	ctx, done := browser(t) // bounded at 90 s; the loop takes about 30 s
 	t.Cleanup(done)
 	dir := t.TempDir()
@@ -60,12 +62,23 @@ func newE2E(t *testing.T) *e2e {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	sched, err := scheduler.Open(db, scheduler.Config{Root: root, Routes: routes})
+	var ws *workspace.Store
+	if enabled {
+		ws, err = workspace.Open(t.Context(), db, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		root = filepath.Join(root, "papers")
+		if err = os.Mkdir(root, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sched, err := scheduler.Open(db, scheduler.Config{Root: root, Routes: routes, Workspace: ws})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { sched.Close() })
-	s, err := Start(Config{Root: root, Loop: &Loop{Scheduler: sched, Routes: routes, TempDir: t.TempDir()}, Lifecycle: lifecycle.New(sched, nil)})
+	s, err := Start(Config{Root: root, Workspace: ws, Loop: &Loop{Scheduler: sched, Routes: routes, TempDir: t.TempDir()}, Lifecycle: lifecycle.New(sched, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +113,15 @@ func newE2E(t *testing.T) *e2e {
 	if err := chromedp.Do(ctx, chromedp.Navigate("about:blank"), enable); err != nil {
 		t.Fatal(err)
 	}
-	open(t, ctx, s.URL())
+	if enabled {
+		if err := chromedp.Do(ctx, chromedp.Navigate(s.URL()), chromedp.WaitVisible("section.panel input"), chromedp.SendKeys("section.panel input", "Fixture one")); err != nil {
+			t.Fatal(err)
+		}
+		e.click("section.panel button", "Create profile")
+		e.wait("profile library", `document.body.innerText.includes("Paper library")`)
+	} else {
+		open(t, ctx, s.URL())
+	}
 	return e
 }
 
@@ -215,7 +236,11 @@ func (e *e2e) answer() map[string]int {
 		case "Missing output":
 			e.click(panel, "Acknowledge missing output")
 		case "No majority":
-			e.click(panel, "Select")
+			if js[bool](e, `[...document.querySelectorAll(".review-grid > section.panel:last-child button")].some(b=>b.textContent.trim().startsWith("Select"))`) {
+				e.click(panel, "Select")
+			} else {
+				e.click(panel, "Acknowledge missing outputs")
+			}
 		default:
 			e.t.Fatalf("unexpected item kind %q", kind)
 		}

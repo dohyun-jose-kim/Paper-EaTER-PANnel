@@ -4,7 +4,7 @@
 // uses its JavaScript fallbacks for JPEG 2000 and JBIG2 images.
 import { useEffect, useRef, useState } from "react";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { token } from "../api/client";
+import { token, profileScope } from "../api/client";
 import { fileURL } from "../api/endpoints";
 import type { Box } from "../api/types";
 
@@ -27,13 +27,15 @@ function loadPdfJs() {
 
 const docs = new Map<string, Promise<PdfDoc>>();
 function loadDoc(path: string): Promise<PdfDoc> {
-  let d = docs.get(path);
+  const key = profileScope + ":" + path;
+  const scope = profileScope;
+  let d = docs.get(key);
   if (!d) {
     d = loadPdfJs().then(
       (m) =>
         m.getDocument({
           url: fileURL(path),
-          httpHeaders: { "X-App-Token": token() },
+          httpHeaders: { "X-App-Token": token(), "X-Profile-Scope": scope },
           enableXfa: false,
           useWasm: false,
           wasmUrl: DATA + "wasm/",
@@ -42,8 +44,8 @@ function loadDoc(path: string): Promise<PdfDoc> {
           standardFontDataUrl: DATA + "standard_fonts/",
         }).promise as unknown as Promise<PdfDoc>,
     );
-    d.catch(() => docs.delete(path));
-    docs.set(path, d);
+    d.catch(() => docs.delete(key));
+    docs.set(key, d);
   }
   return d;
 }

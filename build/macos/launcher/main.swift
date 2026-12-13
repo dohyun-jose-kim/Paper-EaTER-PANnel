@@ -36,6 +36,7 @@ struct Snap: Decodable {
     var callElapsedS: Double
     var elapsedS: Double
     var reviewsWaiting: Int
+    var callsPaused: Int
     var forceAvailable: Bool
     var longCall: Bool
     var tabs: Int
@@ -72,6 +73,9 @@ enum Choice: String { case stop, background, cancel, force }
         if devFakeCLI {
             let fakeDir = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/fakecli")
             arguments += ["-dev-fake-cli", fakeDir.path]
+            if let i = args.firstIndex(of: "--dev-data-root"), i + 1 < args.count {
+                arguments += ["-data-root", args[i + 1]]
+            }
         }
         p.arguments = arguments
         let out = Pipe()
@@ -180,12 +184,13 @@ enum Choice: String { case stop, background, cancel, force }
 
 struct SpineView: View {
     @ObservedObject var model: Model
+    let navigate: (String) -> Void
     let open: () -> Void, cancelCall: () -> Void, quit: () -> Void, force: () -> Void
     func mmss(_ s: Double) -> String { String(format: "%d:%02d", Int(s) / 60, Int(s) % 60) }
     var title: String {
         switch model.s?.phase {
         case "processing": return "Processing"
-        case "waiting": return "Waiting for your review"
+        case "waiting": return "Waiting"
         case "stopping": return "Stopping…"
         case "stopped": return "Stopped"
         default: return model.connected ? "Idle" : "Connecting…"
@@ -216,7 +221,12 @@ struct SpineView: View {
                         systemImage: "clock.badge.exclamationmark"
                     ).foregroundStyle(.orange).font(.callout)
                 }
-                Label("\(s.reviewsWaiting) review items waiting", systemImage: "tray.full").font(.callout)
+                if s.callsPaused > 0 {
+                    Button("\(s.callsPaused) \(s.callsPaused == 1 ? "call" : "calls") paused after a CLI change") { navigate("pauses") }
+                }
+                if s.reviewsWaiting > 0 {
+                    Button("\(s.reviewsWaiting) \(s.reviewsWaiting == 1 ? "item" : "items") waiting for your review") { navigate("reviews") }
+                }
                 Label(
                     s.tabs > 0 ? "Dashboard open in Chrome" : "No dashboard tab open",
                     systemImage: s.tabs > 0 ? "macwindow" : "macwindow.badge.plus"
@@ -272,6 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         popover.contentViewController = NSHostingController(
             rootView: SpineView(
                 model: model,
+                navigate: { [weak self] view in self?.openDashboard(view: view) },
                 open: { [weak self] in self?.openDashboard() },
                 cancelCall: { [weak self] in self?.cancelCall() },
                 quit: { [weak self] in
@@ -314,7 +325,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         guard let s = model.s else { return }
         let t =
             s.phase == "processing"
-            ? " \(s.done)/\(s.planned)" : (s.phase == "waiting" ? " \(s.reviewsWaiting)" : "")
+            ? " \(s.done)/\(s.planned)" : (s.phase == "waiting" ? " Waiting" : "")
         item.button?.title = t + (s.longCall ? " ⏱" : "")
         NSApp.dockTile.badgeLabel = s.phase == "processing" ? "\(s.done)/\(s.planned)" : nil
     }
@@ -340,10 +351,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         return false
     }
 
-    func openDashboard() {
+    func openDashboard(view: String? = nil) {
+        var target = URLComponents(url: backend.dashboardURL, resolvingAgainstBaseURL: false)!
+        if let view { target.queryItems = [URLQueryItem(name: "view", value: view)] }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        p.arguments = ["-a", "Google Chrome", backend.dashboardURL.absoluteString]
+        p.arguments = ["-a", "Google Chrome", target.url!.absoluteString]
         try? p.run()
     }
 
@@ -445,7 +458,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").first?
                 .activate()
         }
-        let result = await backend.request("/api/ask", ["source": source], timeout: 604800)
+        var result = await backend.request("/api/ask", ["source": source], timeout: 604800)
+        if result?["via"] as? String == "batch", let id = result?["batch"] as? String {
+            let alert = NSAlert()
+            alert.messageText = "Discard this PDF batch before quitting?"
+            alert.informativeText = "All unregistered selections will be lost."
+            alert.addButton(withTitle: "Keep reviewing")
+            alert.addButton(withTitle: "Discard batch")
+            guard alert.runModal() == .alertSecondButtonReturn else { keepRunning(); return }
+            result = await backend.request("/api/ask", ["source": source, "batch": id], timeout: 604800)
+        }
         guard !loggingOut else { return }
         let choice: Choice
         let via = result?["via"] as? String

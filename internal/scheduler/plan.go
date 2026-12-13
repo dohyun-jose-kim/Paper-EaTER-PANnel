@@ -12,19 +12,23 @@ import (
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
+	"strings"
 )
 
 // LLM-Proposed: embed the ordered per-call input manifests in the paper-local plan.
 // Plan and Approval are immutable paper-local files. The approval producer
 // supplies their relative paths only after durably recording the user's decision.
 type Plan struct {
-	OriginRun   string   `json:",omitempty"`
-	OriginItems []string `json:",omitempty"`
-	Method      string   `json:",omitempty"`
-	RunID       string
-	PaperDigest string `json:",omitempty"`
-	PageCount   int    `json:",omitempty"`
-	Calls       []Call
+	LibraryEntry string   `json:",omitempty"`
+	OwnerProfile string   `json:",omitempty"`
+	OriginRun    string   `json:",omitempty"`
+	OriginItems  []string `json:",omitempty"`
+	Method       string   `json:",omitempty"`
+	RunID        string
+	PaperDigest  string `json:",omitempty"`
+	PageCount    int    `json:",omitempty"`
+	Calls        []Call
 }
 type Approval struct {
 	RunID, PlanSHA256 string
@@ -59,6 +63,7 @@ type Route struct {
 	Validate     func(Call, json.RawMessage) bool
 }
 type Config struct {
+	Workspace   *workspace.Store
 	Root        string
 	Concurrency int
 	PerCLI      map[cli.Name]int
@@ -98,20 +103,53 @@ func readRecord(root, path string, dst any) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(b)), json.Unmarshal(b, dst)
 }
 
+func (s *Scheduler) storageRoot(rel string) string {
+	if s.cfg.Workspace != nil && strings.HasPrefix(rel, "profiles/") {
+		return s.cfg.Workspace.Root
+	}
+	return s.cfg.Root
+}
+
+func planEntry(rel string) string {
+	if strings.HasPrefix(rel, "profiles/") {
+		parts := strings.Split(rel, "/")
+		if len(parts) >= 6 && parts[2] == "papers" {
+			return parts[3]
+		}
+	}
+	p, _, _ := strings.Cut(rel, "/")
+	return p
+}
+
 func (s *Scheduler) read(r records) (Plan, records, error) {
 	var p Plan
 	var a Approval
-	pd, err := readRecord(s.cfg.Root, r.planPath, &p)
+	pd, err := readRecord(s.storageRoot(r.planPath), r.planPath, &p)
 	if err != nil {
 		return p, r, err
 	}
-	ad, err := readRecord(s.cfg.Root, r.approvalPath, &a)
+	ad, err := readRecord(s.storageRoot(r.approvalPath), r.approvalPath, &a)
 	if err != nil {
 		return p, r, err
 	}
 	if !a.Approved || a.RunID != p.RunID || a.PlanSHA256 != pd || p.RunID == "" || len(p.Calls) == 0 ||
 		(r.planDigest != "" && (pd != r.planDigest || ad != r.approvalDigest)) {
 		return p, r, errors.New("missing or stale execution approval")
+	}
+	if ws := s.cfg.Workspace; ws != nil {
+		e, err := ws.Entry(context.Background(), planEntry(r.planPath))
+		if err != nil {
+			return p, r, err
+		}
+		runDir := filepath.Join(e.Directory(), "runs", p.RunID)
+		if p.PaperDigest != e.Source || (!e.Legacy || p.OwnerProfile != "") && (p.OwnerProfile != e.Profile || p.LibraryEntry != e.ID) || filepath.Dir(r.planPath) != runDir || filepath.Dir(r.approvalPath) != runDir {
+			return p, r, errors.New("approval owner or input mismatch")
+		}
+		for _, call := range p.Calls {
+			if call.Dir != filepath.Join(runDir, "calls", call.ID, "work") {
+				return p, r, errors.New("call outside approved workspace")
+			}
+		}
 	}
 	r.planDigest, r.approvalDigest = pd, ad
 	return p, r, nil
@@ -153,7 +191,7 @@ func (s *Scheduler) gate(ctx context.Context, j job) (int64, Call, error) {
 	if err := route.Verify(ctx, c); err != nil {
 		return 0, c, err
 	}
-	dir, err := resolve(s.cfg.Root, c.Dir)
+	dir, err := resolve(s.storageRoot(c.Dir), c.Dir)
 	if err != nil {
 		return 0, c, err
 	}

@@ -160,7 +160,7 @@ func (s *Scheduler) Pauses(ctx context.Context) ([]Pause, error) {
 		if err := rows.Scan(&p.ID, &plan, &p.Run, &p.CLI, &reasons, &p.DetectedAt, &p.Calls); err != nil {
 			return nil, err
 		}
-		p.Paper, _, _ = strings.Cut(plan, "/")
+		p.Paper = planEntry(plan)
 		if err := json.Unmarshal([]byte(reasons), &p.Reasons); err != nil {
 			return nil, err
 		}
@@ -321,7 +321,7 @@ func (s *Scheduler) updatePause(id int64, ce *ChangeError) error {
 
 func (s *Scheduler) cancelPaused(id int64, p pauseRecord) error {
 	// Same lock order as run: the paper lock, then mu.
-	paper, _, _ := strings.Cut(p.records.planPath, "/")
+	paper := planEntry(p.records.planPath)
 	unlock := s.LockPaper(paper)
 	defer unlock()
 	s.mu.Lock()

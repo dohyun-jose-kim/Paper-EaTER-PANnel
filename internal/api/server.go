@@ -39,10 +39,13 @@ import (
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 // Config configures a Server.
 type Config struct {
+	Workspace      *workspace.Store
+	Reference      benchmark.Reference
 	AckWarning     func(string) error
 	PendingWarning func() (*FileVaultNotice, error)
 	Loop           *Loop
@@ -54,6 +57,8 @@ type Config struct {
 
 // Server is a running loopback server.
 type Server struct {
+	profile       profileState
+	metadataMu    sync.RWMutex
 	noticeMu      sync.Mutex
 	noticeVersion int64
 	cfg           Config
@@ -116,6 +121,11 @@ func Start(cfg Config) (*Server, error) {
 	s.mountUI(mux)
 	mux.Handle("GET /api/benchmark", s.guard(http.HandlerFunc(s.benchmark)))
 	s.noticeRoutes(mux)
+	s.profileRoutes(mux)
+	if cfg.Workspace != nil {
+		s.batchRoutes(mux)
+		s.profileActivity(mux)
+	}
 	if cfg.Loop != nil {
 		s.loopRoutes(mux)
 		cfg.Loop.Scheduler.SetResultPublisher(s.resultCommitted)
@@ -129,17 +139,24 @@ func Start(cfg Config) (*Server, error) {
 			s.Publish(kind, data)
 		})
 		mux.Handle("GET /api/lifecycle", s.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, http.StatusOK, lc.Snapshot())
+			writeJSON(w, http.StatusOK, s.projected(r.Context(), lc.Snapshot()))
 		})))
 		for _, route := range []string{"quit", "ask", "answer", "closing", "cancel-call"} {
 			mux.Handle("POST /api/"+route, s.guard(http.HandlerFunc(s.lifecycleCommand)))
 		}
 		go func() {
+			day := time.Now().Format(time.DateOnly)
 			ticker := time.NewTicker(time.Second)
 			defer ticker.Stop()
 			for {
 				select {
 				case <-ticker.C:
+					if today := time.Now().Format(time.DateOnly); cfg.Workspace != nil && today != day {
+						day = today
+						if err := cfg.Loop.Scheduler.WakePending(context.Background()); err != nil {
+							log.Print(err)
+						}
+					}
 					lc.Refresh()
 				case <-s.done:
 					return
@@ -180,7 +197,14 @@ func (s *Server) Close() error {
 	if lc := s.cfg.Lifecycle; lc != nil {
 		lc.SetPublisher(nil)
 	}
-	return errors.Join(s.srv.Shutdown(ctx), s.root.Close())
+	err := s.srv.Shutdown(ctx)
+	s.profile.batchMu.Lock()
+	defer s.profile.batchMu.Unlock()
+	if b := s.profile.batch; b != nil {
+		err = errors.Join(err, s.cfg.Workspace.DiscardStaging(ctx, b.dir, s.cfg.Root))
+		s.profile.batch = nil
+	}
+	return errors.Join(err, s.root.Close())
 }
 
 // hostCheck rejects any Host other than the exact listen address.
@@ -240,7 +264,12 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	f, err := s.root.Open(rel) // os.Root refuses symlinks that escape the root
+	var f *os.File
+	if s.cfg.Workspace != nil {
+		f, err = s.privateFile(r, rel)
+	} else {
+		f, err = s.root.Open(rel)
+	}
 	if err != nil {
 		http.Error(w, "not available", http.StatusForbidden)
 		return
@@ -274,18 +303,34 @@ func (s *Server) lifecycleCommand(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	var in struct{ ID, Choice, Source, Current string }
+	var in struct{ ID, Choice, Source, Current, Batch string }
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
+	if b := s.currentBatch(); b != "" {
+		if r.URL.Path == "/api/ask" && in.Batch != b {
+			writeJSON(w, 200, map[string]string{"via": "batch", "batch": b})
+			return
+		}
+		if r.URL.Path == "/api/quit" && (in.Choice == "stop" || in.Choice == "force") || r.URL.Path == "/api/ask" && in.Batch != "" {
+			if e := s.discardForQuit(in.Batch); e != nil {
+				writeJSON(w, 409, Conflict{Error: "Discard the open batch before quitting."})
+				return
+			}
+		}
+	}
 	switch r.URL.Path {
 	case "/api/cancel-call":
+		if s.cfg.Workspace != nil && (in.Current == "" || s.projected(r.Context(), lc.Snapshot()).Current != in.Current) {
+			http.Error(w, "call outside current profile", 409)
+			return
+		}
 		if !lc.CancelCall(in.Current) {
 			http.Error(w, "call is no longer cancellable", http.StatusConflict)
 			return
 		}
-		writeJSON(w, http.StatusOK, lc.Snapshot())
+		writeJSON(w, http.StatusOK, s.projected(r.Context(), lc.Snapshot()))
 	case "/api/ask":
 		writeJSON(w, http.StatusOK, lc.Ask(r.Context(), in.Source))
 	case "/api/answer":
@@ -303,7 +348,7 @@ func (s *Server) lifecycleCommand(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		writeJSON(w, http.StatusOK, lc.Snapshot())
+		writeJSON(w, http.StatusOK, s.projected(r.Context(), lc.Snapshot()))
 	}
 }
 
@@ -419,6 +464,18 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 				last = e.ID
 				continue
 			}
+			if s.cfg.Workspace != nil && lc != nil {
+				if e.Type == "lifecycle" {
+					e.Data, _ = json.Marshal(s.projected(r.Context(), lc.Snapshot()))
+				}
+				if e.Type == "tab-closed" {
+					var data map[string]any
+					if json.Unmarshal(e.Data, &data) == nil {
+						data["state"] = s.projected(r.Context(), lc.Snapshot())
+						e.Data, _ = json.Marshal(data)
+					}
+				}
+			}
 			fmt.Fprintf(w, "id: %s\nevent: %s\ndata: %s\n\n", e.ID, e.Type, e.Data)
 			last = e.ID
 		}
@@ -450,7 +507,17 @@ func (s *Server) benchmark(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	rows, err := s.cfg.Benchmark(r.Context())
+	ctx := r.Context()
+	if s.cfg.Workspace != nil {
+		s.profile.mu.RLock()
+		defer s.profile.mu.RUnlock()
+		if s.profile.active == "" || r.Header.Get("X-Profile-Scope") != s.profile.scope {
+			http.Error(w, "profile changed", 409)
+			return
+		}
+		ctx = context.WithValue(ctx, scopeKey{}, s.profile.active)
+	}
+	rows, err := s.workspaceBenchmarks(ctx)
 	if err != nil {
 		http.Error(w, "benchmark unavailable", http.StatusInternalServerError)
 		return
@@ -461,6 +528,19 @@ func (s *Server) benchmark(w http.ResponseWriter, r *http.Request) {
 // refreshAllWaiting counts open review items of every paper at startup, so
 // progress reports items before any new result arrives.
 func (s *Server) refreshAllWaiting() {
+	if s.cfg.Workspace != nil {
+		es, err := s.cfg.Workspace.Entries(context.Background(), "", true)
+		if err != nil {
+			log.Printf("refresh waiting: %v", err)
+			return
+		}
+		for _, e := range es {
+			unlock := s.cfg.Loop.Scheduler.LockPaper(e.ID)
+			s.refreshWaiting(e.ID)
+			unlock()
+		}
+		return
+	}
 	dirs, err := os.ReadDir(s.cfg.Root)
 	if err != nil {
 		log.Printf("refresh review waiting: %v", err)

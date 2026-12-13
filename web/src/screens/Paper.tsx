@@ -1,12 +1,13 @@
 // Paper view: header, tabs (Plan · Review · Confirm · Result), and the
 // Confirm and Result tabs.
 import { useState } from "react";
-import { ApiError } from "../api/client";
+import { getJSON, postJSON, ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { toReviewModel, type ReviewModel } from "../api/review";
 import type { ChangeBasis, ConfirmResult, PaperDetail, Preview } from "../api/types";
 import { go, href, shortId, useResource, type PaperTab } from "../lib/hooks";
 import { paperState } from "./Library";
+import { MetadataEditor } from "./Batch";
 import { PlanTab } from "./Plan";
 import { ReviewTab } from "./Review";
 
@@ -44,12 +45,26 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
         <span className={"status " + st.key}>{st.text}</span>
         <span className="mono">{p.filename}</span>
         <span>
-          <span className="mono">{p.pages}</span> pages
+          <span className="mono">{p.pages}</span> {p.pages === 1 ? "page" : "pages"}
         </span>
-        <span className="mono" title={p.digest}>
-          {shortId(p.digest)}
+        {p.role && <span>{p.role === "supplement" ? "Supplement" : "Main paper"}</span>}
+        <span className="mono" title={p.sourceDigest || p.digest}>
+          {shortId(p.sourceDigest || p.digest)}
         </span>
       </div>
+      {p.catalogId && (
+        <button
+          onClick={async () => {
+            if (confirm("Remove this paper from the current profile’s library? The shared original is retained.")) {
+              await postJSON("/api/library/unlink", { entry: p.digest });
+              go({ screen: "library" });
+            }
+          }}
+        >
+          Unlink from this profile
+        </button>
+      )}
+      {p.catalogId && p.metadata && <MetadataEditor paper={p.catalogId} metadata={p.metadata} reload={paper.reload} />}
       <nav className="tabs">
         {TABS.map((t) => (
           <a key={t.tab} href={href({ screen: "paper", id, tab: t.tab })} aria-current={t.tab === tab ? "page" : undefined}>
@@ -83,6 +98,11 @@ function ConfirmTab({ paper, snapshot }: { paper: PaperDetail; snapshot: ReviewM
   const [override, setOverride] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const history = useResource(
+    paper.catalogId ? () => getJSON<Preview[] | null>("/api/papers/" + paper.digest + "/approvals") : null,
+    [paper.digest],
+    ["changeset"],
+  );
   const run = [...paper.runs].reverse().find((r) => r.state === "finished");
   const open = snapshot?.items.filter((i) => i.resolved === false && i.runId === run?.runId).length ?? 0;
 
@@ -132,10 +152,33 @@ function ConfirmTab({ paper, snapshot }: { paper: PaperDetail; snapshot: ReviewM
   return (
     <section className="panel">
       <h2>Confirm change set</h2>
+      {!!history.data?.length && (
+        <details>
+          <summary>Recorded approvals ({history.data.length})</summary>
+          {history.data.map((d) => (
+            <div key={d.previewId}>
+              <p>
+                Change set {shortId(d.digest)} ·{" "}
+                {d.bibliography
+                  ? d.bibliography.title.value + " · " + (d.bibliography.journal.value || "Unknown journal")
+                  : "Bibliographic snapshot unavailable"}
+              </p>
+              <ul>
+                {d.changes?.map((c) => (
+                  <li key={c.item}>
+                    Page {c.page} · {label(c.basis)} · {c.proposed ?? "Missing output acknowledged"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </details>
+      )}
       {!preview && !result && (
         <>
           <p>
-            The app prepares the change set for run <span className="mono">{run.runId.slice(-8)}</span> from your responses. You then answer Yes or No.
+            The app prepares the change set for run <span className="mono">{run.runId.slice(-8)}</span> from your responses. You then answer Yes
+            or No.
           </p>
           {open > 0 && (
             <>
@@ -143,10 +186,10 @@ function ConfirmTab({ paper, snapshot }: { paper: PaperDetail; snapshot: ReviewM
                 <span className="mono">{open}</span> review items are unresolved. Resolving them first is recommended.
               </p>
               <label>
-                <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> Proceed with unresolved items. For each one
-                the app uses the strict-majority result; without a majority it uses query 1 (or the first usable call if query 1 has no output),
-                which is an arbitrary fallback. Items where at most half of the planned calls produced usable output, or calls are still running,
-                stay unresolved for your decision. Your own responses are never replaced.
+                <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> Proceed with unresolved items. For
+                each one the app uses the strict-majority result; without a majority it uses query 1 (or the first usable call if query 1 has no
+                output), which is an arbitrary fallback. Items where at most half of the planned calls produced usable output, or calls are still
+                running, stay unresolved for your decision. Your own responses are never replaced.
               </label>
             </>
           )}
@@ -159,6 +202,12 @@ function ConfirmTab({ paper, snapshot }: { paper: PaperDetail; snapshot: ReviewM
       )}
       {preview && !result && (
         <>
+          {preview.bibliography && (
+            <p>
+              {preview.bibliography.title.value} ({preview.bibliography.title.source}) ·{" "}
+              {preview.bibliography.journal.value || "Unknown journal"} ({preview.bibliography.journal.source})
+            </p>
+          )}
           {preview.changes?.length ? (
             <table>
               <thead>

@@ -24,6 +24,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 func main() {
@@ -32,6 +33,9 @@ func main() {
 	browser := flag.String("browser", "chrome", "chrome: open Google Chrome; none: print the launch URL on stdout")
 	launcher := flag.Bool("launcher", false, "print launcher credentials on stdout without opening a browser")
 	referenceFile := flag.String("benchmark-reference", "", "optional JSON reference transcripts by paper digest and page")
+	migrateOwner := flag.String("migrate-owner", "", "migrate the stopped legacy workspace to this named profile")
+	rollback := flag.Bool("rollback-profile-migration", false, "roll back an untouched migrated generation while the app is stopped")
+	inventory := flag.Bool("migration-inventory", false, "show the number of legacy papers and exit")
 	flag.Parse()
 	support, err := os.UserConfigDir()
 	if err != nil {
@@ -55,6 +59,33 @@ func main() {
 			log.Fatal(err)
 		}
 	}
+	if *rollback {
+		if err := workspace.Rollback(context.Background(), *dataRoot, support); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if *inventory {
+		n, e := workspace.InspectLegacy(context.Background(), *dataRoot, support)
+		if e != nil {
+			log.Fatal(e)
+		}
+		if err := json.NewEncoder(os.Stdout).Encode(n); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	if *migrateOwner != "" {
+		if err := workspace.Migrate(context.Background(), *dataRoot, support, *migrateOwner); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	activeRoot, err := workspace.ActiveRoot(*dataRoot, support)
+	if err != nil {
+		log.Fatal(err)
+	}
+	*dataRoot, support = activeRoot, activeRoot
 	papers := filepath.Join(*dataRoot, "papers")
 	tmp := filepath.Join(*dataRoot, "tmp")
 	for _, dir := range []string{*dataRoot, papers, tmp} {
@@ -74,11 +105,13 @@ func main() {
 		log.Fatal(err)
 	}
 	defer db.Close()
+	store := &workspace.Store{DB: db, Root: activeRoot}
+	cfg.Workspace = store
 	routes, err := api.InstalledRoutes(*fakeDir)
 	if err != nil {
 		log.Fatal(err)
 	}
-	sched, err := scheduler.Open(db, scheduler.Config{Root: papers, Routes: routes})
+	sched, err := scheduler.Open(db, scheduler.Config{Root: papers, Routes: routes, Workspace: store})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -87,6 +120,16 @@ func main() {
 			log.Print(err)
 		}
 	}()
+	// The exclusive scheduler lock proves these volatile review inputs have no live publisher.
+	staleBatches, err := filepath.Glob(filepath.Join(tmp, "batch-*"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, dir := range staleBatches {
+		if err := store.DiscardStaging(context.Background(), dir, papers); err != nil {
+			log.Fatal(err)
+		}
+	}
 	var reference benchmark.Reference
 	if *referenceFile != "" {
 		data, err := os.ReadFile(*referenceFile)
@@ -97,6 +140,7 @@ func main() {
 			log.Fatalf("benchmark reference: %v", err)
 		}
 	}
+	cfg.Reference = reference
 	cfg.Benchmark = func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, reference) }
 	cfg.Loop = &api.Loop{Scheduler: sched, Routes: routes, TempDir: tmp}
 	lc := lifecycle.New(sched, nil)
@@ -168,7 +212,7 @@ func separateDevRoot(product, dev string) error {
 		return overlap
 	}
 	// A separate root can still redirect its database or working directories.
-	for _, name := range []string{"papers", "tmp", "app.sqlite", "app.sqlite-shm", "app.sqlite-wal"} {
+	for _, name := range []string{"papers", "tmp", "app.sqlite", "app.sqlite-shm", "app.sqlite-wal", "profile-workspace-v1", "profile-workspace-v1/papers", "profile-workspace-v1/tmp", "profile-workspace-v1/app.sqlite", "profile-workspace-v1/profiles"} {
 		path, err := resolvedPath(filepath.Join(dev, name))
 		if err != nil {
 			return err

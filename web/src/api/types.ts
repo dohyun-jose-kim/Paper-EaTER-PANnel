@@ -17,6 +17,7 @@ export type Lifecycle = {
   callsWaiting: number;
   callsPaused: number; // calls paused by a detected CLI change
   longCall: boolean;
+  needsQuitChoice?: boolean;
   background: boolean;
   forceAvailable: boolean;
   ask?: Question;
@@ -84,7 +85,16 @@ export type SavedResponse = Versions & { requestId: string };
 
 // ---- papers and runs ----
 export type RunState = { runId: string; state: string; digest: string }; // draft | queued | running | change_paused | finished | interrupted | …
+export type Field = { value: string; source: string; revision: string };
+export type Bibliography = { title: Field; journal: Field };
+export type Limit = { mode: string; value: number };
+export type ProfileSettings = { presets: Record<string, unknown>; limits: Record<string, Limit> };
+
 export type PaperRecord = {
+  catalogId?: string;
+  role?: "main" | "supplement";
+  sourceDigest?: string;
+  metadata?: Bibliography;
   digest: string;
   filename: string;
   title: string;
@@ -159,6 +169,7 @@ export type Change = {
 };
 export type PreviewRequest = { paper: string; run: string; override?: boolean };
 export type Preview = {
+  bibliography?: Bibliography;
   previewId: string;
   digest: string;
   changes?: Change[];

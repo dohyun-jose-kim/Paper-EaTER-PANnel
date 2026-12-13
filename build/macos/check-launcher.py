@@ -21,13 +21,13 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-OUT = Path(__file__).resolve().parent / "out"
+OUT = Path(os.environ.get("PEP_BUILD_OUT", Path(__file__).resolve().parent / "out"))
 BUNDLE = OUT / "Paper-EaTER-PANnel.app"
 APP = BUNDLE / "Contents/MacOS/Launcher"
 FIXTURE = Path(__file__).resolve().parents[2] / "testdata/fixtures/arxiv-2612.17337v1.pdf"
 TOKEN = OUT / "token"
 LOG = OUT / "launcher.log"
-BUNDLE_ID = "local.paper-eater-pannel.dev"
+BUNDLE_ID = plistlib.loads((BUNDLE / "Contents/Info.plist").read_bytes())["CFBundleIdentifier"]
 
 
 def until(description, probe, seconds=10):
@@ -64,7 +64,11 @@ class Dashboard:
         boundary = secrets.token_hex(16)
         body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{pdf.name}"\r\n'
                 "Content-Type: application/pdf\r\n\r\n").encode() + pdf.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
-        return self.api("papers", body, f"multipart/form-data; boundary={boundary}")
+        batch = self.api("batch/open", body, f"multipart/form-data; boundary={boundary}")
+        row = batch["rows"][0]
+        result = self.api("batch/register", {"batch": batch["id"], "request": secrets.token_hex(16),
+                          "decisions": [{"row": row["id"], "action": "register"}]})
+        return {"digest": result["entries"][0], "source": row["digest"]}
 
     @contextlib.contextmanager
     def tab(self):
@@ -211,12 +215,15 @@ def run_app(results, records, errors, home):
 
 def run_fake(tab, results, dev_root):
     """Import the fixture and run page 1 with three fake claude voters."""
+    profile = tab.api("profiles", {"name": "Fixture owner", "scope": tab.api("profiles")["scope"]})
+    tab.headers["X-Profile-Scope"] = profile["scope"]
     routes = {r["cli"]: r for r in tab.api("routes")}
     claude = routes.get("claude")
     if not claude or not claude["available"]:
         raise RuntimeError(f"fake claude route unavailable: {claude}")
-    paper = tab.upload(FIXTURE)["digest"]
-    if not (dev_root / "papers" / paper / "source.pdf").is_file():
+    upload = tab.upload(FIXTURE)
+    paper = upload["digest"]
+    if not (dev_root / "profile-workspace-v1" / "papers" / upload["source"] / "source.pdf").is_file():
         raise RuntimeError("the paper is not under the -dev data root")
     route = {k: claude[k] for k in ("cli", "model", "effort") if claude.get(k)}
     draft = tab.api("plans", {"paper": paper, "pages": [1],

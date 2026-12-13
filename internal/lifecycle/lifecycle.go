@@ -44,12 +44,13 @@ type Work interface {
 
 type State struct {
 	Progress
-	LongCall       bool      `json:"longCall"`
-	Tabs           int       `json:"tabs"`
-	Spines         int       `json:"spines"`
-	Background     bool      `json:"background"`
-	ForceAvailable bool      `json:"forceAvailable"`
-	Ask            *Question `json:"ask,omitempty"`
+	NeedsQuitChoice bool      `json:"needsQuitChoice,omitempty"`
+	LongCall        bool      `json:"longCall"`
+	Tabs            int       `json:"tabs"`
+	Spines          int       `json:"spines"`
+	Background      bool      `json:"background"`
+	ForceAvailable  bool      `json:"forceAvailable"`
+	Ask             *Question `json:"ask,omitempty"`
 }
 
 type Question struct {

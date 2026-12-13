@@ -1,11 +1,11 @@
 // Header strip: product name, Library link, global run status and Quit.
 // The quit behavior is ported from the development shell (internal/api/web).
 import { useEffect, useRef, useState } from "react";
-import { ApiError } from "../api/client";
+import { ApiError, profileScope, getJSON, postJSON } from "../api/client";
 import * as ep from "../api/endpoints";
 import { stopStream, useConnection, useEvents } from "../api/events";
 import type { Lifecycle, Notice, Question } from "../api/types";
-import { clock } from "../lib/hooks";
+import { clock, setBatchReviewOpen } from "../lib/hooks";
 import { PauseStrip } from "./PauseStrip";
 
 const phaseLabel: Record<string, string> = {
@@ -100,8 +100,17 @@ export function TopBar() {
     }
   };
 
-  const onQuit = () => {
-    if (state?.phase === "idle") void choose("stop");
+  const onQuit = async () => {
+    if (profileScope) {
+      const b = await getJSON<{ id: string }>("/api/batch/status");
+      if (b.id) {
+        if (!confirm("Discard all batch selections before quitting?")) return;
+        await postJSON("/api/batch/discard", { batch: b.id });
+        setBatchReviewOpen(false);
+        location.hash = "#/";
+      }
+    }
+    if (state?.phase === "idle" && !state.needsQuitChoice) void choose("stop");
     else setOpen(true);
   };
 
@@ -132,13 +141,30 @@ export function TopBar() {
           {calls}
         </span>
         {state && state.planned > 0 && <span className="mono">{clock(state.elapsedS)}</span>}
-        {reviews && <span className="mono">{reviews}</span>}
+        {profileScope ? (
+          <>
+            {!!state?.callsPaused && (
+              <a href="#/attention/pauses">
+                {state.callsPaused} {state.callsPaused === 1 ? "call" : "calls"} paused after a CLI change
+              </a>
+            )}
+            {!!state?.reviewsWaiting && (
+              <a href="#/attention/reviews">
+                {state.reviewsWaiting} {state.reviewsWaiting === 1 ? "item" : "items"} waiting for your review
+              </a>
+            )}
+          </>
+        ) : (
+          reviews && <span className="mono">{reviews}</span>
+        )}
         {active && (
           <button type="button" onClick={onCancelCall}>
             Cancel current call…
           </button>
         )}
-        {connection !== "connected" && <span>{connection === "stopped" ? "Backend stopped" : connection === "reconnecting" ? "Reconnecting…" : "Connecting…"}</span>}
+        {connection !== "connected" && (
+          <span>{connection === "stopped" ? "Backend stopped" : connection === "reconnecting" ? "Reconnecting…" : "Connecting…"}</span>
+        )}
         <button type="button" data-testid="quit" onClick={onQuit} disabled={!state || state.phase === "stopped"}>
           Quit…
         </button>
@@ -167,7 +193,9 @@ export function TopBar() {
         </p>
       )}
       <dialog ref={dialog} aria-labelledby="quit-title" onCancel={(e) => e.preventDefault()}>
-        <h2 id="quit-title" tabIndex={-1}>{question ? "Quit requested from " + question.source : "Quit?"}</h2>
+        <h2 id="quit-title" tabIndex={-1}>
+          {question ? "Quit requested from " + question.source : "Quit?"}
+        </h2>
         <p>
           {calls}, {reviews}. Choose what happens to processing.
         </p>

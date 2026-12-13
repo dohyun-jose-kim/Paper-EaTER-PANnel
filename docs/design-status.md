@@ -44,6 +44,16 @@ Status: **Confirmed** user clarification. It supersedes the definition of "accou
 - **Built level (2026-12-13):** no profile concept exists. There is one data root, one SQLite file and hard-coded defaults. Daily counting, the limit modes, the quota hold and the setup screen are not built.
 - **Sequencing (Confirmed):** finish Phase C of the one-loop UI first; user profiles follow as a separate plan. Open profile questions are tracked in [open design](open-design.md#user-profiles--2026-12-13).
 
+**Profile implementation checkpoint (2026-12-13).** The user approved the step 6 package. The local implementation covers profile ownership, batch registration, field revisions, dispatch limits, quota holds and launcher navigation. Six independent implementation reviews and the isolated acceptance evidence are recorded in the [implementation verification](open-design.md#implementation-verification). The user walk-through and any real legacy migration have separate authorization boundaries.
+
+**Step 10 acceptance fixes (2026-12-13).** An isolated Chrome acceptance run found two defects. (1) A title or journal draft took its base revision at save time. After a refresh, it silently replaced a newer correction. The editor now fixes the base revision when editing starts; a stale draft receives a conflict. (2) New-profile creation re-read the copy source at write time. It could store presets that the user never saw. **Confirmed:** creation stores the displayed setup (Freeze). A copied creation without the displayed settings is rejected. Restart checks and the user walk-through remain open.
+
+**Step 3 ownership specification.** Identical source PDFs share one retained copy. A shared catalog exposes paper identity and bibliographic metadata. The user chooses Global or This profile only when correcting a title or journal. A later Global update takes precedence over an older local correction to the same field. Each profile owns its library links, roles, rejected candidates, review responses, execution history and results. The user can switch during a run. Pending and running calls retain the approving profile and approved inputs. An unregistered import batch blocks switching. Settings and presets can be copied as a complete group by explicit choice. Paper-specific corrections and processing records stay with their owners. These are Confirmed product rules. The [ownership contract](system-design/contracts.md#user-profile-ownership) records the distinct identities, current code gaps and acceptance cases.
+
+**Step 4 batch decisions (Confirmed).** A single review includes registered papers and main PDFs from the same batch. The user resolves every file before a single registration. Closing an unfinished batch discards its selections and temporary input after an orderly-exit warning. There is no intermediate save. See [Batch Review and registration](system-design/contracts.md#batch-review-and-registration).
+
+**Step 5 allowance decisions (Confirmed).** On a hard-limit decrease the user chooses retroactive counting or a fresh allowance from the change. Both preserve actual usage history and govern the next dispatch. Provider exhaustion remains a separate hold. Another profile may receive a CLI-change alert. The approving profile owns the answer and the run. The user subsequently approved the additional policies, migration design and six external implementation reviews in the [step 6 package](open-design.md#profile-implementation-approval).
+
 ### One-loop UI decisions — 2026-12-13
 
 Status: **Confirmed** user decisions made while planning the first complete loop (upload → plan → approve → calls → review → Yes/No confirmation; Apply writes excluded).
@@ -86,7 +96,7 @@ Status: implementation on branch `implementation-v-1-2`, local commits `583e192`
   - `61dc89a` (F2, decision A): CLI changes pause and ask
   - `965a834` (C2): `/ui/` is the only entry (`/` redirects); the temporary shell, `/api/doc` and the vendor route are removed. The browser tests now drive the product UI. Porting them found that the Quit dialog focused "Stop and quit" on open, against the no-preselection rule; focus now lands on the title. The doc two-tab conflict and vendor PDF.js checks were not ported: review-response conflicts are covered by HTTP tests, and C3 covers the review screen and PDF.js in Chrome.
   - `f9330de` (C3): `TestUILoop` drives one paper through the product UI in headless Chrome 158 with the fake claude CLI: no dispatch before approval, pause and Continue after a CLI change, the PDF.js page render, the override preview warnings, answers for all three item kinds, No keeping answers, a stale Yes, a page-1 rerun cohort, Cancel after a second change, and no CSP violation or uncaught exception. It found that the server panicked on plan build when started with a loop but without a benchmark source; `Start` now defaults it. Stable in three repeated runs; about 30 s.
-  - C4 (uncommitted). `build-app.sh --dev` writes `PEPDevFakeCLI = true` to Info.plist and `"dev": true` to the support manifest. The default build omits the key and the fake executable. It records `"dev": false`.
+  - `9d55385` (C4 packaging and C5 records). `build-app.sh --dev` writes `PEPDevFakeCLI = true` to Info.plist and `"dev": true` to the support manifest. The default build omits the key and the fake executable. It records `"dev": false`.
     - **LLM-Confirmed** — Package one executable at `Contents/Resources/fakecli/fakecli`. `InstalledRoutes` uses it for all three providers when the directory has no provider-named executables.
     - The dev launcher passes `-dev-fake-cli` with the bundled directory. Both modes use the scheduler. `TestLauncher` checks that each mode creates its own database and leaves the other root absent.
     - `check-launcher.py` launches a dev bundle with a temporary home directory. It imports the fixture and checks that the three page-1 calls wait for approval. It verifies the resulting `no-majority` item, then tests quit choices while review waits.
@@ -95,6 +105,30 @@ Status: implementation on branch `implementation-v-1-2`, local commits `583e192`
     - During C4 review, `gofmt -l internal cmd` listed no files. Go vet, the root-separation regression test and Swift 6 type checking passed. The default sandbox blocked loopback listeners. A loopback-only rerun passed the launcher tests. Chrome could not bind its profile socket in `TestBrowserPrimitives`, `TestBrowserQuit`, or `TestUILoop`.
     - The December 13 implementation handoff reports that the full Go race suite, the revised dev launcher check and the release packaging check all passed outside the sandbox after the final C4 change.
   - checked: `go test ./... -race`, `tsc`, Vite build, and a live run with fake CLIs in the Claude browser pane (pause strip, a second change before Continue, Continue, recorded version)
+
+#### C6 user walk-through
+
+The user completed the review and confirmation loop in the packaged macOS dev app on December 13. The tested bundle reported `6521164-dirty`. Before launch, the agent checked the dev flag, bundled fake CLI executable and bundle signature. The C4 source commit is `9d55385`.
+
+| Check | Evidence and result |
+|---|---|
+| Import and scope | The user reached Execution plan after importing `arxiv-2612.17337v1.pdf` (27 pages). The initial Plan UI has no page selector. With the user's agreement, the agent extracted page 1 and compared its 100 dpi render with the original page. They matched. The approval screenshot identifies the extracted input as `arxiv-2612.17337v1-page-1.pdf`, paper digest prefix `7e1090c3e9d0`. |
+| Plan and approval | The user chose Terra (`codex`, `gpt-6.1-terra`, `medium`) in the dev app and reported the button “Approve and run 3 calls”. The scope was one page with three fake page calls. Dispatch before approval was not measured in this session. The earlier C3 automated check is recorded above. |
+| Review and No | The user saw “No majority” on page 1, selected a candidate, prepared the change set and chose “No, return to review”. The user confirmed that the same candidate still showed “Selected”. |
+| Fresh preview and Yes | After preparing the preview again, the user supplied a screenshot of the active Confirm tab. It showed “Review complete” and “Approved and recorded” with change-set digest prefix `82f042969b8e0963`. The notice also stated that Apply was unavailable. The walk-through ended on Confirm. |
+
+**Design-language check.** The [checklist](design-language.md#review-checklist-reject-the-screen-if-any-item-is-present) was applied to the visible area of the supplied Confirm screenshot. It shows a white background, a text heading, an underlined active tab and a flat status notice. No decorative treatments, promotional copy or competing primary buttons are visible there. The header reads “1 pages”. A still image provides no evidence about motion. The other screens have user-reported functional observations only. The Result tab and native launcher panel were not visually inspected during C6. [Open findings](open-design.md#c6-follow-up-and-launcher-wording)
+
+#### Native launcher notices
+
+**Confirmed.** The native launcher shows two independent, clickable messages. Each count controls its own message. Both messages appear when both counts are positive. A count of zero hides its message.
+
+| Count | Message for one | Message for more than one | Click destination |
+|---|---|---|---|
+| Calls paused after a CLI change | 1 call paused after a CLI change | N calls paused after a CLI change | Open the pending CLI-change decision or decisions. The user inspects the change and chooses Continue or Cancel there. |
+| Items waiting for review | 1 item waiting for your review | N items waiting for your review | Open the pending review work. The user inspects the source and candidates and responds there. |
+
+The dev launcher implements both links. Chrome navigation and packaged fake execution have automated evidence. Native click-through remains in user acceptance. [Acceptance cases](open-design.md#c6-follow-up-and-launcher-wording)
 
 ## User decisions — 2026-12-12
 

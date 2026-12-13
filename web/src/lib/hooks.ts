@@ -29,12 +29,19 @@ export function useResource<T>(load: (() => Promise<T>) | null, deps: readonly u
 export type Route =
   | { screen: "library" }
   | { screen: "import" }
+  | { screen: "attention"; kind: string }
   | { screen: "paper"; id: string; tab: PaperTab };
 export type PaperTab = "plan" | "review" | "confirm" | "result";
 const tabs: PaperTab[] = ["plan", "review", "confirm", "result"];
 
+let reviewingBatch = false;
+export function setBatchReviewOpen(open: boolean) {
+  reviewingBatch = open;
+}
 function parse(hash: string): Route {
+  if (reviewingBatch) return { screen: "import" };
   const [section, id, tab] = hash.replace(/^#\/?/, "").split("/");
+  if (section === "attention") return { screen: "attention", kind: id === "reviews" ? "reviews" : "pauses" };
   if (section === "import") return { screen: "import" };
   if (section === "paper" && id) return { screen: "paper", id, tab: tabs.includes(tab as PaperTab) ? (tab as PaperTab) : "plan" };
   return { screen: "library" };
