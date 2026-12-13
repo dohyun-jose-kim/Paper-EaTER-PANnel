@@ -92,6 +92,11 @@ func Start(cfg Config) (*Server, error) {
 	if cfg.Retain <= 0 {
 		cfg.Retain = 256
 	}
+	// Plan drafts show benchmark records; default to this workspace's.
+	if cfg.Loop != nil && cfg.Benchmark == nil {
+		sched := cfg.Loop.Scheduler
+		cfg.Benchmark = func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, nil) }
+	}
 	root, err := os.OpenRoot(cfg.Root)
 	if err != nil {
 		return nil, err
