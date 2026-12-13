@@ -31,25 +31,29 @@ func main() {
 	fakeDir := flag.String("dev-fake-cli", "", "directory containing fake provider binaries")
 	browser := flag.String("browser", "chrome", "chrome: open Google Chrome; none: print the launch URL on stdout")
 	launcher := flag.Bool("launcher", false, "print launcher credentials on stdout without opening a browser")
-	fake := flag.Bool("dev-fake-run", false, "simulate a processing run (development only)")
 	referenceFile := flag.String("benchmark-reference", "", "optional JSON reference transcripts by paper digest and page")
 	flag.Parse()
 	support, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)
 	}
-	name := "Paper-EaTER-PANnel"
+	productRoot := filepath.Join(support, "Paper-EaTER-PANnel")
+	support = productRoot
 	if *fakeDir != "" {
-		name += "-dev"
+		support += "-dev"
 	}
-	realDB := filepath.Join(support, "Paper-EaTER-PANnel", "app.sqlite")
-	support = filepath.Join(support, name)
 	if *dataRoot == "" {
 		*dataRoot = support
 	}
 	*dataRoot, err = filepath.Abs(*dataRoot)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *fakeDir != "" {
+		support = *dataRoot
+		if err := separateDevRoot(productRoot, support); err != nil {
+			log.Fatal(err)
+		}
 	}
 	papers := filepath.Join(*dataRoot, "papers")
 	tmp := filepath.Join(*dataRoot, "tmp")
@@ -62,59 +66,40 @@ func main() {
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 	defer signal.Stop(sig)
 	cfg := api.Config{Root: papers}
-	var work lifecycle.Work
-	if *fake {
-		work = lifecycle.NewFakeRun(nil)
-	} else {
-		if *fakeDir != "" {
-			support = *dataRoot
-			if st, e := os.Stat(realDB); e == nil {
-				if other, e := os.Stat(filepath.Join(support, "app.sqlite")); e == nil && os.SameFile(st, other) {
-					log.Fatal("fake mode requires a separate data root")
-				}
-			}
-			realDir, _ := filepath.Abs(filepath.Dir(realDB))
-			fakeRoot, _ := filepath.Abs(support)
-			if realDir == fakeRoot {
-				log.Fatal("fake mode requires a separate data root")
-			}
-		}
-		if err := os.MkdirAll(support, 0700); err != nil {
-			log.Fatal(err)
-		}
-		db, err := sqlite.Open(context.Background(), filepath.Join(support, "app.sqlite"))
-		if err != nil {
-			log.Fatal(err)
-		}
-		defer db.Close()
-		routes, err := api.InstalledRoutes(*fakeDir)
-		if err != nil {
-			log.Fatal(err)
-		}
-		sched, err := scheduler.Open(db, scheduler.Config{Root: papers, Routes: routes})
-		if err != nil {
-			log.Fatal(err)
-		}
-		defer func() {
-			if err := sched.Close(); err != nil {
-				log.Print(err)
-			}
-		}()
-		var reference benchmark.Reference
-		if *referenceFile != "" {
-			data, err := os.ReadFile(*referenceFile)
-			if err != nil {
-				log.Fatal(err)
-			}
-			if err := json.Unmarshal(data, &reference); err != nil {
-				log.Fatalf("benchmark reference: %v", err)
-			}
-		}
-		cfg.Benchmark = func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, reference) }
-		cfg.Loop = &api.Loop{Scheduler: sched, Routes: routes, TempDir: tmp}
-		work = sched
+	if err := os.MkdirAll(support, 0700); err != nil {
+		log.Fatal(err)
 	}
-	lc := lifecycle.New(work, nil)
+	db, err := sqlite.Open(context.Background(), filepath.Join(support, "app.sqlite"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+	routes, err := api.InstalledRoutes(*fakeDir)
+	if err != nil {
+		log.Fatal(err)
+	}
+	sched, err := scheduler.Open(db, scheduler.Config{Root: papers, Routes: routes})
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer func() {
+		if err := sched.Close(); err != nil {
+			log.Print(err)
+		}
+	}()
+	var reference benchmark.Reference
+	if *referenceFile != "" {
+		data, err := os.ReadFile(*referenceFile)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := json.Unmarshal(data, &reference); err != nil {
+			log.Fatalf("benchmark reference: %v", err)
+		}
+	}
+	cfg.Benchmark = func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, reference) }
+	cfg.Loop = &api.Loop{Scheduler: sched, Routes: routes, TempDir: tmp}
+	lc := lifecycle.New(sched, nil)
 	cfg.Lifecycle = lc
 	if err := checkFileVault(*dataRoot, fileVaultStatus); err != nil {
 		log.Printf("FileVault status: %v", err)
@@ -151,6 +136,65 @@ func main() {
 	if err := s.Close(); err != nil {
 		log.Print(err)
 	}
+}
+
+// Resolve existing ancestors before creating either root. A first launch may
+// have no Application Support directory or database yet.
+func resolvedPath(path string) (string, error) {
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
+		parent, err := resolvedPath(filepath.Dir(path))
+		if err != nil {
+			return "", err
+		}
+		return filepath.Join(parent, filepath.Base(path)), nil
+	}
+	return filepath.EvalSymlinks(path)
+}
+
+func separateDevRoot(product, dev string) error {
+	product, err := resolvedPath(product)
+	if err != nil {
+		return err
+	}
+	dev, err = resolvedPath(dev)
+	if err != nil {
+		return err
+	}
+	// Default macOS volumes compare filenames without regard to case.
+	p := strings.TrimRight(strings.ToLower(product), "/") + "/"
+	d := strings.TrimRight(strings.ToLower(dev), "/") + "/"
+	overlap := errors.New("fake mode requires a separate data root")
+	if strings.HasPrefix(d, p) || strings.HasPrefix(p, d) {
+		return overlap
+	}
+	// A separate root can still redirect its database or working directories.
+	for _, name := range []string{"papers", "tmp", "app.sqlite", "app.sqlite-shm", "app.sqlite-wal"} {
+		path, err := resolvedPath(filepath.Join(dev, name))
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(strings.ToLower(path)+"/", p) {
+			return overlap
+		}
+	}
+	productDB, err := os.Stat(filepath.Join(product, "app.sqlite"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	devDB, err := os.Stat(filepath.Join(dev, "app.sqlite"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if os.SameFile(productDB, devDB) {
+		return overlap
+	}
+	return nil
 }
 
 func fileVaultStatus() (bool, error) {

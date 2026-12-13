@@ -76,7 +76,7 @@ Status: implementation on branch `implementation-v-1-2`, local commits `583e192`
   - `pdftotext` copied a U+0010 control character from the arXiv fixture's text layer, and the bbox parser rejected it
   - characters that XML forbids now become U+FFFD before parsing (uncommitted at the time of this record)
 - **Known defects:** F1–F5 in [open design](open-design.md#one-loop-ui-known-defects--2026-12-13), all fixed in Phase C (see below).
-- **Not verified:** ~~Chrome 158 end-to-end~~ (covered in C3), the `.app` with fake CLIs, real provider calls (not authorized), and the user's hands-on walk-through.
+- **Not verified:** real provider calls (authorization required) and the user's hands-on walk-through.
 - **Phase C progress (local commits, not pushed):**
   - `c276522`: control characters in the PDF text layer no longer break plan build; plan-build failures are logged
   - `33f9ec0` (F1): the override preview calls `vote.ResolveOverride`; failed and undetermined cohorts stay unresolved for the user
@@ -86,6 +86,14 @@ Status: implementation on branch `implementation-v-1-2`, local commits `583e192`
   - `61dc89a` (F2, decision A): CLI changes pause and ask
   - `965a834` (C2): `/ui/` is the only entry (`/` redirects); the temporary shell, `/api/doc` and the vendor route are removed. The browser tests now drive the product UI. Porting them found that the Quit dialog focused "Stop and quit" on open, against the no-preselection rule; focus now lands on the title. The doc two-tab conflict and vendor PDF.js checks were not ported: review-response conflicts are covered by HTTP tests, and C3 covers the review screen and PDF.js in Chrome.
   - `f9330de` (C3): `TestUILoop` drives one paper through the product UI in headless Chrome 158 with the fake claude CLI: no dispatch before approval, pause and Continue after a CLI change, the PDF.js page render, the override preview warnings, answers for all three item kinds, No keeping answers, a stale Yes, a page-1 rerun cohort, Cancel after a second change, and no CSP violation or uncaught exception. It found that the server panicked on plan build when started with a loop but without a benchmark source; `Start` now defaults it. Stable in three repeated runs; about 30 s.
+  - C4 (uncommitted). `build-app.sh --dev` writes `PEPDevFakeCLI = true` to Info.plist and `"dev": true` to the support manifest. The default build omits the key and the fake executable. It records `"dev": false`.
+    - **LLM-Confirmed** — Package one executable at `Contents/Resources/fakecli/fakecli`. `InstalledRoutes` uses it for all three providers when the directory has no provider-named executables.
+    - The dev launcher passes `-dev-fake-cli` with the bundled directory. Both modes use the scheduler. `TestLauncher` checks that each mode creates its own database and leaves the other root absent.
+    - `check-launcher.py` launches a dev bundle with a temporary home directory. It imports the fixture and checks that the three page-1 calls wait for approval. It verifies the resulting `no-majority` item, then tests quit choices while review waits.
+    - An earlier dev build passed signature verification and the launcher check. The tab-close notice arrived after 5.02 s. A separate LaunchServices launch imported the fixture and listed all three fake routes.
+    - A separate release check verified that the bundle omitted `Contents/Resources/fakecli` and the `PEPDevFakeCLI` key. The manifest recorded `"dev": false`. The checker refused the bundle with `not a dev build`.
+    - During C4 review, `gofmt -l internal cmd` listed no files. Go vet, the root-separation regression test and Swift 6 type checking passed. The default sandbox blocked loopback listeners. A loopback-only rerun passed the launcher tests. Chrome could not bind its profile socket in `TestBrowserPrimitives`, `TestBrowserQuit`, or `TestUILoop`.
+    - The December 13 implementation handoff reports that the full Go race suite, the revised dev launcher check and the release packaging check all passed outside the sandbox after the final C4 change.
   - checked: `go test ./... -race`, `tsc`, Vite build, and a live run with fake CLIs in the Claude browser pane (pause strip, a second change before Continue, Continue, recorded version)
 
 ## User decisions — 2026-12-12
@@ -264,8 +272,9 @@ Confirmed: the first long-call notice appears when one call has run for **120 s*
 
 Status: implementation on branch `implementation-v-1-2` (merged from `launcher-integration`), local only. It implements the [quit route](#quit-route-and-spine-panel--2026-12-12). Codex (`gpt-6.2-astra`, effort `medium`) wrote the code from Claude briefs in 3 sessions (the third ported the dashboard layout); Claude reviewed it and reran the checks.
 
-- **Code:** `internal/lifecycle` (quit choices, slow-stop force offer after 10 s, logout bound 5 s, tab grace 5 s, ask broker, `FakeRun`); lifecycle routes in `internal/api`; web close guard and Quit dialog; `cmd/paper-eater-pannel -launcher` handshake and `-dev-fake-run`; Swift launcher `build/macos/launcher/`; two-executable bundle from `build/macos/build-app.sh`; `build/macos/check-launcher.py`; the development dashboard uses the prototype layout (`5c1a9cc`).
-- **LLM-Proposed values:** slow-stop threshold 10 s, logout bound 5 s, tab grace 5 s, long-call notice 120 s (Confirmed by the user on 2026-12-12, H-05).
+- **Code:** `internal/lifecycle` (quit choices, slow-stop force offer after 10 s, logout bound 5 s, tab grace 5 s, ask broker, `FakeRun`); lifecycle routes in `internal/api`; web close guard and Quit dialog; `cmd/paper-eater-pannel -launcher` handshake; Swift launcher `build/macos/launcher/`; two-executable bundle from `build/macos/build-app.sh`; `build/macos/check-launcher.py`; the development dashboard uses the prototype layout (`5c1a9cc`).
+- **LLM-Proposed** — Offer force stop after 10 s. Allow 5 s for logout. Wait 5 s after the last tab closes before sending the notice.
+- **Confirmed** — Show the long-call notice after 120 s (H-05, 2026-12-12).
 - **Verified (2026-12-12):** `go vet`, `go test ./... -race`, the Chrome close test, `govulncheck` (no vulnerabilities), a warning-free Swift 6 build, and the launcher check (cancel and background keep the app; tab-closed after 5.0 s; stop ends backend and launcher). The user tried the app hands-on.
 - **Unverified:** logout, restart and shutdown; notification actions in a signed app; the native Force quit alert (the fake stop finishes in 2 s); signing and notarization. At the time of launcher integration, only the development fake supplied work.
 - **Published:** progress comment on issue #9 (2026-12-12): https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/9#issuecomment-7652590101
@@ -273,7 +282,7 @@ Status: implementation on branch `implementation-v-1-2` (merged from `launcher-i
 
 #### Scheduler implementation
 
-The backend now uses `internal/scheduler` unless `-dev-fake-run` is set. Migration 3 records approved plan references, jobs, app sessions and process leases. Each claim checks the paper-local approval, executable, version, account, effective profile and staged input manifest before launch. The global concurrency default is 1, with configurable per-CLI limits. The spine uses the Confirmed 120 s threshold. Calls have no automatic wait limit.
+The backend uses `internal/scheduler` for both product and dev launches. Migration 3 records approved plan references, jobs, app sessions and process leases. Each claim checks the paper-local approval, executable, version, account, effective profile and staged input manifest before launch. The global concurrency default is 1, with configurable per-CLI limits. The spine uses the Confirmed 120 s threshold. Calls have no automatic wait limit.
 
 Orderly stop pauses queued jobs and cancels active calls. Force stop can interrupt escalation. A new session marks unresolved claims interrupted with `execution_unknown`. Explicit continuation applies only to previously unclaimed jobs.
 

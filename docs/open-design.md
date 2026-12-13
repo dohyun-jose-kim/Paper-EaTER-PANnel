@@ -22,11 +22,12 @@ Begin by showing these two links, then continue from here:
   2. ~~fix F1 by calling `vote.ResolveOverride`~~ done (`33f9ec0`)
   3. ~~F2: remove the identity-confirmation hold and make change detection pause and ask~~ done (`28a910f`, `61dc89a`; [decision A](design-status.md#user-profile-account--2026-12-13))
   4. ~~F3–F5~~ done (`79dcce9`)
-  5. ~~make `/ui/` the entry and retire the temporary shell (`internal/api/web/`, `/app/`, `/api/doc`)~~ done (`965a834`); `-dev-fake-run` stays until C4 replaces its use in `check-launcher.py`
+  5. ~~make `/ui/` the entry and retire the temporary shell (`internal/api/web/`, `/app/`, `/api/doc`)~~ done (`965a834`)
   6. ~~Chrome e2e tests~~ done (`f9330de`, `TestUILoop`)
-  7. `build-app.sh --dev` with fake CLIs and `check-launcher.py --dev`
-  8. records
-  9. the user walk-through in the `.app`
+  7. **C4 implementation** (uncommitted). The December 13 implementation handoff reports that the revised launcher check passed on the dev bundle outside the sandbox. The local commit awaits user approval.
+  8. **C5 done.** The [Phase C record](design-status.md#one-loop-ui-implementation--2026-12-13) records both build checks. The release bundle omitted `Contents/Resources/fakecli` and `PEPDevFakeCLI`. Its manifest recorded `"dev": false`. The checker refused it with `not a dev build`.
+  9. **C6 user walk-through.** Run `build/macos/build-app.sh --dev`. Open the app and complete the upload, plan, approval, review and confirmation loop.
+- **Unresolved** — The launcher spine still labels paused calls “Waiting for your review”.
 - **After Phase C:** a separate plan for [user profiles](#user-profiles--2026-12-13).
 - **Constraints:**
   - provider calls and benchmark runs need new authorization

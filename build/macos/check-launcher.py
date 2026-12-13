@@ -1,10 +1,18 @@
-"""Exercise the signed app's Apple Event quit route using a loopback dashboard tab."""
+"""Check the dev app (build-app.sh --dev): one fake-CLI run, then the quit route.
+
+The launcher starts the backend with the bundled fake CLI and its separate
+-dev data root. The check imports a fixture, approves page 1 with three claude
+voters, waits for the review item, and then exercises the Apple Event quit
+route through a loopback dashboard tab while the review waits.
+"""
 
 import contextlib
 import http.client
 import json
 import os
 from pathlib import Path
+import plistlib
+import secrets
 import signal
 import stat
 import subprocess
@@ -14,7 +22,9 @@ import time
 from urllib.parse import urlsplit
 
 OUT = Path(__file__).resolve().parent / "out"
-APP = OUT / "Paper-EaTER-PANnel.app/Contents/MacOS/Launcher"
+BUNDLE = OUT / "Paper-EaTER-PANnel.app"
+APP = BUNDLE / "Contents/MacOS/Launcher"
+FIXTURE = Path(__file__).resolve().parents[2] / "testdata/fixtures/arxiv-2612.17337v1.pdf"
 TOKEN = OUT / "token"
 LOG = OUT / "launcher.log"
 BUNDLE_ID = "local.paper-eater-pannel.dev"
@@ -38,16 +48,23 @@ class Dashboard:
         self.port = url.port
         self.headers = {"X-App-Token": token, "Origin": origin}
 
-    def api(self, path, body=None):
-        with contextlib.closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)) as conn:
-            conn.request("GET" if body is None else "POST", "/api/" + path,
-                         None if body is None else json.dumps(body),
-                         {**self.headers, "Content-Type": "application/json"})
+    def api(self, path, body=None, content_type="application/json"):
+        if body is not None and content_type == "application/json":
+            body = json.dumps(body)
+        with contextlib.closing(http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)) as conn:
+            conn.request("GET" if body is None else "POST", "/api/" + path, body,
+                         {**self.headers, "Content-Type": content_type})
             response = conn.getresponse()
             if response.status not in (200, 204):
                 raise RuntimeError(f"{path} returned {response.status}")
             data = response.read()
             return json.loads(data) if data else None
+
+    def upload(self, pdf):
+        boundary = secrets.token_hex(16)
+        body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{pdf.name}"\r\n'
+                "Content-Type: application/pdf\r\n\r\n").encode() + pdf.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+        return self.api("papers", body, f"multipart/form-data; boundary={boundary}")
 
     @contextlib.contextmanager
     def tab(self):
@@ -88,6 +105,11 @@ class Dashboard:
 
 
 def check(results):
+    with (BUNDLE / "Contents/Info.plist").open("rb") as f:
+        if plistlib.load(f).get("PEPDevFakeCLI") is not True:
+            raise RuntimeError("not a dev build; run build-app.sh --dev first")
+    if not (BUNDLE / "Contents/Resources/fakecli/fakecli").is_file():
+        raise RuntimeError("dev build lacks Resources/fakecli/fakecli")
     if TOKEN.exists():
         raise RuntimeError("existing out/token; another automated launch may own it")
     existing = subprocess.run(["lsappinfo", "find", f"bundleID={BUNDLE_ID}"],
@@ -105,13 +127,13 @@ def check(results):
                     and (r := json.loads(line))["kind"] == kind]
 
     # A separate process group lets failure cleanup reach our child backend too.
-    with tempfile.TemporaryFile(mode="w+", dir=OUT.parents[2] / ".tmp") as errors:
-        run_app(results, records, errors)
+    with tempfile.TemporaryDirectory() as home, tempfile.TemporaryFile(mode="w+") as errors:
+        run_app(results, records, errors, Path(home))
 
 
-def run_app(results, records, errors):
-    app = subprocess.Popen([APP, "--no-browser", "--expose-token", "--dev-fake-run"],
-                           start_new_session=True, stderr=errors, text=True)
+def run_app(results, records, errors, home):
+    app = subprocess.Popen([APP, "--no-browser", "--expose-token"],
+                           start_new_session=True, stderr=errors, text=True, env={**os.environ, "HOME": str(home)})
 
     def alive():
         if app.poll() is not None:
@@ -131,11 +153,12 @@ def run_app(results, records, errors):
         tab = Dashboard(*until("launcher handshake timed out", handshake))
         until("spine failed to connect", lambda: tab.api("lifecycle")["spines"] == 1)
         backend_pid = records("backend-start")[-1]["pid"]
+        run_fake(tab, results, home / "Library/Application Support/Paper-EaTER-PANnel-dev")
         with tab.tab() as events:
             tab.answer_quit(events, "cancel")
             until("cancel was not applied", lambda: any(r["choice"] == "cancel" and r["applied"]
                   for r in records("answer")))
-            results["cancel_kept_running"] = alive() and tab.api("lifecycle")["phase"] == "processing"
+            results["cancel_kept_running"] = alive() and tab.api("lifecycle")["phase"] == "waiting"
             if not results["cancel_kept_running"]:
                 raise RuntimeError("work stopped after cancel")
             closed = time.monotonic()
@@ -186,7 +209,43 @@ def run_app(results, records, errors):
             TOKEN.unlink(missing_ok=True)
 
 
+def run_fake(tab, results, dev_root):
+    """Import the fixture and run page 1 with three fake claude voters."""
+    routes = {r["cli"]: r for r in tab.api("routes")}
+    claude = routes.get("claude")
+    if not claude or not claude["available"]:
+        raise RuntimeError(f"fake claude route unavailable: {claude}")
+    paper = tab.upload(FIXTURE)["digest"]
+    if not (dev_root / "papers" / paper / "source.pdf").is_file():
+        raise RuntimeError("the paper is not under the -dev data root")
+    route = {k: claude[k] for k in ("cli", "model", "effort") if claude.get(k)}
+    draft = tab.api("plans", {"paper": paper, "pages": [1],
+                              "kinds": {"page": {"routes": [route], "repeats": 3}}})
+    if draft["callCount"] != 3:
+        raise RuntimeError(f"planned {draft['callCount']} calls, expected 3")
+    if tab.api("lifecycle")["planned"] != 0:
+        raise RuntimeError("calls were dispatched before approval")
+    tab.api(f"plans/{draft['runId']}/approve", {"displayedDigest": draft["digest"]})
+
+    def completed_review():
+        state = tab.api("lifecycle")
+        if (state["phase"] == "waiting" and state["planned"] == state["done"] == 3
+                and state["reviewsWaiting"] > 0):
+            return state
+
+    state = until("the fake run did not produce a waiting review", completed_review, seconds=60)
+    review = tab.api(f"review?paper={paper}")
+    # The pipeline snapshot keeps Go field names (Runs, Pages, Items).
+    run = next(r for r in review["Runs"] if r["RunID"] == draft["runId"])
+    kinds = [i["Kind"] for p in run["Pages"] for i in p["Items"] or []]
+    if "no-majority" not in kinds:
+        raise RuntimeError(f"page 1 items {kinds}, expected no-majority")
+    results["fake_run"] = {"calls": state["done"], "reviewsWaiting": state["reviewsWaiting"], "items": kinds}
+
+
 if __name__ == "__main__":
+    if len(sys.argv) != 1:
+        sys.exit("usage: python3 build/macos/check-launcher.py")
     result = {}
     try:
         check(result)

@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// FakeRun simulates five sequential calls and their pending reviews for development.
+// FakeRun simulates five sequential calls and their pending reviews. It is a
+// test double for lifecycle tests; the app runs the scheduler only.
 type FakeRun struct {
 	mu        sync.Mutex
 	clock     Clock

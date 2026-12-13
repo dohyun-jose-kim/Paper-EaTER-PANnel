@@ -3,7 +3,8 @@ import SwiftUI
 @preconcurrency import UserNotifications
 
 let args = CommandLine.arguments
-let fakeRun = args.contains("--dev-fake-run")
+// Development build (build-app.sh --dev): fake CLIs in Resources, separate -dev data root.
+let devFakeCLI = Bundle.main.object(forInfoDictionaryKey: "PEPDevFakeCLI") as? Bool == true
 let noBrowser = args.contains("--no-browser")  // automated checks only
 let exposeToken = args.contains("--expose-token")  // automated checks only: writes out/token (0600)
 let bundleDir = Bundle.main.bundleURL.deletingLastPathComponent()
@@ -67,7 +68,12 @@ enum Choice: String { case stop, background, cancel, force }
     func start() throws {
         let p = Process()
         p.executableURL = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/paper-eater-pannel")
-        p.arguments = ["-launcher"] + (fakeRun ? ["-dev-fake-run"] : [])
+        var arguments = ["-launcher"]
+        if devFakeCLI {
+            let fakeDir = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/fakecli")
+            arguments += ["-dev-fake-cli", fakeDir.path]
+        }
+        p.arguments = arguments
         let out = Pipe()
         p.standardOutput = out
         p.terminationHandler = { pr in

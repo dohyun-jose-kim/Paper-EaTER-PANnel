@@ -30,7 +30,7 @@ Latest [review-policy answers](docs/design-status.md#review-policy-clarification
 
 ## Current stage
 
-The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). The approved [EV-01–EV-07 evidence run](docs/design-status.md#evidence-run-ev-01ev-07--2026-12-12) (52 provider calls on fixture papers) followed; every evidence gate is now Partially observed, not closed. The [quit route](docs/design-status.md#quit-route-and-spine-panel--2026-12-12) was decided after a throwaway prototype (commit `d8777a9`, since removed). The launcher and scheduler were integrated on 2026-12-12. On 2026-12-13 the [one-loop UI](docs/design-status.md#one-loop-ui-implementation--2026-12-13) was merged: upload, plan, approval, fake-CLI calls, review and Yes/No confirmation, with Apply writes excluded. The next work is Phase C (known defects, e2e tests, dev packaging); see the [handoff](docs/open-design.md#next-session-handoff--2026-12-13). "Account" means a [user profile](docs/design-status.md#user-profile-account--2026-12-13), planned after Phase C.
+The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). The approved [EV-01–EV-07 evidence run](docs/design-status.md#evidence-run-ev-01ev-07--2026-12-12) (52 provider calls on fixture papers) followed; every evidence gate is now Partially observed, not closed. The [quit route](docs/design-status.md#quit-route-and-spine-panel--2026-12-12) was decided after a throwaway prototype (commit `d8777a9`, since removed). The launcher and scheduler were integrated on 2026-12-12. On 2026-12-13 the [one-loop UI](docs/design-status.md#one-loop-ui-implementation--2026-12-13) was merged: upload, plan, approval, fake-CLI calls, review and Yes/No confirmation, with Apply writes excluded. The December 13 implementation handoff reports that the revised dev launcher check passed outside the sandbox. The C6 user walk-through remains pending. See the [handoff](docs/open-design.md#next-session-handoff--2026-12-13). "Account" means a [user profile](docs/design-status.md#user-profile-account--2026-12-13), planned after Phase C.
 
 ### Toolchain
 
@@ -56,7 +56,14 @@ go build -o .tmp/fake/fakecli ./cmd/fakecli
 go run ./cmd/paper-eater-pannel -dev-fake-cli .tmp/fake
 ```
 
-The backend opens Chrome at the launch URL. The product UI is at `/ui/`; `/` redirects there. Fake mode uses its own data root (`Paper-EaTER-PANnel-dev`). `build/macos/build-app.sh` builds the ad-hoc signed `.app`.
+The backend opens Chrome at the launch URL. The product UI is at `/ui/`; `/` redirects there. Fake mode uses its own data root (`Paper-EaTER-PANnel-dev`).
+
+Build the ad-hoc signed dev app and run its fake-CLI and quit checks in a temporary home directory.
+
+```sh
+build/macos/build-app.sh --dev
+python3 build/macos/check-launcher.py
+```
 
 Required tools and local environments may be installed when needed for agreed work. No environment is required for the current document edits. Environment setup does not select the final implementation language or authorize model evaluation.
 
