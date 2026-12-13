@@ -30,7 +30,33 @@ Latest [review-policy answers](docs/design-status.md#review-policy-clarification
 
 ## Current stage
 
-The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). The approved [EV-01–EV-07 evidence run](docs/design-status.md#evidence-run-ev-01ev-07--2026-12-12) (52 provider calls on fixture papers) followed; every evidence gate is now Partially observed, not closed. The [quit route](docs/design-status.md#quit-route-and-spine-panel--2026-12-12) was decided after a throwaway prototype (commit `d8777a9`, since removed). Product integration of the launcher is the next planned work and needs its own authorization. Initial development environment setup is complete.
+The project is in system-design refinement. Draft 0.2 selects the engineering core while retaining human choices and empirical gates. Implementation started on 2026-12-12 on branch `implementation-v-1-2` with the [override vote resolution package](docs/design-status.md#first-implementation-override-vote-resolution--2026-12-12) (`internal/review/vote`, unit-tested only). The approved [EV-01–EV-07 evidence run](docs/design-status.md#evidence-run-ev-01ev-07--2026-12-12) (52 provider calls on fixture papers) followed; every evidence gate is now Partially observed, not closed. The [quit route](docs/design-status.md#quit-route-and-spine-panel--2026-12-12) was decided after a throwaway prototype (commit `d8777a9`, since removed). The launcher and scheduler were integrated on 2026-12-12. On 2026-12-13 the [one-loop UI](docs/design-status.md#one-loop-ui-implementation--2026-12-13) was merged: upload, plan, approval, fake-CLI calls, review and Yes/No confirmation, with Apply writes excluded. The next work is Phase C (known defects, e2e tests, dev packaging); see the [handoff](docs/open-design.md#next-session-handoff--2026-12-13). "Account" means a [user profile](docs/design-status.md#user-profile-account--2026-12-13), planned after Phase C.
+
+### Toolchain
+
+Observed on the development Mac on 2026-12-13. These are the versions the code is built and tested with, not a support matrix.
+
+| Tool | Version | Role |
+|---|---|---|
+| macOS | 27.2.1, Apple M5 Pro (arm64) | target platform (H-03) |
+| Go | 1.27.5 (`toolchain go1.27.5` in `go.mod`) | backend; `build-app.sh` builds with `GOPROXY=off` and `-mod=readonly` from the local module cache |
+| Node / npm | v26.8.1 / 11.19.0 | **build time only**: `web/` is built with Vite and embedded in the Go binary; users need no Node |
+| Swift | 6.4.2 (Command Line Tools, no Xcode) | `.app` launcher |
+| Google Chrome | 158 | supported browser; browser tests use it |
+| Poppler | 26.12.0 | `pdfinfo`, `pdftotext`, `pdftoppm` for import and evidence |
+| Python | 3.12, standard library only | `build/macos/check-launcher.py`; no virtual environment needed |
+
+Frontend packages are pinned at exact versions in `web/package-lock.json` (`npm ci`). PDF.js comes from `pdfjs-dist` 6.5.438 and is bundled.
+
+Development run with fake provider CLIs (no model calls):
+
+```sh
+(cd web && npm ci && npm run build)
+go build -o .tmp/fake/fakecli ./cmd/fakecli
+go run ./cmd/paper-eater-pannel -dev-fake-cli .tmp/fake
+```
+
+The backend opens Chrome at the launch URL. The product UI is at `/ui/` (Phase C makes it the default entry). Fake mode uses its own data root (`Paper-EaTER-PANnel-dev`). `build/macos/build-app.sh` builds the ad-hoc signed `.app`.
 
 Required tools and local environments may be installed when needed for agreed work. No environment is required for the current document edits. Environment setup does not select the final implementation language or authorize model evaluation.
 

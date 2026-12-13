@@ -2,9 +2,61 @@
 
 Status: Confirmed requirements incorporated; remaining design work tracked.
 
-Updated: 2026-12-12.
+Updated: 2026-12-13.
 
 Project version: `v0.2.1`.
+
+## Next-session handoff — 2026-12-13
+
+Begin by showing these two links, then continue from here:
+
+- [Application data flow and wireframe V2.3](diagrams/app-data-flow-v2.3.html)
+- [Detailed review, override, and termination flow](diagrams/review-workflow.html)
+
+- **State:**
+  - branch `implementation-v-1-2`, local commits `583e192`…`2b21f37` plus the docs sync, not pushed
+  - the one-loop UI (backend routes and React frontend) is merged; see the [implementation record](design-status.md#one-loop-ui-implementation--2026-12-13)
+  - side branches `ui-backend`, `ui-frontend` and `screens-draft` are local
+- **Next: Phase C, executed by Claude (approved plan), in this order:**
+  1. commit the bbox control-character fix
+  2. fix F1 by calling `vote.ResolveOverride`
+  3. F2: remove the identity-confirmation hold and make change detection pause and ask
+  4. F3–F5
+  5. make `/ui/` the entry and retire the temporary shell (`internal/api/web/`, `/app/`, `/api/doc`)
+  6. Chrome e2e tests
+  7. `build-app.sh --dev` with fake CLIs and `check-launcher.py --dev`
+  8. records
+  9. the user walk-through in the `.app`
+- **After Phase C:** a separate plan for [user profiles](#user-profiles--2026-12-13).
+- **Constraints:**
+  - provider calls and benchmark runs need new authorization
+  - pushing needs approval per batch
+  - Codex has 3 sessions left of the 15 budgeted
+
+## One-loop UI known defects — 2026-12-13
+
+Found in the live walk-through with fake CLIs and in a re-read of the Confirmed rules. Phase C fixes them before it writes e2e tests.
+
+| # | Severity | Defect |
+|---|---|---|
+| F1 | Critical: violates a Confirmed rule | The change-set preview applies the query-1 or first-usable fallback under override to a **failed** cohort (usable outputs at most half of planned calls) and to an **undetermined** cohort (calls still running). The [failure boundary](design-status.md#failure-boundary-for-the-override-route--2026-12-12) and SR-17 require a user decision in both cases. Cause: `internal/api/preview_content.go` re-implements the precedence instead of calling `vote.ResolveOverride`. Earlier review rounds missed it. |
+| F2 | High: design mismatch | The agent-added identity rule holds every call of an identity-unverifiable CLI (`codex`, `agy`) unless a per-route checkbox, which shows no account information, is ticked. A hold is terminal and counts as a missing output. In the live run, 36 of 54 calls were held and every page cohort failed. Superseded by the [user profile clarification](design-status.md#user-profile-account--2026-12-13). |
+| F3 | Medium | Count units disagree: the top bar shows pages waiting, while the paper header and Review tab show calls or items. |
+| F4 | Low | Narrow table columns wrap single words (Plan preview, Candidates). |
+| F5 | Low | The elapsed timer may keep counting after a run ends (to verify). |
+
+## User profiles — 2026-12-13
+
+Confirmed intent and touchpoints: [design status](design-status.md#user-profile-account--2026-12-13). Implementation follows Phase C as its own plan.
+
+| Open decision | Notes |
+|---|---|
+| Paper files | Shared across profiles (one digest-addressed copy) or per profile. History and runs are per profile either way. |
+| Run preset contents | Likely routes, models, efforts, voter counts and call kinds; whether a preset also carries the daily-limit mode. |
+| Switching profiles | Whether a running job blocks a switch, keeps running under its profile, or must stop first. |
+| Disk layout | Where profiles live under `<data-root>` (#15 layout); a migration of today's single root. |
+| Setup timing | First-run setup and later editing are both required; which steps the first run asks and which it defers. |
+| Daily limit | Mode (hard or warning, optional) and value per CLI within a profile; the value is still open (EV-07). |
 
 ## User decisions — 2026-12-12
 
@@ -16,7 +68,7 @@ This checkpoint supersedes earlier proposals within the scope below.
 | H-02 · Recovery and deletion | Decided 2026-12-13: offered continuation, pointer rollback, trash then permanent deletion, Time Machine backup. See [design status](design-status.md#user-decisions-on-open-items--2026-12-13). |
 | H-03 · Platform | Target and test the user's current Mac: macOS 27.2.1, Apple M5 Pro (arm64). Other OS and CPU configurations are outside the current test scope. Supported browser: Chrome. A terminal command starts the app and opens Chrome during development; add a `.app` launcher for distribution. When processing runs, quit always asks with no preselected choice: Stop and quit (orderly, with Force quit now if it takes long), Keep running in background, or Don't quit, on every path; logout, restart and shutdown stop in order without asking. A small native launcher adds a menu bar and Dock spine panel; the dashboard stays in Chrome ([quit route](design-status.md#quit-route-and-spine-panel--2026-12-12)). The update method remains open. See the [decision record](design-status.md#platform-and-execution-defaults--2026-12-12). |
 | H-04 · Screens | Defer layout, controls, warning presentation and summary wording to screen design against the V2.3 baseline. Visual rules: [design language](design-language.md) (direction Confirmed 2026-12-12). |
-| H-05 · Execution | Use local Bash terminal commands `claude`, `codex` and `agy`. Exclude direct model-provider API integration from the current design. Apply the [account and quota policy](system-design/local-runtime-spec.md#h-05-account-and-quota-policy): CLI-owned credentials, account confirmation before dispatch, per-account call limits, and a hold on new calls after quota exhaustion. Defaults: CLI `codex`; pinned per-CLI models `gpt-6.1-terra` (`codex`, effort `medium`), `claude-sonnet-5-5` (`claude`, effort `medium`) and `gemini-4-neon-medium` (`agy`); concurrency 1, no automatic wait limit with repeated notifications, and daily per-account accounting reset at local midnight ([decision record](design-status.md#platform-and-execution-defaults--2026-12-12)). Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; wall time is recorded as `call-timing/v1`. CLI capabilities require verification. See [issue #16](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/16). |
+| H-05 · Execution | Use local Bash terminal commands `claude`, `codex` and `agy`. Exclude direct model-provider API integration from the current design. Apply the [account and quota policy](system-design/local-runtime-spec.md#h-05-account-and-quota-policy): CLI-owned credentials, change detection before dispatch, per-CLI call limits within a user profile, and a hold on new calls after quota exhaustion. Since 2026-12-13, "account" means a [user profile](design-status.md#user-profile-account--2026-12-13), and identity confirmation for CLIs that cannot expose identity is being removed. Defaults: CLI `codex`; pinned per-CLI models `gpt-6.1-terra` (`codex`, effort `medium`), `claude-sonnet-5-5` (`claude`, effort `medium`) and `gemini-4-neon-medium` (`agy`); concurrency 1, no automatic wait limit with repeated notifications, and daily per-account accounting reset at local midnight ([decision record](design-status.md#platform-and-execution-defaults--2026-12-12)). Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; wall time is recorded as `call-timing/v1`. CLI capabilities require verification. See [issue #16](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/16). |
 | H-06 · Encryption | Decision deferred. The local workspace threat model and key-recovery expectations remain open. |
 
 ### Implementation progress — 2026-12-12
@@ -32,7 +84,7 @@ Open after the evidence run:
 
 ## Next-session handoff — 2026-12-12
 
-Begin by showing the two diagram links listed in the next section. Then continue from here:
+Superseded by the [2026-12-13 handoff](#next-session-handoff--2026-12-13); kept as a record.
 
 - **State:** branch `implementation-v-1-2`, local commits only, not pushed. The evidence run, the Go 1.27.5 upgrade, and the quit route decision are recorded in [design status](design-status.md#evidence-run-ev-01ev-07--2026-12-12).
 - **Done:** [launcher integration](design-status.md#launcher-integration--2026-12-12) of the quit route. Next candidates (need authorization): a real scheduler behind `lifecycle.Work`, H-05 values, signing. Open: write the H-01 judgments to the judgment log once a write path exists.

@@ -2,9 +2,74 @@
 
 Status: Confirmed requirements preserved; system design draft 0.2 separates LLM-Confirmed engineering, human proposals, and evidence gaps.
 
-Updated: 2026-12-12.
+Updated: 2026-12-13.
 
 Project version: `v0.2.1`.
+
+## User decisions and implementation — 2026-12-13
+
+### User profile ("account") — 2026-12-13
+
+Status: **Confirmed** user clarification. It supersedes the definition of "account" in [User decisions on open items](#user-decisions-on-open-items--2026-12-13).
+
+- **Meaning:** in this project, "account" means a **user profile**. It distinguishes users; it is not a privacy or security feature.
+  - It has no password or authentication.
+  - At launch, the app asks under whose name it runs, like a browser or streaming-service profile picker.
+- **What a profile isolates:**
+  - configuration customized beyond the shipped defaults, including run presets (for example, one for a generous token budget and one for a tight budget)
+  - records tied to the attached CLIs: usage, daily limit and benchmark records
+  - processing history (papers and runs)
+- **Purpose:**
+  - users who alternate two or three settings
+  - several runs from one CLI
+  - the user's own benchmarking
+  
+  The history does not change processing ability.
+- **Touchpoints needed:**
+  - profile setup
+  - per-CLI usage counting with the daily limit (hard or warning; using it is optional)
+  - the hold on observed quota exhaustion
+  - change detection before dispatch
+- **Timing:** setup is possible at first run **and** later.
+- **Consequence for CLIs:** CLI logins are machine-level and shared by all profiles.
+  - The agent-added rule that held dispatch whenever a CLI could not expose an account identity (`codex`, `agy`) has no basis in this intent. It is scheduled for removal in Phase C. The rule came from the 2026-12-12 system-design spec (`59afc43`) without a recorded user requirement.
+  - Detected changes (logged out, CLI version, auth method, plan or subscription signal, or a different `claude` identity) still stop dispatch. LLM-Proposed for Phase C: pause the affected calls and ask, instead of failing them.
+- **Built level (2026-12-13):** no profile concept exists. There is one data root, one SQLite file and hard-coded defaults. Daily counting, the limit modes, the quota hold and the setup screen are not built.
+- **Sequencing (Confirmed):** finish Phase C of the one-loop UI first; user profiles follow as a separate plan. Open profile questions are tracked in [open design](open-design.md#user-profiles--2026-12-13).
+
+### One-loop UI decisions — 2026-12-13
+
+Status: **Confirmed** user decisions made while planning the first complete loop (upload → plan → approve → calls → review → Yes/No confirmation; Apply writes excluded).
+
+- **Scope:** one full loop. Apply writes, rollback, trash, onboarding and settings screens, renames and the native file picker come later.
+- **Import:** the design supports browser upload and a native picker; only browser upload is built now.
+- **Frontend packages:** Claude installs the minimum npm packages once, at exact versions, with a lockfile. Node and npm are build-time only; the built UI is embedded in the Go binary. PDF.js (`pdfjs-dist` 6.5.438, Apache-2.0) is bundled, not loaded from a CDN.
+- **Minority rule:** keep the 2026-12-12 rule. A minority under a strict majority is disclosed only and creates no review item. The not-chosen safeguard (content disagreements such as numeric, sign or script changes stay pending even under a majority) is recorded for a later critical-mistake review in [issue #17](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/17).
+- **Near-match under a majority:** an implementation change that suppressed near-match prompts under a strict majority was **rejected and reverted**. Every near-match goes to the user (H-01).
+- **Pending override:** implement now, following the Confirmed fallback order and the [failure boundary](#failure-boundary-for-the-override-route--2026-12-12).
+
+### One-loop UI implementation — 2026-12-13
+
+Status: implementation on branch `implementation-v-1-2`, local commits `583e192`…`2b21f37`, not pushed. Codex (`gpt-6.2-astra`, effort `medium`) wrote the backend routes in three rounds from Claude briefs. Claude built the frontend, reviewed every round adversarially and reran the checks. Codex sessions used: 12 of the 15 budgeted.
+
+- **Backend (`b0b67e2`):**
+  - routes: upload and import into `<data-root>/papers/`, server-owned plan drafts with validated route profiles, idempotent approval, review responses with response and eligibility versions and request replay, scoped reruns as separate cohorts, change-set preview and Yes/No confirmation, FileVault notices with acknowledgement, domain SSE events, `GET /api/routes`
+  - `cmd/fakecli` passes the real dispatch gates
+  - the contract examples are in `internal/api/testdata/contract/`
+  - route details: [local runtime spec](system-design/local-runtime-spec.md#ui-loop-routes-llm-proposed)
+- **Frontend (`c52b61b`…`8abd31a`):**
+  - stack: Vite, React and TypeScript under `web/`, embedded from `internal/api/ui/dist` and served at `/ui/` under the existing CSP
+  - screens: Library and Import, Plan (with benchmark records), the A 3-pane Review with PDF.js, Confirm (Yes and No, neither preselected), and a Result placeholder
+  - `build/macos/build-app.sh` runs `npm ci` and the Vite build before `go build`
+- **Verified (2026-12-13):**
+  - `gofmt`, `go vet`, `go test ./... -race` (16 packages), `govulncheck` (no vulnerabilities), `tsc` and the Vite build
+  - `build-app.sh` and `check-launcher.py` passed
+  - a live run with fake CLIs in the Claude desktop browser pane (not the user's Chrome) covered upload, plan build, approval, 54 fake calls, SSE updates and the PDF.js page render under CSP
+- **Fixed during the walk-through:**
+  - `pdftotext` copied a U+0010 control character from the arXiv fixture's text layer, and the bbox parser rejected it
+  - characters that XML forbids now become U+FFFD before parsing (uncommitted at the time of this record)
+- **Known defects:** F1–F5 in [open design](open-design.md#one-loop-ui-known-defects--2026-12-13). F1 violates a Confirmed rule and is fixed first in Phase C.
+- **Not verified:** Chrome 158 end-to-end, the `.app` with fake CLIs, real provider calls (not authorized), and the user's hands-on walk-through.
 
 ## User decisions — 2026-12-12
 
@@ -143,7 +208,7 @@ Prototype observations (the decision prototype from commit `d8777a9`, removed on
 
 ### User decisions on open items — 2026-12-13
 
-- **H-05 daily limit (Confirmed):** both modes exist: **hard limit** (hold dispatch) and **warning only**. When the user connects a CLI account, the app asks which mode and which value to use, and stores the answer as a setting. "Account" here means a connected CLI account route (`claude`, `codex`, `agy`), not the app user.
+- **H-05 daily limit (Confirmed):** both modes exist: **hard limit** (hold dispatch) and **warning only**. When the user connects a CLI account, the app asks which mode and which value to use, and stores the answer as a setting. ~~"Account" here means a connected CLI account route (`claude`, `codex`, `agy`), not the app user.~~ Superseded on 2026-12-13: "account" means a user profile, and the limit applies per CLI within that profile ([user profile](#user-profile-account--2026-12-13)).
 - **First-run setup (Confirmed):** the user experience includes (1) settings the user must enter and the app stores, and (2) a review screen where the user checks the app's defaults. Both are part of onboarding and stay editable later.
 - **H-01 cross-run eligibility (Confirmed):** do not pull results from an earlier run into a later vote. A rerun stands alone. Reason: an earlier result that the user passed over was set aside for a reason. This confirms the run-scoped cohort.
 - **H-02 recovery and deletion (Confirmed, decided with the storage map):**

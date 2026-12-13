@@ -1,6 +1,11 @@
 # Shared data and command contracts — draft 0.2
 
-Updated: 2026-12-12.
+Updated: 2026-12-13.
+
+**Implementation note (2026-12-13).** The one-loop UI implements a subset of these contracts. Its wire shapes are in the [UI loop routes](local-runtime-spec.md#ui-loop-routes-llm-proposed) and the contract examples in `internal/api/testdata/contract/`. Known differences:
+- **Paper identity:** a paper is identified by its source SHA-256 digest, not a generated UUID. This follows the #15 layout the user accepted on 2026-12-13 (`papers/<paper-id>/`, never renamed).
+- **Plan routes:** routes carry an `accountConfirmed` flag that Phase C removes ([user profile](../design-status.md#user-profile-account--2026-12-13)).
+- **Defect F1:** the override preview does not yet follow the failure boundary ([known defects](../open-design.md#one-loop-ui-known-defects--2026-12-13)).
 
 Status: **LLM-Confirmed engineering contract**, except explicitly labeled candidates. The user delegated this design refinement. Existing product behavior remains Confirmed only through the [decision record](../design-status.md). See the [five-state legend and evidence gates](README.md). These are design schemas and invariants, not implemented validators or verified storage guarantees.
 
