@@ -71,7 +71,7 @@ esac
 			t.Fatal(err)
 		}
 		input := write(t, filepath.Join(root, dir, "input"), []byte("document"), 0600)
-		f.plan.Calls = append(f.plan.Calls, Call{ID: id, Dir: dir, Profile: cli.DefaultProfiles[cli.Claude], Executable: bin, ExecutableSHA256: hash, Account: cli.Snapshot{CLI: cli.Claude, Version: "v1", LoggedIn: true, AuthMethod: "test"}, AccountConfirmed: true, Inputs: map[string]string{"input": input}, TaskKind: "page"})
+		f.plan.Calls = append(f.plan.Calls, Call{ID: id, Dir: dir, Profile: cli.DefaultProfiles[cli.Claude], Executable: bin, ExecutableSHA256: hash, Account: cli.Snapshot{CLI: cli.Claude, Version: "v1", LoggedIn: true, AuthMethod: "test"}, Inputs: map[string]string{"input": input}, TaskKind: "page"})
 	}
 	f.record(t, true)
 	return f

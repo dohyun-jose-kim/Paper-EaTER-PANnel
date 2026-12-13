@@ -99,7 +99,7 @@ esac
 		t.Fatal(err)
 	}
 	defer s.Close()
-	route := plan.Route{Profile: cli.DefaultProfiles[cli.Claude], Executable: bin, Account: cli.Snapshot{CLI: cli.Claude, Version: "v1", LoggedIn: true, AuthMethod: "test"}, AccountConfirmed: true}
+	route := plan.Route{Profile: cli.DefaultProfiles[cli.Claude], Executable: bin, Account: cli.Snapshot{CLI: cli.Claude, Version: "v1", LoggedIn: true, AuthMethod: "test"}}
 	total := 0
 	for ix, mode := range modes {
 		cfg := plan.Config{Method: "page", RunID: mode, DPI: 20, PageRoutes: []plan.Route{route}, PageRepeats: 3}

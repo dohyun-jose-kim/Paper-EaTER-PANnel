@@ -196,7 +196,7 @@ func TestLoopIntegration(t *testing.T) {
 	}
 	choices := MethodChoice{Repeats: 1}
 	for _, c := range []cli.Name{cli.Claude, cli.Codex, cli.Agy} {
-		choices.Routes = append(choices.Routes, RouteChoice{cli.DefaultProfiles[c], true})
+		choices.Routes = append(choices.Routes, RouteChoice{cli.DefaultProfiles[c]})
 	}
 	in := PlanRequest{p.Digest, map[string]MethodChoice{"whole-paper": choices}, []int{1, 2, 3}}
 	var draft DraftResponse
@@ -411,7 +411,7 @@ func TestRejectProfileBeforeProbe(t *testing.T) {
 			case "cli":
 				p.CLI = cli.Name(bad)
 			}
-			kinds := map[string]MethodChoice{"page": {Repeats: 1, Routes: []RouteChoice{{valid, true}, {valid, true}, {p, true}}}}
+			kinds := map[string]MethodChoice{"page": {Repeats: 1, Routes: []RouteChoice{{valid}, {valid}, {p}}}}
 			var c Conflict
 			h.command("/api/plans", PlanRequest{Paper: strings.Repeat("a", 64), Kinds: kinds}, 400, &c)
 			if c.Error != p.Validate().Error() {

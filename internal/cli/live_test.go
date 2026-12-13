@@ -35,7 +35,7 @@ func TestLiveSnapshots(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", c, err)
 		}
-		chk := Compare(s1, s2, c != Claude)
+		chk := Compare(s1, s2)
 		res[string(c)] = map[string]any{"first": s1, "second": s2, "check": chk, "snapshotLatencyMS": d1.Milliseconds()}
 		t.Logf("%s version=%s method=%q identityVerifiable=%v decision=%s latency=%v", c, s1.Version, s1.AuthMethod, s1.IdentityVerifiable(), chk.Decision, d1.Round(time.Millisecond))
 	}

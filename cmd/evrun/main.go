@@ -149,7 +149,7 @@ func (r *runner) do(ctx context.Context, c Call) (*Record, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: account snapshot failed: %v", errStop, err)
 	}
-	chk := cli.Compare(r.start[name], now, name != cli.Claude)
+	chk := cli.Compare(r.start[name], now)
 	if chk.Decision != cli.Dispatch {
 		return nil, fmt.Errorf("%w: account check hold: %v", errStop, chk.Reasons)
 	}

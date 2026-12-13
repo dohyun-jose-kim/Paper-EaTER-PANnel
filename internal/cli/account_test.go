@@ -63,24 +63,22 @@ func TestCompare(t *testing.T) {
 	}
 	with := func(k, v string) map[string]string { o := base(); o[k] = v; return o }
 	cases := []struct {
-		name      string
-		c         Name
-		now       map[string]string
-		confirmed bool
-		want      Decision
+		name string
+		c    Name
+		now  map[string]string
+		want Decision
 	}{
-		{"claude same", Claude, base(), false, Dispatch},
-		{"claude other account", Claude, with("claude auth status --json", strings.Replace(claudeJSON, "person@", "other@", 1)), false, Hold},
-		{"claude identity gone", Claude, with("claude auth status --json", `{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"pro","planTier":"pro"}`), true, Hold},
-		{"claude logged out", Claude, with("claude auth status --json", `{"loggedIn":false}`), true, Hold},
-		{"claude plan change", Claude, with("claude auth status --json", strings.Replace(claudeJSON, `"planTier":"pro"`, `"planTier":"max"`, 1)), false, Hold},
-		{"codex unconfirmed", Codex, base(), false, Hold},
-		{"codex confirmed", Codex, base(), true, Dispatch},
-		{"codex method change", Codex, with("codex login status", "Logged in using an API key\n"), true, Hold},
-		{"agy confirmed", Agy, base(), true, Dispatch},
-		{"agy quota used is fine", Agy, with("agy usage --json", strings.Replace(agyJSON, "0.5,", "0.4,", 1)), true, Dispatch},
-		{"agy weekly reset moved", Agy, with("agy usage --json", strings.Replace(agyJSON, "2026-12-15T05", "2026-12-19T05", 1)), true, Hold},
-		{"agy self-update", Agy, with("agy --version", "1.5.31\n"), true, Hold},
+		{"claude same", Claude, base(), Dispatch},
+		{"claude other account", Claude, with("claude auth status --json", strings.Replace(claudeJSON, "person@", "other@", 1)), Hold},
+		{"claude identity gone", Claude, with("claude auth status --json", `{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"pro","planTier":"pro"}`), Hold},
+		{"claude logged out", Claude, with("claude auth status --json", `{"loggedIn":false}`), Hold},
+		{"claude plan change", Claude, with("claude auth status --json", strings.Replace(claudeJSON, `"planTier":"pro"`, `"planTier":"max"`, 1)), Hold},
+		{"codex identity not exposed", Codex, base(), Dispatch},
+		{"codex method change", Codex, with("codex login status", "Logged in using an API key\n"), Hold},
+		{"agy confirmed", Agy, base(), Dispatch},
+		{"agy quota used is fine", Agy, with("agy usage --json", strings.Replace(agyJSON, "0.5,", "0.4,", 1)), Dispatch},
+		{"agy weekly reset moved", Agy, with("agy usage --json", strings.Replace(agyJSON, "2026-12-15T05", "2026-12-19T05", 1)), Hold},
+		{"agy self-update", Agy, with("agy --version", "1.5.31\n"), Hold},
 	}
 	for _, c := range cases {
 		b := snap(base(), c.c)
@@ -92,7 +90,7 @@ func TestCompare(t *testing.T) {
 			}
 			continue
 		}
-		got := Compare(b, now, c.confirmed)
+		got := Compare(b, now)
 		if got.Decision != c.want {
 			t.Errorf("%s: got %s %v", c.name, got.Decision, got.Reasons)
 		}

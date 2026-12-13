@@ -397,7 +397,7 @@ func (s *Server) build(ctx context.Context, in PlanRequest, origin string, items
 			if e != nil {
 				return nil, invalid("account probe failed")
 			}
-			routes = append(routes, plan.Route{Profile: choice.Profile, Executable: route.Executable, Account: account, AccountConfirmed: choice.AccountConfirmed})
+			routes = append(routes, plan.Route{Profile: choice.Profile, Executable: route.Executable, Account: account})
 		}
 		if kind == "page" {
 			cfg.PageRoutes, cfg.PageRepeats = routes, m.Repeats

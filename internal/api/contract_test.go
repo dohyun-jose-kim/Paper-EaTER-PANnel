@@ -37,7 +37,7 @@ func TestContract(t *testing.T) {
 	run := paper + "-" + strings.Repeat("b", 32)
 	digest := strings.Repeat("c", 64)
 	preview := PreviewRef{paper + "-" + strings.Repeat("d", 32), strings.Repeat("e", 64)}
-	choices := MethodChoice{[]RouteChoice{{cli.DefaultProfiles[cli.Claude], false}}, 3}
+	choices := MethodChoice{[]RouteChoice{{cli.DefaultProfiles[cli.Claude]}}, 3}
 	plan := PlanRequest{paper, map[string]MethodChoice{"page": choices}, []int{1}}
 	state := RunState{run, "finished", digest}
 	record := PaperRecord{paper, "paper.pdf", "paper", 3, &state, map[string]int{"resolved": 1, "unresolved": 0}}

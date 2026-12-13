@@ -25,7 +25,6 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
   const [form, setForm] = useState<Form>(empty);
   const [draft, setDraft] = useState<DraftResponse>();
   const [rerunOf, setRerunOf] = useState(() => pendingReruns.get(paper.digest));
-  const [confirmed, setConfirmed] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -50,7 +49,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
           repeats: form[kind].repeats,
           routes: form[kind].routes.map((cli) => {
             const r = byCli.get(cli)!;
-            return { cli: r.cli, model: r.model, effort: r.effort, accountConfirmed: !!confirmed[cli] };
+            return { cli: r.cli, model: r.model, effort: r.effort };
           }),
         };
       setDraft(
@@ -133,11 +132,6 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
                     value={form[kind]}
                     voters={voters(kind)}
                     onRoutes={(r) => set(kind, { routes: r })}
-                    confirmed={confirmed}
-                    onConfirm={(cli, on) => {
-                      setDraft(undefined);
-                      setConfirmed((c) => ({ ...c, [cli]: on }));
-                    }}
                     onRepeats={(n) => set(kind, { repeats: n })}
                   />
                 )}
@@ -175,8 +169,6 @@ function RouteChoice(props: {
   voters: number;
   onRoutes: (r: string[]) => void;
   onRepeats: (n: number) => void;
-  confirmed: Record<string, boolean>;
-  onConfirm: (cli: string, on: boolean) => void;
 }) {
   const { options, value } = props;
   if (!options.length) return <p className="muted">No CLI routes are available.</p>;
@@ -188,7 +180,6 @@ function RouteChoice(props: {
             <th scope="col">Route</th>
             <th scope="col">Model</th>
             <th scope="col">State</th>
-            <th scope="col">Account</th>
           </tr>
         </thead>
         <tbody>
@@ -210,14 +201,6 @@ function RouteChoice(props: {
                 {o.effort ? " · " + o.effort : ""}
               </td>
               <td className={o.available ? "" : "muted"}>{o.available ? "Available" : o.reason || "Unavailable"}</td>
-              <td>
-                {value.routes.includes(o.cli) && (
-                  <label>
-                    <input type="checkbox" checked={!!props.confirmed[o.cli]} onChange={(e) => props.onConfirm(o.cli, e.target.checked)} /> I confirm the
-                    signed-in account
-                  </label>
-                )}
-              </td>
             </tr>
           ))}
         </tbody>

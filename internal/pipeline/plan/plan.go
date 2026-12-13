@@ -24,10 +24,9 @@ import (
 
 // Route carries the operator's selected profile and account evidence for RunID.
 type Route struct {
-	Profile          cli.Profile
-	Executable       string
-	Account          cli.Snapshot
-	AccountConfirmed bool
+	Profile    cli.Profile
+	Executable string
+	Account    cli.Snapshot
 }
 
 // Method and the repeats for each selected kind must be explicit.
@@ -212,7 +211,7 @@ func addCalls(root, run string, p *scheduler.Plan, routes []Route, repeats int, 
 		}
 		for range repeats {
 			id := fmt.Sprintf("%s-%06d", p.RunID, len(p.Calls)+1)
-			c := scheduler.Call{ID: id, Dir: filepath.Join(run, "calls", id, "work"), TaskKind: kind, TaskRef: ref, Profile: r.Profile, Account: r.Account, AccountConfirmed: r.AccountConfirmed, Executable: path, ExecutableSHA256: fp.SHA256, Inputs: map[string]string{}, Evidence: evidence}
+			c := scheduler.Call{ID: id, Dir: filepath.Join(run, "calls", id, "work"), TaskKind: kind, TaskRef: ref, Profile: r.Profile, Account: r.Account, Executable: path, ExecutableSHA256: fp.SHA256, Inputs: map[string]string{}, Evidence: evidence}
 			if kind == "page" {
 				c.Prompt = transcript.PagePrompt(r.Profile.CLI, string(files["page.txt"]))
 				c.Schema = json.RawMessage(transcript.PageSchema)

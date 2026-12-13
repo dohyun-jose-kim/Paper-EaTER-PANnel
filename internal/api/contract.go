@@ -15,7 +15,6 @@ type AvailableRoute struct {
 }
 type RouteChoice struct {
 	cli.Profile
-	AccountConfirmed bool `json:"accountConfirmed,omitempty"`
 }
 type MethodChoice struct {
 	Routes  []RouteChoice `json:"routes"`

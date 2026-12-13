@@ -38,9 +38,8 @@ type Call struct {
 	PromptVersion, SchemaVersion       string      `json:",omitempty"`
 	Evidence                           []PageInput `json:",omitempty"`
 	Profile                            cli.Profile
-	Executable, ExecutableSHA256       string       // canonical absolute path and SHA-256
-	Account                            cli.Snapshot // salt for non-secret identity comparisons is RunID
-	AccountConfirmed                   bool
+	Executable, ExecutableSHA256       string            // canonical absolute path and SHA-256
+	Account                            cli.Snapshot      // salt for non-secret identity comparisons is RunID
 	Inputs                             map[string]string // complete manifest, keyed by staging-relative path
 	Images                             []string
 	Schema                             json.RawMessage
@@ -151,7 +150,7 @@ func (s *Scheduler) gate(ctx context.Context, j job) (int64, error) {
 	if err != nil {
 		return 0, errors.New("account or version probe failed")
 	}
-	if check := cli.Compare(c.Account, fresh, c.AccountConfirmed); check.Decision != cli.Dispatch {
+	if check := cli.Compare(c.Account, fresh); check.Decision != cli.Dispatch {
 		return 0, fmt.Errorf("profile held: %s", strings.Join(check.Reasons, ", "))
 	}
 	if err := route.Verify(ctx, c); err != nil {

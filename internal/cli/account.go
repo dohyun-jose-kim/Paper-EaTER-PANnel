@@ -14,7 +14,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os/exec"
 	"sort"
@@ -200,21 +199,19 @@ const (
 type Check struct {
 	Decision Decision `json:"decision"`
 	Reasons  []string `json:"reasons,omitempty"`
-	// IdentityUnverified is true when the CLI exposes no identity. Dispatch
-	// then relies on the user's explicit confirmation of the run-start
-	// account (Confirmed rule: hold when the account changed or cannot be
-	// verified, unless the user confirmed it).
+	// IdentityUnverified is true when the CLI exposes no identity (codex,
+	// agy). It is recorded for provenance only: CLI logins are shared by all
+	// user profiles, and an unverifiable identity alone does not hold
+	// dispatch (user decision, 2026-12-13).
 	IdentityUnverified bool `json:"identityUnverified"`
 }
 
-// ErrNotConfirmed means an unverifiable identity lacks user confirmation.
-var ErrNotConfirmed = errors.New("cli: account identity cannot be verified and was not confirmed")
-
-// Compare decides whether dispatch may proceed. userConfirmed records the
-// user's explicit confirmation of the run-start account for CLIs that do
-// not expose identity. A version change also holds: the execution profile
-// is version-specific (EV-01), and agy updated itself between sessions.
-func Compare(base, now Snapshot, userConfirmed bool) Check {
+// Compare decides whether dispatch may proceed. It holds on an observable
+// change since the run-start snapshot: logout, CLI, version, auth method,
+// identity where the CLI exposes one, and stable plan signals. A version
+// change holds because the execution profile is version-specific (EV-01),
+// and agy updated itself between sessions.
+func Compare(base, now Snapshot) Check {
 	var r []string
 	if base.CLI != now.CLI {
 		r = append(r, "cli differs")
@@ -237,9 +234,6 @@ func Compare(base, now Snapshot, userConfirmed bool) Check {
 		}
 	}
 	c := Check{IdentityUnverified: !now.IdentityVerifiable()}
-	if c.IdentityUnverified && !userConfirmed {
-		r = append(r, ErrNotConfirmed.Error())
-	}
 	if len(r) > 0 {
 		c.Decision, c.Reasons = Hold, r
 	} else {
