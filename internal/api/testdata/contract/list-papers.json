@@ -1,0 +1,22 @@
+{
+  "method": "GET",
+  "path": "/api/papers",
+  "status": 200,
+  "response": [
+    {
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "filename": "paper.pdf",
+      "title": "paper",
+      "pages": 3,
+      "latestRun": {
+        "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "state": "finished",
+        "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      },
+      "reviewCounts": {
+        "resolved": 1,
+        "unresolved": 0
+      }
+    }
+  ]
+}

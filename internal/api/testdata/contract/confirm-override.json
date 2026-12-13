@@ -1,0 +1,15 @@
+{
+  "method": "POST",
+  "path": "/api/changeset/confirm",
+  "request": {
+    "previewId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-dddddddddddddddddddddddddddddddd",
+    "digest": "ff812c398b106c776f1bbddcdf051afe87084c592148ba5d6b3d88a83c585c32",
+    "decision": "yes"
+  },
+  "status": 200,
+  "response": {
+    "previewId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-dddddddddddddddddddddddddddddddd",
+    "digest": "ff812c398b106c776f1bbddcdf051afe87084c592148ba5d6b3d88a83c585c32",
+    "decision": "yes"
+  }
+}

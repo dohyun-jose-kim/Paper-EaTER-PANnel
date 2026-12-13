@@ -1,6 +1,9 @@
 package plan
 
-import "testing"
+import (
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
+	"testing"
+)
 
 func TestExplicitMethodAndCounts(t *testing.T) {
 	for _, tc := range []struct {
@@ -20,5 +23,12 @@ func TestExplicitMethodAndCounts(t *testing.T) {
 		if err := c.validateMethod(); (err == nil) != tc.ok {
 			t.Errorf("%+v: %v", tc, err)
 		}
+	}
+}
+
+func TestBuildRejectsInvalidProfileBeforeImport(t *testing.T) {
+	cfg := Config{Method: "page", PageRepeats: 1, PageRoutes: []Route{{Profile: cli.Profile{CLI: cli.Codex, Model: "-option"}}}}
+	if _, err := Build(t.Context(), t.TempDir(), "missing.pdf", cfg); err == nil || err.Error() != "invalid model" {
+		t.Fatal(err)
 	}
 }

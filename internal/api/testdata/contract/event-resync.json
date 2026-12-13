@@ -1,0 +1,12 @@
+{
+  "id": "epoch:8",
+  "type": "resync",
+  "data": {
+    "doc": {
+      "version": 1,
+      "body": ""
+    },
+    "epoch": "epoch",
+    "seq": 8
+  }
+}

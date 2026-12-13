@@ -1,0 +1,59 @@
+{
+  "method": "POST",
+  "path": "/api/plans",
+  "request": {
+    "paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "kinds": {
+      "page": {
+        "routes": [
+          {
+            "cli": "claude",
+            "model": "claude-sonnet-5-5",
+            "effort": "medium"
+          }
+        ],
+        "repeats": 3
+      }
+    },
+    "pages": [
+      1
+    ]
+  },
+  "status": 200,
+  "response": {
+    "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "callCount": 3,
+    "calls": [
+      {
+        "kind": "page",
+        "cli": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "count": 3,
+        "accountVersion": "claude fakecli/v1"
+      }
+    ],
+    "benchmark": [
+      {
+        "kind": "page",
+        "cli": "claude",
+        "model": "claude-sonnet-5-5",
+        "callCount": 3,
+        "outcomeRates": {
+          "usable": 1
+        },
+        "wallMsP50": 30,
+        "wallMsP90": 42,
+        "wallMsMax": 42,
+        "tokenUsage": null,
+        "usageSource": "none",
+        "callsWithTokenUsage": 0,
+        "completedPageCohorts": 1,
+        "agreement": null,
+        "referencedCallPages": 0,
+        "accuracy": null
+      }
+    ]
+  }
+}

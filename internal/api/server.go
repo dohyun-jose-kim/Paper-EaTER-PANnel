@@ -47,23 +47,28 @@ var webFS embed.FS
 
 // Config configures a Server.
 type Config struct {
-	Benchmark func(context.Context) ([]benchmark.Record, error)
-	Review    func(context.Context, string) (pipeline.Snapshot, error)
-	Lifecycle *lifecycle.Lifecycle
-	Root      string // paper root served read-only through /api/file
-	VendorDir string // optional static vendor assets (for example PDF.js)
-	Retain    int    // events retained for resume; default 256
+	AckWarning     func(string) error
+	PendingWarning func() (*FileVaultNotice, error)
+	Loop           *Loop
+	Benchmark      func(context.Context) ([]benchmark.Record, error)
+	Review         func(context.Context, string) (pipeline.Snapshot, error)
+	Lifecycle      *lifecycle.Lifecycle
+	Root           string // paper root served read-only through /api/file
+	VendorDir      string // optional static vendor assets (for example PDF.js)
+	Retain         int    // events retained for resume; default 256
 }
 
 // Server is a running loopback server.
 type Server struct {
-	cfg    Config
-	root   *os.Root
-	token  string
-	addr   string
-	origin string
-	srv    *http.Server
-	ln     net.Listener
+	noticeMu      sync.Mutex
+	noticeVersion int64
+	cfg           Config
+	root          *os.Root
+	token         string
+	addr          string
+	origin        string
+	srv           *http.Server
+	ln            net.Listener
 
 	mu      sync.Mutex
 	doc     Doc
@@ -119,7 +124,13 @@ func Start(cfg Config) (*Server, error) {
 		mux.Handle("GET /vendor/", http.StripPrefix("/vendor/", http.FileServer(http.Dir(cfg.VendorDir))))
 	}
 	mux.Handle("GET /api/benchmark", s.guard(http.HandlerFunc(s.benchmark)))
-	mux.Handle("GET /api/review", s.guard(http.HandlerFunc(s.review)))
+	s.noticeRoutes(mux)
+	if cfg.Loop != nil {
+		s.loopRoutes(mux)
+		cfg.Loop.Scheduler.SetResultPublisher(s.resultCommitted)
+	} else {
+		mux.Handle("GET /api/review", s.guard(http.HandlerFunc(s.review)))
+	}
 	mux.Handle("GET /api/file", s.guard(http.HandlerFunc(s.file)))
 	mux.Handle("GET /api/doc", s.guard(http.HandlerFunc(s.getDoc)))
 	mux.Handle("PUT /api/doc", s.guard(http.HandlerFunc(s.putDoc)))
@@ -175,6 +186,9 @@ func (s *Server) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	close(s.done)
+	if s.cfg.Loop != nil {
+		s.cfg.Loop.Scheduler.SetResultPublisher(nil)
+	}
 	if lc := s.cfg.Lifecycle; lc != nil {
 		lc.SetPublisher(nil)
 	}
@@ -432,6 +446,18 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		lc.Connect(kind)
 		defer lc.Disconnect(kind)
 	}
+	warningID := ""
+	if kind != "spine" && s.cfg.PendingWarning != nil {
+		warning, err := s.cfg.PendingWarning()
+		if err != nil {
+			http.Error(w, "warning record unavailable", 500)
+			return
+		}
+		if warning != nil {
+			b, _ := json.Marshal(warning)
+			warningID = s.Publish("warning", b).ID
+		}
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.WriteHeader(http.StatusOK)
 	fl.Flush()
@@ -451,6 +477,10 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, e := range evs {
+			if e.Type == "warning" && e.ID != warningID {
+				last = e.ID
+				continue
+			}
 			fmt.Fprintf(w, "id: %s\nevent: %s\ndata: %s\n\n", e.ID, e.Type, e.Data)
 			last = e.ID
 		}
@@ -506,4 +536,10 @@ func (s *Server) benchmark(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, rows)
+}
+
+func (s *Server) resultCommitted(p, run string) {
+	s.notify("run", p, run)
+	s.notify("review", p, run)
+	s.refreshWaiting(p)
 }

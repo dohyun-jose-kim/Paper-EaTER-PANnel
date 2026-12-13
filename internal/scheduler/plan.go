@@ -21,7 +21,9 @@ import (
 // Plan and Approval are immutable paper-local files. The approval producer
 // supplies their relative paths only after durably recording the user's decision.
 type Plan struct {
-	Method      string `json:",omitempty"`
+	OriginRun   string   `json:",omitempty"`
+	OriginItems []string `json:",omitempty"`
+	Method      string   `json:",omitempty"`
 	RunID       string
 	PaperDigest string `json:",omitempty"`
 	PageCount   int    `json:",omitempty"`
@@ -55,9 +57,10 @@ type PageInput struct {
 // Route binds the installed, supported profile to its effective policy check
 // and its final JSON payload validator. Missing route evidence holds dispatch.
 type Route struct {
-	Executable string
-	Verify     func(context.Context, Call) error
-	Validate   func(Call, json.RawMessage) bool
+	PinnedSHA256 string
+	Executable   string
+	Verify       func(context.Context, Call) error
+	Validate     func(Call, json.RawMessage) bool
 }
 type Config struct {
 	Root        string
@@ -136,7 +139,7 @@ func (s *Scheduler) gate(ctx context.Context, j job) (int64, error) {
 		return 0, errors.New("invalid executable")
 	}
 	fp, err := paperfs.FingerprintFile(path)
-	if err != nil || fp.SHA256 != c.ExecutableSHA256 {
+	if err != nil || fp.SHA256 != c.ExecutableSHA256 || (route.PinnedSHA256 != "" && fp.SHA256 != route.PinnedSHA256) {
 		return 0, errors.New("executable changed")
 	}
 	probe := func(ctx context.Context, _ string, args ...string) ([]byte, error) {

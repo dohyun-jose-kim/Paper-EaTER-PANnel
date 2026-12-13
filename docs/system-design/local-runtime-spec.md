@@ -337,3 +337,33 @@ The [README](README.md) owns EV-01–EV-07 and H-01–H-06. Former U-01/U-02/U-0
 | EV-07 / U-07 | Bounded controls and conservative configurable initial candidates. | Measured throughput, memory/disk, appropriate sizes/timeouts, and account-specific entitlement/usage limits. |
 
 Core engineering design has advanced to LLM-Confirmed; candidate dependencies and unobserved behavior retain their stated limits. No implementation, installation, model evaluation, automatic cleanup, or final user stack approval follows from this document.
+
+### UI loop routes (LLM-Proposed)
+
+The loopback API authenticates reads and writes with the launch token. POST requests also need the exact launch origin and `application/json`, except the multipart upload. Contract examples, including conflict bodies and SSE events, live in `internal/api/testdata/contract/`.
+
+| Method and path | Request and result |
+|---|---|
+| GET /api/routes | Default CLI, model and effort choices with executable availability and a reason for disabled routes. In fake mode availability refers to the configured fake executables. |
+| GET /api/notices | Pending browser notices, each with an acknowledgement ID. |
+| POST /api/notices/ack | Send `{id}` after displaying a notice. Returns the acknowledged ID. |
+| GET /api/papers | Paper summaries, latest run and review counts. |
+| POST /api/papers | One multipart `file` part, up to 200 MiB for the entire request. Returns the digest-addressed paper. |
+| GET /api/papers/{id} | Summary, draft and approved runs, review snapshot URL. |
+| POST /api/plans | Paper, selected kinds with routes and repeats, optional 1-based pages. Returns the draft digest, call counts and matching benchmarks. |
+| POST /api/plans/{runId}/approve | Approve the displayed digest and enqueue once. A stale digest returns 409. |
+| GET /api/review?paper={id} | Run-scoped review facts, item states, saved responses and both versions. |
+| POST /api/review/responses | Save an item decision with a request ID and both base versions. Kinds are `select`, `edit`, `judgment`, `acknowledge-absence`, `approve-current`, `reject`, and `unresolved`. An unsure judgment leaves the item unresolved. |
+| POST /api/review/rerun | Paper, origin run, items and new kinds. Returns a separate draft limited to affected pages. |
+| POST /api/changeset/preview | Paper and run. Optional `override: true` enables fallback for unanswered items. Returns `previewId`, `digest`, `changes`, `unresolved` and `warnings`. |
+| POST /api/changeset/confirm | Preview ID, digest and explicit yes/no. Yes records approval for later Apply. No keeps the selections. A stale snapshot or a Yes with unresolved items and override off returns 409. Override Yes preserves every fallback, warning and unresolved item in the immutable approval. |
+
+Plans and reruns validate every profile before probing any account. Models match `^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$`. Effort accepts an empty string, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Unknown CLI names and invalid fields return 400.
+
+The preview digest is SHA-256 over the compact Go JSON encoding of `{changes,unresolved,warnings}` in that field order. Confirmation independently rechecks the frozen run, base revision, selections and versions. The preview emits at most one change per element in a run, page, call kind and reading order. Each change lists all its item IDs in `items` and identifies the deciding item in `item`. A selection, edit, acknowledged absence (null proposal) or approval of current content takes precedence. Approval of current content produces no change. Conflicting explicit content decisions yield one unresolved entry with reason `conflicting responses`, including under override.
+
+A `same` judgment merges candidate groups. When the re-tallied group has a strict majority of planned calls and no outstanding prompt needs an answer, the preview proposes its earliest candidate in original call order with basis `majority-after-judgment` and warning “majority formed by your same judgment”. A `different` or `unsure` judgment leaves the groups intact. An unanswered coverage or near-match prompt still counts as pending. With no explicit content decision, override chooses once per pending element using the strict majority, then query 1, then the first usable candidate in original call order. Each fallback has a warning. Failed cohorts retain their disclosure. If every call lacks usable content, the preview records the item and reason in `unresolved`.
+
+`-data-root` defaults to `~/Library/Application Support/Paper-EaTER-PANnel/`. Uploads stage under `tmp/`. The file service exposes only `papers/`. Each paper retains its source, frozen plans under `runs/`, and review events, payloads and previews under `review/`. The production operational database keeps its existing Application Support location. Each launch checks FileVault. An off period has one notice ID. Fetches and SSE warning hints leave it pending until the browser acknowledges it. An on result clears the issued marker.
+
+For offline development, build `./cmd/fakecli` as `DIR/fakecli`. Provider-named copies or links in the same directory also work. Start the backend with `-dev-fake-cli DIR`. Its default root is `Paper-EaTER-PANnel-dev/`, with its own `app.sqlite`. Each selected route has a CLI, model, optional effort and optional `accountConfirmed`. Codex and agy require explicit account confirmation for identity-unverifiable routes. Three voters exercise a split on page 1, a near pair on page 2 and missing coverage on page 3. SSE notifications identify the paper, run where applicable and a launch-local snapshot version. After resync, refetch the paper list and active paper/review snapshots.

@@ -1,6 +1,8 @@
 package items
 
 import (
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/result"
@@ -35,5 +37,18 @@ func TestReviewObligations(t *testing.T) {
 		if err != nil || len(p.Items) != tc.want || len(p.Groups[0].Minority) != tc.minority {
 			t.Errorf("%s: %+v, %v", tc.values, p, err)
 		}
+	}
+}
+
+func TestNearMatchWithStrictMajority(t *testing.T) {
+	prefix := strings.Repeat("a", 500)
+	var calls []align.Observation
+	for i, ending := range []string{"b", "b", "c"} {
+		id := strconv.Itoa(i)
+		calls = append(calls, align.Observation{CallID: id, CallKind: "page", Status: vote.StatusUsable, Candidates: []result.Candidate{{ID: id, Text: prefix + ending, Kind: "paragraph"}}})
+	}
+	page, err := Generate("run", 1, calls)
+	if err != nil || !page.Groups[0].Tally.HasMajority() || len(page.Items) != 1 || page.Items[0].Kind != "near-match" {
+		t.Fatal(page.Items, err)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,6 +29,23 @@ var DefaultProfiles = map[Name]Profile{
 	Codex:  {Codex, "gpt-6.1-terra", "medium"},
 	Claude: {Claude, "claude-sonnet-5-5", "medium"},
 	Agy:    {Agy, "gemini-4-neon-medium", ""}, // effort tier is part of the model ID
+}
+
+var SupportedVersions = map[Name]string{Codex: "0.177.3", Claude: "2.1.327", Agy: "1.5.30"}
+
+var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$`)
+
+func (p Profile) Validate() error {
+	if _, ok := DefaultProfiles[p.CLI]; !ok {
+		return errors.New("unknown CLI")
+	}
+	if !modelName.MatchString(p.Model) {
+		return errors.New("invalid model")
+	}
+	if !slices.Contains([]string{"", "minimal", "low", "medium", "high", "xhigh", "max"}, p.Effort) {
+		return errors.New("invalid effort")
+	}
+	return nil
 }
 
 // Request is one model call. All files the model may read live in Dir.

@@ -33,9 +33,13 @@ func whole(c scheduler.Call, b []byte) (map[int][]Candidate, error) {
 			return nil, fmt.Errorf("invalid section")
 		}
 	}
+	allowed := map[int]bool{}
+	for _, ref := range c.Evidence {
+		allowed[ref.Page] = true
+	}
 	out := map[int][]Candidate{}
 	for _, pg := range *v.Pages {
-		if pg.Number < 1 || pg.Number > len(c.Evidence) {
+		if !allowed[pg.Number] {
 			return nil, fmt.Errorf("page outside approved scope")
 		}
 		if _, ok := out[pg.Number]; ok {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -31,6 +32,10 @@ type Route struct {
 
 // Method and the repeats for each selected kind must be explicit.
 type Config struct {
+	ExpectedPaper             string
+	Pages                     []int
+	OriginRun                 string
+	OriginItems               []string
 	Method                    string
 	RunID                     string
 	DPI                       int
@@ -53,16 +58,36 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 	if err := cfg.validateMethod(); err != nil {
 		return draft, err
 	}
+	for _, routes := range [][]Route{cfg.PageRoutes, cfg.WholeRoutes} {
+		for _, route := range routes {
+			if err := route.Profile.Validate(); err != nil {
+				return draft, err
+			}
+		}
+	}
 	p, err := importer.Import(ctx, root, source)
 	if err != nil {
 		return draft, err
+	}
+	if cfg.ExpectedPaper != "" && cfg.ExpectedPaper != p.Digest {
+		return draft, fmt.Errorf("paper digest changed")
 	}
 	version, err := poppler.ToolVersions(ctx)
 	if err != nil {
 		return draft, err
 	}
 	dir := filepath.Join(root, p.Digest)
-	plan := scheduler.Plan{Method: cfg.Method, RunID: cfg.RunID, PaperDigest: p.Digest, PageCount: len(p.Pages)}
+	selected := map[int]bool{}
+	for _, n := range cfg.Pages {
+		if n < 1 || n > len(p.Pages) || selected[n] {
+			return draft, fmt.Errorf("invalid or duplicate page")
+		}
+		selected[n] = true
+	}
+	if cfg.Pages != nil && len(selected) == 0 {
+		return draft, fmt.Errorf("empty page scope")
+	}
+	plan := scheduler.Plan{OriginRun: cfg.OriginRun, OriginItems: cfg.OriginItems, Method: cfg.Method, RunID: cfg.RunID, PaperDigest: p.Digest, PageCount: len(p.Pages)}
 	run := filepath.Join(p.Digest, "runs", cfg.RunID)
 	// LLM-Proposed: stage a complete run privately and publish its directory
 	// once, so failed or competing builders cannot modify a dispatchable plan.
@@ -74,6 +99,9 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 	var refs []scheduler.PageInput
 	var all strings.Builder
 	for _, page := range p.Pages {
+		if len(selected) > 0 && !selected[page.Number] {
+			continue
+		}
 		ev, err := evidence.Prepare(ctx, dir, page, version, cfg.DPI)
 		if err != nil {
 			return draft, err
@@ -104,6 +132,26 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 		}
 		if paperfs.Digest(pdf) != p.Digest {
 			return draft, fmt.Errorf("source changed")
+		}
+		// LLM-Proposed: materialize only the selected PDF pages and retain their original numbering.
+		if len(refs) < len(p.Pages) {
+			var parts []string
+			for _, ref := range refs {
+				n := strconv.Itoa(ref.Page)
+				pattern := filepath.Join(stage, "source-%d.pdf")
+				if err := exec.CommandContext(ctx, "pdfseparate", "-f", n, "-l", n, filepath.Join(dir, "source.pdf"), pattern).Run(); err != nil {
+					return draft, err
+				}
+				parts = append(parts, filepath.Join(stage, "source-"+n+".pdf"))
+			}
+			joined := filepath.Join(stage, "subset.pdf")
+			if err := exec.CommandContext(ctx, "pdfunite", append(parts, joined)...).Run(); err != nil {
+				return draft, err
+			}
+			pdf, err = os.ReadFile(joined)
+			if err != nil {
+				return draft, err
+			}
 		}
 		err = addCalls(stage, run, &plan, cfg.WholeRoutes, cfg.WholeRepeats, "whole-paper", p.Digest, map[string][]byte{"paper.pdf": pdf, "paper.txt": []byte(all.String())}, refs)
 		if err != nil {
@@ -147,18 +195,8 @@ func (cfg Config) validateMethod() error {
 }
 func addCalls(root, run string, p *scheduler.Plan, routes []Route, repeats int, kind, ref string, files map[string][]byte, evidence []scheduler.PageInput) error {
 	for _, r := range routes {
-		if r.Profile.CLI == "" {
-			r.Profile.CLI = cli.Codex
-		}
-		defaults, ok := cli.DefaultProfiles[r.Profile.CLI]
-		if !ok {
-			return fmt.Errorf("unknown profile")
-		}
-		if r.Profile.Model == "" {
-			r.Profile.Model = defaults.Model
-		}
 		if r.Profile.Effort == "" {
-			r.Profile.Effort = defaults.Effort
+			r.Profile.Effort = cli.DefaultProfiles[r.Profile.CLI].Effort
 		}
 		path, err := filepath.Abs(r.Executable)
 		if err != nil {
@@ -182,6 +220,9 @@ func addCalls(root, run string, p *scheduler.Plan, routes []Route, repeats int, 
 				c.SchemaVersion = "ev02-page/v1"
 			} else {
 				c.Prompt = transcript.WholePrompt
+				if len(evidence) < p.PageCount {
+					c.Prompt += " Use the original page numbers in paper.txt for the corresponding PDF pages, in order."
+				}
 				c.Schema = json.RawMessage(transcript.WholeSchema)
 				c.SchemaVersion = "ev02-page-transcriptions/v2"
 			}

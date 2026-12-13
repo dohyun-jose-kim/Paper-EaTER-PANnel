@@ -1,0 +1,176 @@
+// LLM-Proposed Phase A wire contract. Existing snapshot fields retain their spelling.
+package api
+
+import (
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
+)
+
+type AvailableRoute struct {
+	CLI       cli.Name `json:"cli"`
+	Model     string   `json:"model"`
+	Effort    string   `json:"effort"`
+	Available bool     `json:"available"`
+	Reason    string   `json:"reason,omitempty"`
+}
+type RouteChoice struct {
+	cli.Profile
+	AccountConfirmed bool `json:"accountConfirmed,omitempty"`
+}
+type MethodChoice struct {
+	Routes  []RouteChoice `json:"routes"`
+	Repeats int           `json:"repeats"`
+}
+type PlanRequest struct {
+	Paper string                  `json:"paper"`
+	Kinds map[string]MethodChoice `json:"kinds"`
+	Pages []int                   `json:"pages,omitempty"`
+}
+type RerunRequest struct {
+	Paper string                  `json:"paper"`
+	Run   string                  `json:"run"`
+	Items []string                `json:"items"`
+	Kinds map[string]MethodChoice `json:"kinds"`
+}
+type DraftResponse struct {
+	RunID     string          `json:"runId"`
+	Digest    string          `json:"digest"`
+	CallCount int             `json:"callCount"`
+	Calls     []RouteCount    `json:"calls"`
+	Benchmark []PlanBenchmark `json:"benchmark"`
+}
+type RouteCount struct {
+	Kind string `json:"kind"`
+	cli.Profile
+	Count          int    `json:"count"`
+	AccountVersion string `json:"accountVersion"`
+}
+type ApproveRequest struct {
+	DisplayedDigest string `json:"displayedDigest"`
+}
+type RunState struct {
+	RunID  string `json:"runId"`
+	State  string `json:"state"`
+	Digest string `json:"digest"`
+}
+type PaperRecord struct {
+	Digest       string         `json:"digest"`
+	Filename     string         `json:"filename"`
+	Title        string         `json:"title"`
+	Pages        int            `json:"pages"`
+	LatestRun    *RunState      `json:"latestRun"`
+	ReviewCounts map[string]int `json:"reviewCounts"`
+}
+type PaperDetail struct {
+	PaperRecord
+	Runs   []RunState `json:"runs"`
+	Review string     `json:"review"`
+}
+type ResponseRequest struct {
+	RequestID              string  `json:"requestId"`
+	Paper                  string  `json:"paper"`
+	Run                    string  `json:"run"`
+	Item                   string  `json:"item"`
+	Kind                   string  `json:"kind"`
+	Candidate              string  `json:"candidate,omitempty"`
+	Text                   *string `json:"text,omitempty"`
+	Judgment               string  `json:"judgment,omitempty"`
+	BaseResponseVersion    *int    `json:"baseResponseVersion"`
+	BaseEligibilityVersion *int    `json:"baseEligibilityVersion"`
+}
+type Versions struct {
+	ResponseVersion    int `json:"responseVersion"`
+	EligibilityVersion int `json:"eligibilityVersion"`
+}
+type ReviewSnapshot struct {
+	pipeline.Snapshot
+	Versions
+	Responses  map[string]ResponseRequest `json:"responses"`
+	ItemStates map[string]string          `json:"itemStates"`
+}
+type SavedResponse struct {
+	RequestID string `json:"requestId"`
+	Versions
+}
+type PreviewRequest struct {
+	Override bool   `json:"override,omitempty"`
+	Paper    string `json:"paper"`
+	Run      string `json:"run"`
+}
+type PreviewRef struct {
+	PreviewID string `json:"previewId"`
+	Digest    string `json:"digest"`
+}
+type Change struct {
+	Item     string   `json:"item"`
+	Items    []string `json:"items"`
+	Run      string   `json:"run"`
+	Page     int      `json:"page"`
+	CallKind string   `json:"callKind"`
+	Kind     string   `json:"kind"`
+	Basis    string   `json:"basis"`
+	Current  *string  `json:"current,omitempty"`
+	Proposed *string  `json:"proposed"`
+	Warnings []string `json:"warnings,omitempty"`
+}
+type Unresolved struct {
+	Item   string `json:"item"`
+	Page   int    `json:"page"`
+	Reason string `json:"reason"`
+}
+type PreviewContent struct {
+	Changes    []Change     `json:"changes"`
+	Unresolved []Unresolved `json:"unresolved"`
+	Warnings   []string     `json:"warnings"`
+}
+type PreviewResponse struct {
+	PreviewRef
+	PreviewContent
+}
+type ConfirmRequest struct {
+	PreviewRef
+	Decision string `json:"decision"`
+}
+type ChangeDecision struct {
+	ConfirmRequest
+	Override bool `json:"override,omitempty"`
+	*PreviewContent
+}
+type Conflict struct {
+	Error  string `json:"error"`
+	Latest string `json:"latest,omitempty"`
+	Digest string `json:"digest,omitempty"`
+}
+type Notification struct {
+	Paper           string `json:"paper,omitempty"`
+	Run             string `json:"run,omitempty"`
+	SnapshotVersion int64  `json:"snapshotVersion"`
+}
+
+// PlanBenchmark uses the Phase A spelling. GET /api/benchmark retains its
+// existing keys for clients already consuming that endpoint.
+type PlanBenchmark struct {
+	Kind                 string             `json:"kind"`
+	CLI                  cli.Name           `json:"cli"`
+	Model                string             `json:"model"`
+	CallCount            int                `json:"callCount"`
+	OutcomeRates         map[string]float64 `json:"outcomeRates"`
+	WallMSP50            float64            `json:"wallMsP50"`
+	WallMSP90            float64            `json:"wallMsP90"`
+	WallMSMax            float64            `json:"wallMsMax"`
+	TokenUsage           map[string]int64   `json:"tokenUsage"`
+	UsageSource          string             `json:"usageSource"`
+	CallsWithTokenUsage  int                `json:"callsWithTokenUsage"`
+	CompletedPageCohorts int                `json:"completedPageCohorts"`
+	Agreement            *float64           `json:"agreement"`
+	ReferencedCallPages  int                `json:"referencedCallPages"`
+	Accuracy             *float64           `json:"accuracy"`
+}
+type NoticeAck struct {
+	ID string `json:"id"`
+}
+type FileVaultNotice struct {
+	ID      string `json:"id"`
+	Off     bool   `json:"off"`
+	Warning string `json:"warning,omitempty"`
+}

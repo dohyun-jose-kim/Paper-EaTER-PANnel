@@ -37,6 +37,8 @@ type attempt struct {
 }
 
 type Scheduler struct {
+	paperLocks      sync.Map
+	committed       func(string, string)
 	mu              sync.Mutex
 	cfg             Config
 	db              *sqlite.DB
@@ -110,6 +112,19 @@ func Open(db *sqlite.DB, cfg Config) (*Scheduler, error) {
 }
 
 func validID(id string) bool { return filepath.IsLocal(id) && id != "." && filepath.Base(id) == id }
+
+// LockPaper serializes domain commands with candidate admission.
+func (s *Scheduler) LockPaper(paper string) func() {
+	v, _ := s.paperLocks.LoadOrStore(paper, new(sync.Mutex))
+	mu := v.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+func (s *Scheduler) SetResultPublisher(f func(string, string)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.committed = f
+}
 
 // Enqueue accepts an explicit execution approval and its matching frozen plan.
 // Duplicate call IDs reject the entire submission.
@@ -294,8 +309,10 @@ func (s *Scheduler) run(a *attempt) {
 	} else {
 		res = cli.RunManaged(a.ctx, c.Profile, cli.Request{ID: c.ID, Prompt: c.Prompt, Images: c.Images, Schema: c.Schema, Dir: dir}, cli.Launch{Executable: c.Executable, Start: start, Force: a.force})
 	}
+	paper, _, _ := strings.Cut(a.planPath, "/")
+	unlock := s.LockPaper(paper)
+	defer unlock()
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	outcome := s.outcome(a, res)
 	state := outcome
 	if a.rejected {
@@ -313,6 +330,11 @@ func (s *Scheduler) run(a *attempt) {
 	delete(s.active, c.ID)
 	a.cancel()
 	s.dispatch()
+	publish := s.committed
+	s.mu.Unlock()
+	if err == nil && publish != nil {
+		publish(paper, a.run)
+	}
 }
 
 func (s *Scheduler) Snapshot() lifecycle.Progress {
@@ -352,6 +374,12 @@ func (s *Scheduler) Snapshot() lifecycle.Progress {
 
 // ReviewResolved clears the projection after the review service has saved its decision.
 func (s *Scheduler) ReviewResolved(ctx context.Context, id string) error {
+	return s.setWaiting(ctx, id, false)
+}
+func (s *Scheduler) ReviewWaiting(ctx context.Context, id string) error {
+	return s.setWaiting(ctx, id, true)
+}
+func (s *Scheduler) setWaiting(ctx context.Context, id string, wait bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.stopped {
@@ -359,7 +387,7 @@ func (s *Scheduler) ReviewResolved(ctx context.Context, id string) error {
 	}
 	var n int64
 	err := s.db.Write(ctx, func(tx *sql.Tx) error {
-		res, err := tx.Exec("UPDATE jobs SET review_waiting=0 WHERE call_id=? AND review_waiting=1", id)
+		res, err := tx.Exec("UPDATE jobs SET review_waiting=? WHERE call_id=? AND review_waiting!=? AND state='usable'", wait, id, wait)
 		if err != nil {
 			return err
 		}
@@ -367,7 +395,11 @@ func (s *Scheduler) ReviewResolved(ctx context.Context, id string) error {
 		return err
 	})
 	if err == nil {
-		s.progress.ReviewsWaiting -= int(n)
+		if wait {
+			s.progress.ReviewsWaiting += int(n)
+		} else {
+			s.progress.ReviewsWaiting -= int(n)
+		}
 	}
 	return err
 }

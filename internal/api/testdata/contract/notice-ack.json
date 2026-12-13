@@ -1,0 +1,11 @@
+{
+  "method": "POST",
+  "path": "/api/notices/ack",
+  "request": {
+    "id": "filevault-example"
+  },
+  "status": 200,
+  "response": {
+    "id": "filevault-example"
+  }
+}

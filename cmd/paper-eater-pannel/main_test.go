@@ -17,7 +17,7 @@ import (
 // Re-enter main in a child so stdout, flags and process exit use the normal path.
 func TestLauncher(t *testing.T) {
 	if mode := os.Getenv("PANNEL_TEST_LAUNCHER"); mode != "" {
-		os.Args = []string{os.Args[0], "-launcher", "-root", "."}
+		os.Args = []string{os.Args[0], "-launcher"}
 		if mode == "fake" {
 			os.Args = append(os.Args, "-dev-fake-run")
 		}
@@ -86,5 +86,44 @@ func checkLauncher(t *testing.T, mode string) {
 		if err := db.Reader().QueryRow("SELECT count(*) FROM app_sessions WHERE state='closed'").Scan(&closed); err != nil || closed != 1 {
 			t.Fatalf("closed sessions %d, err %v", closed, err)
 		}
+	}
+}
+
+func TestFileVaultOffPeriods(t *testing.T) {
+	root := t.TempDir()
+	record := func(off bool) {
+		t.Helper()
+		if e := checkFileVault(root, func() (bool, error) { return off, nil }); e != nil {
+			t.Fatal(e)
+		}
+	}
+	pending := func() string {
+		t.Helper()
+		n, e := pendingWarning(root)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if n == nil {
+			return ""
+		}
+		return n.ID
+	}
+	record(true)
+	id := pending()
+	record(true)
+	if id == "" || pending() != id || pending() != id {
+		t.Fatal("lost pending notice")
+	}
+	if e := ackWarning(root, id); e != nil {
+		t.Fatal(e)
+	}
+	record(true)
+	if pending() != "" {
+		t.Fatal("reissued warning")
+	}
+	record(false)
+	record(true)
+	if next := pending(); next == "" || next == id || ackWarning(root, id) == nil {
+		t.Fatal("stale acknowledgement")
 	}
 }

@@ -1,0 +1,60 @@
+{
+  "method": "POST",
+  "path": "/api/review/rerun",
+  "request": {
+    "paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "run": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "items": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority"
+    ],
+    "kinds": {
+      "page": {
+        "routes": [
+          {
+            "cli": "claude",
+            "model": "claude-sonnet-5-5",
+            "effort": "medium"
+          }
+        ],
+        "repeats": 3
+      }
+    }
+  },
+  "status": 200,
+  "response": {
+    "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-ffffffffffffffffffffffffffffffff",
+    "digest": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "callCount": 3,
+    "calls": [
+      {
+        "kind": "page",
+        "cli": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "count": 3,
+        "accountVersion": "claude fakecli/v1"
+      }
+    ],
+    "benchmark": [
+      {
+        "kind": "page",
+        "cli": "claude",
+        "model": "claude-sonnet-5-5",
+        "callCount": 3,
+        "outcomeRates": {
+          "usable": 1
+        },
+        "wallMsP50": 30,
+        "wallMsP90": 42,
+        "wallMsMax": 42,
+        "tokenUsage": null,
+        "usageSource": "none",
+        "callsWithTokenUsage": 0,
+        "completedPageCohorts": 1,
+        "agreement": null,
+        "referencedCallPages": 0,
+        "accuracy": null
+      }
+    ]
+  }
+}
