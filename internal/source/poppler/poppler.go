@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Page is one page's geometry from pdfinfo.
@@ -179,10 +180,35 @@ func Extract(ctx context.Context, pdf string, page Page) (Layout, error) {
 	return l, nil
 }
 
+// xmlSafe replaces characters that XML 1.0 forbids with U+FFFD. pdftotext
+// copies control characters from some PDF text layers (for example U+0010
+// in arXiv 2606.11275v2), which encoding/xml rejects even when not strict.
+func xmlSafe(data []byte) []byte {
+	ok := func(r rune) bool {
+		return r == '\t' || r == '\n' || r == '\r' || (r >= 0x20 && r <= 0xD7FF) || (r >= 0xE000 && r <= 0xFFFD) || (r >= 0x10000 && r <= 0x10FFFF)
+	}
+	clean := true
+	for _, r := range string(data) {
+		if r == utf8.RuneError || !ok(r) {
+			clean = false
+			break
+		}
+	}
+	if clean {
+		return data
+	}
+	return []byte(strings.Map(func(r rune) rune {
+		if !ok(r) {
+			return utf8.RuneError
+		}
+		return r
+	}, strings.ToValidUTF8(string(data), string(utf8.RuneError))))
+}
+
 // ParseBBoxLayout parses pdftotext -bbox-layout XHTML for a single page.
 func ParseBBoxLayout(data []byte) (Layout, error) {
 	var d xDoc
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := xml.NewDecoder(bytes.NewReader(xmlSafe(data)))
 	dec.Strict = false
 	dec.Entity = xml.HTMLEntity
 	if err := dec.Decode(&d); err != nil {

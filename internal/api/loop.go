@@ -418,6 +418,7 @@ func (s *Server) build(ctx context.Context, in PlanRequest, origin string, items
 	}
 	d, e := plan.Build(ctx, s.cfg.Root, filepath.Join(s.cfg.Root, in.Paper, "source.pdf"), cfg)
 	if e != nil {
+		log.Printf("plan build for %s: %v", in.Paper, e)
 		return nil, invalid("could not freeze selected scope and routes")
 	}
 	out := DraftResponse{RunID: cfg.RunID, Digest: d.Digest, CallCount: len(d.Plan.Calls), Benchmark: []PlanBenchmark{}}

@@ -232,3 +232,15 @@ func TestFixtureSurvey(t *testing.T) {
 	}
 	t.Logf("surveyed %d pages", len(rows))
 }
+
+// pdftotext can emit XML-forbidden control characters from a PDF text layer.
+func TestParseBBoxLayoutControlCharacter(t *testing.T) {
+	doc := `<html><body><doc><page width="612" height="792"><flow><block xMin="1" yMin="2" xMax="3" yMax="4"><line xMin="1" yMin="2" xMax="3" yMax="4"><word xMin="1" yMin="2" xMax="3" yMax="4">a` + "\x10" + `b</word></line></block></flow></page></doc></body></html>`
+	l, err := ParseBBoxLayout([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Flows) != 1 || l.Flows[0].Blocks[0].Lines[0].Words[0].Text != "a\uFFFDb" {
+		t.Fatalf("layout %+v", l)
+	}
+}
