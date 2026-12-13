@@ -56,7 +56,7 @@ go build -o .tmp/fake/fakecli ./cmd/fakecli
 go run ./cmd/paper-eater-pannel -dev-fake-cli .tmp/fake
 ```
 
-The backend opens Chrome at the launch URL. The product UI is at `/ui/` (Phase C makes it the default entry). Fake mode uses its own data root (`Paper-EaTER-PANnel-dev`). `build/macos/build-app.sh` builds the ad-hoc signed `.app`.
+The backend opens Chrome at the launch URL. The product UI is at `/ui/`; `/` redirects there. Fake mode uses its own data root (`Paper-EaTER-PANnel-dev`). `build/macos/build-app.sh` builds the ad-hoc signed `.app`.
 
 Required tools and local environments may be installed when needed for agreed work. No environment is required for the current document edits. Environment setup does not select the final implementation language or authorize model evaluation.
 

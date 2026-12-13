@@ -356,7 +356,7 @@ Core engineering design has advanced to LLM-Confirmed; candidate dependencies an
 
 ### UI loop routes (LLM-Proposed)
 
-The loopback API authenticates reads and writes with the launch token. POST requests also need the exact launch origin and `application/json`, except the multipart upload. Contract examples, including conflict bodies and SSE events, live in `internal/api/testdata/contract/`.
+The product UI is served at `/ui/`; `GET /` redirects there, and the launch URL is `/ui/#t=<token>` (`965a834`). The temporary development shell (`/app/`), the document compare-and-set route (`/api/doc`) and the vendor route were removed in Phase C. The loopback API authenticates reads and writes with the launch token. POST requests also need the exact launch origin and `application/json`, except the multipart upload. Contract examples, including conflict bodies and SSE events, live in `internal/api/testdata/contract/`.
 
 | Method and path | Request and result |
 |---|---|
