@@ -23,7 +23,7 @@ Begin by showing these two links, then continue from here:
   3. ~~F2: remove the identity-confirmation hold and make change detection pause and ask~~ done (`28a910f`, `61dc89a`; [decision A](design-status.md#user-profile-account--2026-12-13))
   4. ~~F3–F5~~ done (`79dcce9`)
   5. ~~make `/ui/` the entry and retire the temporary shell (`internal/api/web/`, `/app/`, `/api/doc`)~~ done (`965a834`); `-dev-fake-run` stays until C4 replaces its use in `check-launcher.py`
-  6. Chrome e2e tests
+  6. ~~Chrome e2e tests~~ done (`f9330de`, `TestUILoop`)
   7. `build-app.sh --dev` with fake CLIs and `check-launcher.py --dev`
   8. records
   9. the user walk-through in the `.app`
