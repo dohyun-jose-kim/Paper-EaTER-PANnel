@@ -118,3 +118,4 @@ dialog { color: var(--ink); width: min(440px, 96vw); padding: 16px; border: 1px 
   .split, .review-grid { grid-template-columns: minmax(0, 1fr) }
   main { padding-inline: 12px }
 }
+.block { display: block }

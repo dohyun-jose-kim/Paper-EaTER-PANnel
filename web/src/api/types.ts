@@ -126,13 +126,24 @@ export type DraftResponse = {
 export type ChangeBasis =
   | "selected"
   | "edited"
-  | "judged-same"
+  | "majority-after-judgment"
   | "majority-fallback"
   | "query1-fallback"
   | "first-usable-fallback"
   | "absence-acknowledged"
   | string;
-export type Change = { item: string; run: string; page: number; callKind: string; kind: string; basis: ChangeBasis; current?: string; proposed: string };
+export type Change = {
+  item: string;
+  items?: string[];
+  run: string;
+  page: number;
+  callKind: string;
+  kind: string;
+  basis: ChangeBasis;
+  current?: string;
+  proposed: string | null; // null: missing output acknowledged, no text
+  warnings?: string[];
+};
 export type PreviewRequest = { paper: string; run: string; override?: boolean };
 export type Preview = {
   previewId: string;

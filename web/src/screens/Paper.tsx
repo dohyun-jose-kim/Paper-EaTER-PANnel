@@ -69,7 +69,7 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
 const basisLabel: Record<string, string> = {
   selected: "Your selection",
   edited: "Your edit",
-  "judged-same": "Judged same",
+  "majority-after-judgment": "Majority formed by your same judgment",
   "majority-fallback": "Override: majority agreement",
   "query1-fallback": "Override: query 1 (arbitrary fallback)",
   "first-usable-fallback": "Override: first usable output (arbitrary fallback)",
@@ -174,9 +174,16 @@ function ConfirmTab({ paper, snapshot }: { paper: PaperDetail; snapshot: ReviewM
                 {preview.changes.map((c) => (
                   <tr key={c.item}>
                     <td className="num mono">{c.page}</td>
-                    <td className={c.basis.endsWith("fallback") ? "status review" : ""}>{label(c.basis)}</td>
+                    <td className={c.basis.endsWith("fallback") ? "status review" : ""}>
+                      {label(c.basis)}
+                      {c.warnings?.map((w) => (
+                        <small key={w} className="meta block">
+                          {w}
+                        </small>
+                      ))}
+                    </td>
                     <td className="candidate-text">{c.current ?? <span className="muted">—</span>}</td>
-                    <td className="candidate-text">{c.proposed}</td>
+                    <td className="candidate-text">{c.proposed ?? <span className="muted">(no text; missing output acknowledged)</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -184,11 +191,11 @@ function ConfirmTab({ paper, snapshot }: { paper: PaperDetail; snapshot: ReviewM
           ) : (
             <p>No content changes.</p>
           )}
-          {preview.warnings?.map((w) => (
-            <p key={w} className="notice attention">
-              {w}
+          {!!preview.warnings?.length && (
+            <p className="notice attention">
+              <span className="mono">{preview.warnings.length}</span> warnings. Each one is shown beside its change above.
             </p>
-          ))}
+          )}
           {!!preview.unresolved?.length && (
             <div className="notice attention">
               <p>
