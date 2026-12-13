@@ -18,10 +18,10 @@ Begin by showing these two links, then continue from here:
   - the one-loop UI (backend routes and React frontend) is merged; see the [implementation record](design-status.md#one-loop-ui-implementation--2026-12-13)
   - side branches `ui-backend`, `ui-frontend` and `screens-draft` are local
 - **Next: Phase C, executed by Claude (approved plan), in this order:**
-  1. commit the bbox control-character fix
-  2. fix F1 by calling `vote.ResolveOverride`
-  3. F2: remove the identity-confirmation hold and make change detection pause and ask
-  4. F3–F5
+  1. ~~commit the bbox control-character fix~~ done (`c276522`)
+  2. ~~fix F1 by calling `vote.ResolveOverride`~~ done (`33f9ec0`)
+  3. ~~F2: remove the identity-confirmation hold and make change detection pause and ask~~ done (`28a910f`, `61dc89a`; [decision A](design-status.md#user-profile-account--2026-12-13))
+  4. ~~F3–F5~~ done (`79dcce9`)
   5. make `/ui/` the entry and retire the temporary shell (`internal/api/web/`, `/app/`, `/api/doc`)
   6. Chrome e2e tests
   7. `build-app.sh --dev` with fake CLIs and `check-launcher.py --dev`
@@ -44,6 +44,8 @@ Found in the live walk-through with fake CLIs and in a re-read of the Confirmed 
 | F3 | Medium | Count units disagree: the top bar shows pages waiting, while the paper header and Review tab show calls or items. |
 | F4 | Low | Narrow table columns wrap single words (Plan preview, Candidates). |
 | F5 | Low | The elapsed timer may keep counting after a run ends (to verify). |
+
+Status: all five are fixed in Phase C. F1 `33f9ec0`; F2 `28a910f` and `61dc89a`; F3–F5 `79dcce9`. Commits are local until a push is approved.
 
 ## User profiles — 2026-12-13
 
@@ -68,7 +70,7 @@ This checkpoint supersedes earlier proposals within the scope below.
 | H-02 · Recovery and deletion | Decided 2026-12-13: offered continuation, pointer rollback, trash then permanent deletion, Time Machine backup. See [design status](design-status.md#user-decisions-on-open-items--2026-12-13). |
 | H-03 · Platform | Target and test the user's current Mac: macOS 27.2.1, Apple M5 Pro (arm64). Other OS and CPU configurations are outside the current test scope. Supported browser: Chrome. A terminal command starts the app and opens Chrome during development; add a `.app` launcher for distribution. When processing runs, quit always asks with no preselected choice: Stop and quit (orderly, with Force quit now if it takes long), Keep running in background, or Don't quit, on every path; logout, restart and shutdown stop in order without asking. A small native launcher adds a menu bar and Dock spine panel; the dashboard stays in Chrome ([quit route](design-status.md#quit-route-and-spine-panel--2026-12-12)). The update method remains open. See the [decision record](design-status.md#platform-and-execution-defaults--2026-12-12). |
 | H-04 · Screens | Defer layout, controls, warning presentation and summary wording to screen design against the V2.3 baseline. Visual rules: [design language](design-language.md) (direction Confirmed 2026-12-12). |
-| H-05 · Execution | Use local Bash terminal commands `claude`, `codex` and `agy`. Exclude direct model-provider API integration from the current design. Apply the [account and quota policy](system-design/local-runtime-spec.md#h-05-account-and-quota-policy): CLI-owned credentials, change detection before dispatch, per-CLI call limits within a user profile, and a hold on new calls after quota exhaustion. Since 2026-12-13, "account" means a [user profile](design-status.md#user-profile-account--2026-12-13), and identity confirmation for CLIs that cannot expose identity is being removed. Defaults: CLI `codex`; pinned per-CLI models `gpt-6.1-terra` (`codex`, effort `medium`), `claude-sonnet-5-5` (`claude`, effort `medium`) and `gemini-4-neon-medium` (`agy`); concurrency 1, no automatic wait limit with repeated notifications, and daily per-account accounting reset at local midnight ([decision record](design-status.md#platform-and-execution-defaults--2026-12-12)). Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; wall time is recorded as `call-timing/v1`. CLI capabilities require verification. See [issue #16](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/16). |
+| H-05 · Execution | Use local Bash terminal commands `claude`, `codex` and `agy`. Exclude direct model-provider API integration from the current design. Apply the [account and quota policy](system-design/local-runtime-spec.md#h-05-account-and-quota-policy): CLI-owned credentials, change detection before dispatch, per-CLI call limits within a user profile, and a hold on new calls after quota exhaustion. Since 2026-12-13, "account" means a [user profile](design-status.md#user-profile-account--2026-12-13), identity confirmation for CLIs that cannot expose identity was removed, and a detected CLI change pauses the affected calls until the user continues or cancels (decision A). Defaults: CLI `codex`; pinned per-CLI models `gpt-6.1-terra` (`codex`, effort `medium`), `claude-sonnet-5-5` (`claude`, effort `medium`) and `gemini-4-neon-medium` (`agy`); concurrency 1, no automatic wait limit with repeated notifications, and daily per-account accounting reset at local midnight ([decision record](design-status.md#platform-and-execution-defaults--2026-12-12)). Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; wall time is recorded as `call-timing/v1`. CLI capabilities require verification. See [issue #16](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/16). |
 | H-06 · Encryption | Decision deferred. The local workspace threat model and key-recovery expectations remain open. |
 
 ### Implementation progress — 2026-12-12

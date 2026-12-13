@@ -32,8 +32,15 @@ Status: **Confirmed** user clarification. It supersedes the definition of "accou
   - change detection before dispatch
 - **Timing:** setup is possible at first run **and** later.
 - **Consequence for CLIs:** CLI logins are machine-level and shared by all profiles.
-  - The agent-added rule that held dispatch whenever a CLI could not expose an account identity (`codex`, `agy`) has no basis in this intent. It is scheduled for removal in Phase C. The rule came from the 2026-12-12 system-design spec (`59afc43`) without a recorded user requirement.
-  - Detected changes (logged out, CLI version, auth method, plan or subscription signal, or a different `claude` identity) still stop dispatch. LLM-Proposed for Phase C: pause the affected calls and ask, instead of failing them.
+  - The agent-added rule that held dispatch whenever a CLI could not expose an account identity (`codex`, `agy`) has no basis in this intent. Phase C removed it (`28a910f`). The rule came from the 2026-12-12 system-design spec (`59afc43`) without a recorded user requirement.
+  - Detected changes still stop dispatch; see the next item.
+- **CLI change during a run (Confirmed 2026-12-13, decision A: pause and ask):**
+  - Trigger: before a call starts, the CLI differs from the approved state (executable, version, logout, auth method, plan or subscription signal, or a different `claude` identity).
+  - Effect: that call and the queued calls of the same run and CLI pause. They are not failed, so their cohorts stay undetermined. Other CLIs continue.
+  - The user chooses **Continue** (run the paused calls with the CLI as shown) or **Cancel** (record them as missing outputs). Neither is preselected.
+  - Rationale given to the user: the approved plan binds the CLI version and executable digest, so running a changed CLI needs a new approval; a silent hold can fail whole cohorts; Cancel gives the same outcome as a hold.
+  - Option C (keep the terminal hold and only show the reason) was not chosen. Continuing without asking was excluded because it bypasses approval.
+  - Implementation: `61dc89a`; mechanism in the [H-05 policy](system-design/local-runtime-spec.md#h-05-account-and-quota-policy).
 - **Built level (2026-12-13):** no profile concept exists. There is one data root, one SQLite file and hard-coded defaults. Daily counting, the limit modes, the quota hold and the setup screen are not built.
 - **Sequencing (Confirmed):** finish Phase C of the one-loop UI first; user profiles follow as a separate plan. Open profile questions are tracked in [open design](open-design.md#user-profiles--2026-12-13).
 
@@ -68,8 +75,16 @@ Status: implementation on branch `implementation-v-1-2`, local commits `583e192`
 - **Fixed during the walk-through:**
   - `pdftotext` copied a U+0010 control character from the arXiv fixture's text layer, and the bbox parser rejected it
   - characters that XML forbids now become U+FFFD before parsing (uncommitted at the time of this record)
-- **Known defects:** F1–F5 in [open design](open-design.md#one-loop-ui-known-defects--2026-12-13). F1 violates a Confirmed rule and is fixed first in Phase C.
+- **Known defects:** F1–F5 in [open design](open-design.md#one-loop-ui-known-defects--2026-12-13), all fixed in Phase C (see below).
 - **Not verified:** Chrome 158 end-to-end, the `.app` with fake CLIs, real provider calls (not authorized), and the user's hands-on walk-through.
+- **Phase C progress (local commits, not pushed):**
+  - `c276522`: control characters in the PDF text layer no longer break plan build; plan-build failures are logged
+  - `33f9ec0` (F1): the override preview calls `vote.ResolveOverride`; failed and undetermined cohorts stay unresolved for the user
+  - `28a910f` (F2): the identity-confirmation hold and the plan-route `accountConfirmed` input are removed
+  - `79dcce9` (F3–F5): progress counts review items, the run clock stops after the last call, headers and buttons keep words whole
+  - `f518659`: the override explanation states the failure boundary
+  - `61dc89a` (F2, decision A): CLI changes pause and ask
+  - checked: `go test ./... -race`, `tsc`, Vite build, and a live run with fake CLIs in the Claude browser pane (pause strip, a second change before Continue, Continue, recorded version)
 
 ## User decisions — 2026-12-12
 
