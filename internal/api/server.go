@@ -9,10 +9,10 @@
 //   - rooted path resolution with os.Root (no "..", absolute or escaping
 //     symlink access);
 //   - untrusted file bytes served as text/plain with nosniff and a strict CSP
-//     on the shell;
+//     on the UI document;
 //   - an event stream with epoch:seq ids that resumes or asks for a snapshot
 //     resync;
-//   - compare-and-set writes that return 409 with the latest snapshot.
+//   - versioned review commands that return 409 with the latest snapshot.
 //
 // EV-05 evidence is recorded in docs/evidence/ev-05.md.
 package api
@@ -21,7 +21,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
-	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -39,12 +38,8 @@ import (
 	"time"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
-	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 )
-
-//go:embed web
-var webFS embed.FS
 
 // Config configures a Server.
 type Config struct {
@@ -52,10 +47,8 @@ type Config struct {
 	PendingWarning func() (*FileVaultNotice, error)
 	Loop           *Loop
 	Benchmark      func(context.Context) ([]benchmark.Record, error)
-	Review         func(context.Context, string) (pipeline.Snapshot, error)
 	Lifecycle      *lifecycle.Lifecycle
 	Root           string // paper root served read-only through /api/file
-	VendorDir      string // optional static vendor assets (for example PDF.js)
 	Retain         int    // events retained for resume; default 256
 }
 
@@ -72,18 +65,11 @@ type Server struct {
 	ln            net.Listener
 
 	mu      sync.Mutex
-	doc     Doc
 	epoch   string
 	seq     int64
 	events  []Event
 	waiters map[chan struct{}]struct{}
 	done    chan struct{}
-}
-
-// Doc is the CAS-protected document.
-type Doc struct {
-	Version int64  `json:"version"`
-	Body    string `json:"body"`
 }
 
 // Event is one stream event.
@@ -116,27 +102,21 @@ func Start(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{cfg: cfg, root: root, token: randHex(32), ln: ln, addr: ln.Addr().String(),
-		epoch: randHex(4), waiters: map[chan struct{}]struct{}{}, doc: Doc{Version: 1}, done: make(chan struct{})}
+		epoch: randHex(4), waiters: map[chan struct{}]struct{}{}, done: make(chan struct{})}
 	s.origin = "http://" + s.addr
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", s.shell)
-	mux.Handle("GET /app/", http.StripPrefix("/app/", http.FileServerFS(mustSub(webFS, "web"))))
+	// The product UI lives under /ui/. Browsers keep the #t= fragment across
+	// this same-origin redirect.
+	mux.Handle("GET /{$}", http.RedirectHandler("/ui/", http.StatusFound))
 	s.mountUI(mux)
-	if cfg.VendorDir != "" {
-		mux.Handle("GET /vendor/", http.StripPrefix("/vendor/", http.FileServer(http.Dir(cfg.VendorDir))))
-	}
 	mux.Handle("GET /api/benchmark", s.guard(http.HandlerFunc(s.benchmark)))
 	s.noticeRoutes(mux)
 	if cfg.Loop != nil {
 		s.loopRoutes(mux)
 		cfg.Loop.Scheduler.SetResultPublisher(s.resultCommitted)
 		go s.refreshAllWaiting()
-	} else {
-		mux.Handle("GET /api/review", s.guard(http.HandlerFunc(s.review)))
 	}
 	mux.Handle("GET /api/file", s.guard(http.HandlerFunc(s.file)))
-	mux.Handle("GET /api/doc", s.guard(http.HandlerFunc(s.getDoc)))
-	mux.Handle("PUT /api/doc", s.guard(http.HandlerFunc(s.putDoc)))
 	mux.Handle("GET /api/events", s.guard(http.HandlerFunc(s.stream)))
 	if lc := cfg.Lifecycle; lc != nil {
 		lc.SetPublisher(func(kind string, value any) {
@@ -176,7 +156,7 @@ func mustSub(f fs.FS, dir string) fs.FS {
 }
 
 // URL returns the launch URL; the token is in the fragment only.
-func (s *Server) URL() string { return s.origin + "/#t=" + s.token }
+func (s *Server) URL() string { return s.origin + "/ui/#t=" + s.token }
 
 // Origin returns the only accepted Origin.
 func (s *Server) Origin() string { return s.origin }
@@ -233,20 +213,6 @@ func (s *Server) guard(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) shell(w http.ResponseWriter, r *http.Request) {
-	b, err := webFS.ReadFile("web/index.html")
-	if err != nil {
-		http.Error(w, "missing shell", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", contentPolicy)
-	if s.cfg.Lifecycle != nil {
-		b = []byte(strings.Replace(string(b), "<main>", "<main data-lifecycle>", 1))
-	}
-	w.Write(b)
-}
-
 // ErrBadPath is returned for paths that are not plain relative paths.
 var ErrBadPath = errors.New("api: path must be relative and stay under the paper root")
 
@@ -294,41 +260,6 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(v)
-}
-
-func (s *Server) getDoc(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
-	d := s.doc
-	s.mu.Unlock()
-	writeJSON(w, http.StatusOK, d)
-}
-
-func (s *Server) putDoc(w http.ResponseWriter, r *http.Request) {
-	base, err := strconv.ParseInt(r.Header.Get("If-Match"), 10, 64)
-	if err != nil {
-		http.Error(w, "If-Match version required", http.StatusPreconditionRequired)
-		return
-	}
-	var in struct {
-		Body string `json:"body"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
-		http.Error(w, "bad body", http.StatusBadRequest)
-		return
-	}
-	s.mu.Lock()
-	if base != s.doc.Version {
-		latest := s.doc
-		s.mu.Unlock()
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "version conflict", "latest": latest})
-		return
-	}
-	s.doc = Doc{Version: s.doc.Version + 1, Body: in.Body}
-	d := s.doc
-	s.mu.Unlock()
-	data, _ := json.Marshal(d)
-	s.Publish("doc", data)
-	writeJSON(w, http.StatusOK, d)
 }
 
 func (s *Server) lifecycleCommand(w http.ResponseWriter, r *http.Request) {
@@ -467,7 +398,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 		evs, resync, wait := s.since(last)
 		if resync {
 			s.mu.Lock()
-			snap, _ := json.Marshal(map[string]any{"doc": s.doc, "epoch": s.epoch, "seq": s.seq})
+			snap, _ := json.Marshal(map[string]any{"epoch": s.epoch, "seq": s.seq})
 			id := fmt.Sprintf("%s:%d", s.epoch, s.seq)
 			s.mu.Unlock()
 			fmt.Fprintf(w, "id: %s\nevent: resync\ndata: %s\n\n", id, snap)
@@ -506,24 +437,6 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 			delete(s.waiters, wait)
 			s.mu.Unlock()
 		}
-	}
-}
-
-func (s *Server) review(w http.ResponseWriter, r *http.Request) {
-	if s.cfg.Review == nil {
-		http.NotFound(w, r)
-		return
-	}
-	snap, err := s.cfg.Review(r.Context(), r.URL.Query().Get("paper"))
-	switch {
-	case errors.Is(err, pipeline.ErrPaper):
-		http.Error(w, "invalid paper", http.StatusBadRequest)
-	case errors.Is(err, os.ErrNotExist):
-		http.NotFound(w, r)
-	case err != nil:
-		http.Error(w, "review unavailable", http.StatusInternalServerError)
-	default:
-		writeJSON(w, http.StatusOK, snap)
 	}
 }
 

@@ -66,7 +66,11 @@ export function TopBar() {
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // No choice is preselected: focus the title, not the first button.
+      d.querySelector<HTMLElement>("#quit-title")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
 
@@ -135,7 +139,7 @@ export function TopBar() {
           </button>
         )}
         {connection !== "connected" && <span>{connection === "stopped" ? "Backend stopped" : connection === "reconnecting" ? "Reconnecting…" : "Connecting…"}</span>}
-        <button type="button" onClick={onQuit} disabled={!state || state.phase === "stopped"}>
+        <button type="button" data-testid="quit" onClick={onQuit} disabled={!state || state.phase === "stopped"}>
           Quit…
         </button>
       </div>
@@ -163,22 +167,22 @@ export function TopBar() {
         </p>
       )}
       <dialog ref={dialog} aria-labelledby="quit-title" onCancel={(e) => e.preventDefault()}>
-        <h2 id="quit-title">{question ? "Quit requested from " + question.source : "Quit?"}</h2>
+        <h2 id="quit-title" tabIndex={-1}>{question ? "Quit requested from " + question.source : "Quit?"}</h2>
         <p>
           {calls}, {reviews}. Choose what happens to processing.
         </p>
         <div className="actions">
-          <button type="button" onClick={() => choose("stop")}>
+          <button type="button" data-choice="stop" onClick={() => choose("stop")}>
             Stop and quit
           </button>
-          <button type="button" onClick={() => choose("background")}>
+          <button type="button" data-choice="background" onClick={() => choose("background")}>
             Keep running in background
           </button>
-          <button type="button" onClick={() => choose("cancel")}>
+          <button type="button" data-choice="cancel" onClick={() => choose("cancel")}>
             Don’t quit
           </button>
           {state?.forceAvailable && (
-            <button type="button" className="danger" onClick={() => choose("force")}>
+            <button type="button" className="danger" data-choice="force" onClick={() => choose("force")}>
               Force quit now
             </button>
           )}

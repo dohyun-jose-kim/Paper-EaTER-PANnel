@@ -8,6 +8,14 @@ import (
 	"testing"
 )
 
+// uiStatus is the /ui/ status before (503) and after (200) the UI build.
+func uiStatus() int {
+	if _, err := fs.Stat(uiFS, "ui/dist/index.html"); err != nil {
+		return http.StatusServiceUnavailable
+	}
+	return http.StatusOK
+}
+
 // TestUIServing checks the embedded UI: CSP on the document, no inline
 // scripts or styles in it, and hashed assets under /ui/assets/.
 func TestUIServing(t *testing.T) {

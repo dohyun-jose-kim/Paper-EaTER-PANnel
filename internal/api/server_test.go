@@ -49,7 +49,7 @@ func do(t *testing.T, s *Server, method, path string, hdr map[string]string) *ht
 func TestBoundaryChecks(t *testing.T) {
 	s, _ := newServer(t)
 	tok := s.Token()
-	if !strings.HasPrefix(s.Origin(), "http://127.0.0.1:") || !strings.Contains(s.URL(), "/#t=") {
+	if !strings.HasPrefix(s.Origin(), "http://127.0.0.1:") || !strings.Contains(s.URL(), "/ui/#t=") {
 		t.Fatalf("origin %s url %s", s.Origin(), s.URL())
 	}
 	cases := []struct {
@@ -58,16 +58,16 @@ func TestBoundaryChecks(t *testing.T) {
 		hdr  map[string]string
 		want int
 	}{
-		{"no token", "/api/doc", nil, 401},
-		{"wrong token", "/api/doc", map[string]string{"X-App-Token": strings.Repeat("0", 64)}, 401},
-		{"token in query ignored", "/api/doc?t=" + tok, nil, 401},
-		{"ok", "/api/doc", map[string]string{"X-App-Token": tok}, 200},
-		{"foreign origin", "/api/doc", map[string]string{"X-App-Token": tok, "Origin": "http://evil.test"}, 403},
-		{"null origin", "/api/doc", map[string]string{"X-App-Token": tok, "Origin": "null"}, 403},
-		{"cross-site fetch", "/api/doc", map[string]string{"X-App-Token": tok, "Sec-Fetch-Site": "cross-site"}, 403},
-		{"rebinding host", "/api/doc", map[string]string{"X-App-Token": tok, "Host": "evil.test:80"}, 421},
-		{"localhost host", "/api/doc", map[string]string{"X-App-Token": tok, "Host": "localhost" + s.addr[strings.LastIndex(s.addr, ":"):]}, 421},
-		{"shell needs no token", "/", nil, 200},
+		{"no token", "/api/notices", nil, 401},
+		{"wrong token", "/api/notices", map[string]string{"X-App-Token": strings.Repeat("0", 64)}, 401},
+		{"token in query ignored", "/api/notices?t=" + tok, nil, 401},
+		{"ok", "/api/notices", map[string]string{"X-App-Token": tok}, 200},
+		{"foreign origin", "/api/notices", map[string]string{"X-App-Token": tok, "Origin": "http://evil.test"}, 403},
+		{"null origin", "/api/notices", map[string]string{"X-App-Token": tok, "Origin": "null"}, 403},
+		{"cross-site fetch", "/api/notices", map[string]string{"X-App-Token": tok, "Sec-Fetch-Site": "cross-site"}, 403},
+		{"rebinding host", "/api/notices", map[string]string{"X-App-Token": tok, "Host": "evil.test:80"}, 421},
+		{"localhost host", "/api/notices", map[string]string{"X-App-Token": tok, "Host": "localhost" + s.addr[strings.LastIndex(s.addr, ":"):]}, 421},
+		{"UI needs no token", "/ui/", nil, uiStatus()},
 		{"file ok", "/api/file?path=review/note.txt", map[string]string{"X-App-Token": tok}, 200},
 		{"dotdot", "/api/file?path=../secret.txt", map[string]string{"X-App-Token": tok}, 400},
 		{"dotdot inner", "/api/file?path=review/../../secret.txt", map[string]string{"X-App-Token": tok}, 400},
@@ -82,48 +82,24 @@ func TestBoundaryChecks(t *testing.T) {
 			t.Errorf("%s: got %d want %d", c.name, got, c.want)
 		}
 	}
-	r := do(t, s, "GET", "/", nil)
-	if csp := r.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") {
-		t.Errorf("csp %q", csp)
-	}
-	r = do(t, s, "GET", "/api/file?path=review/note.txt", map[string]string{"X-App-Token": tok})
-	if r.Header.Get("Content-Type") != "text/plain; charset=utf-8" || r.Header.Get("X-Content-Type-Options") != "nosniff" {
-		t.Errorf("file headers %v", r.Header)
-	}
-}
-
-func put(t *testing.T, s *Server, version, body string) (int, map[string]any) {
-	t.Helper()
-	req, _ := http.NewRequest("PUT", s.Origin()+"/api/doc", strings.NewReader(`{"body":"`+body+`"}`))
-	req.Header.Set("X-App-Token", s.Token())
-	if version != "" {
-		req.Header.Set("If-Match", version)
-	}
-	resp, err := http.DefaultClient.Do(req)
+	// The root redirects to the UI; the browser keeps the #t= fragment.
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	root, err := noFollow.Get(s.Origin() + "/")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
-	var m map[string]any
-	json.NewDecoder(resp.Body).Decode(&m)
-	return resp.StatusCode, m
-}
-
-func TestCAS(t *testing.T) {
-	s, _ := newServer(t)
-	if c, _ := put(t, s, "", "x"); c != 428 {
-		t.Fatalf("missing If-Match: %d", c)
+	root.Body.Close()
+	if root.StatusCode != http.StatusFound || root.Header.Get("Location") != "/ui/" {
+		t.Errorf("root %d %q", root.StatusCode, root.Header.Get("Location"))
 	}
-	if c, m := put(t, s, "1", "a"); c != 200 || m["version"].(float64) != 2 {
-		t.Fatalf("first write %d %v", c, m)
+	for _, gone := range []string{"/app/app.js", "/api/doc", "/vendor/x"} {
+		if got := do(t, s, "GET", gone, map[string]string{"X-App-Token": tok}).StatusCode; got != http.StatusNotFound {
+			t.Errorf("retired route %s: %d", gone, got)
+		}
 	}
-	c, m := put(t, s, "1", "b")
-	if c != 409 {
-		t.Fatalf("stale write %d", c)
-	}
-	latest := m["latest"].(map[string]any)
-	if latest["body"] != "a" || latest["version"].(float64) != 2 {
-		t.Fatalf("conflict snapshot %v", latest)
+	r := do(t, s, "GET", "/api/file?path=review/note.txt", map[string]string{"X-App-Token": tok})
+	if r.Header.Get("Content-Type") != "text/plain; charset=utf-8" || r.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("file headers %v", r.Header)
 	}
 }
 

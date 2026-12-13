@@ -92,7 +92,7 @@ func TestContract(t *testing.T) {
 		"pause-resolve":    example{"POST", "/api/pauses/resolve", PauseResolveRequest{pause.ID, "continue"}, 200, []ChangePause{}},
 		"pause-conflict":   example{"POST", "/api/pauses/resolve", PauseResolveRequest{pause.ID, "continue"}, 409, Conflict{Error: "cli_changed_again"}},
 	}
-	cases["event-resync"] = Event{ID: "epoch:8", Type: "resync", Data: json.RawMessage(`{"doc":{"version":1,"body":""},"epoch":"epoch","seq":8}`)}
+	cases["event-resync"] = Event{ID: "epoch:8", Type: "resync", Data: json.RawMessage(`{"epoch":"epoch","seq":8}`)}
 	old := selectReq
 	old.RequestID = "stale-choice"
 	cases["response-conflict"] = example{"POST", "/api/review/responses", old, 409, stale}

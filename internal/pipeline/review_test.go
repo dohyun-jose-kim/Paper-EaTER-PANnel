@@ -219,12 +219,12 @@ esac
 			}
 		}
 		if ix == 0 {
-			checkAPI(t, s, d.Plan.PaperDigest)
+			checkAPI(t, s, root, d.Plan.PaperDigest)
 		}
 	}
 }
-func checkAPI(t *testing.T, s *scheduler.Scheduler, paper string) {
-	srv, err := api.Start(api.Config{Root: t.TempDir(), Benchmark: func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, s, nil) }, Review: func(ctx context.Context, id string) (pipeline.Snapshot, error) { return pipeline.Review(ctx, s, id) }})
+func checkAPI(t *testing.T, s *scheduler.Scheduler, root, paper string) {
+	srv, err := api.Start(api.Config{Root: root, Loop: &api.Loop{Scheduler: s, TempDir: t.TempDir()}, Benchmark: func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, s, nil) }})
 	if err != nil {
 		t.Fatal(err)
 	}

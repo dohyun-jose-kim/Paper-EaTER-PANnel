@@ -110,7 +110,7 @@ enum Choice: String { case stop, background, cancel, force }
         Task { await stream() }
     }
 
-    var dashboardURL: URL { URL(string: origin + "/#t=" + token)! }
+    var dashboardURL: URL { URL(string: origin + "/ui/#t=" + token)! }
 
     func request(_ path: String, _ body: [String: String] = [:], timeout: TimeInterval = 10) async -> [String:
         Any]?

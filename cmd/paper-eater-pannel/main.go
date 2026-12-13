@@ -20,7 +20,6 @@ import (
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/api"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
-	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
@@ -112,9 +111,6 @@ func main() {
 			}
 		}
 		cfg.Benchmark = func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, reference) }
-		cfg.Review = func(ctx context.Context, paper string) (pipeline.Snapshot, error) {
-			return pipeline.Review(ctx, sched, paper)
-		}
 		cfg.Loop = &api.Loop{Scheduler: sched, Routes: routes, TempDir: tmp}
 		work = sched
 	}
