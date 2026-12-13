@@ -144,8 +144,9 @@ function ConfirmTab({ paper, snapshot }: { paper: PaperDetail; snapshot: ReviewM
               </p>
               <label>
                 <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} /> Proceed with unresolved items. For each one
-                the app uses the strict-majority result; without a majority it uses query 1, which is an arbitrary fallback. Your own responses are
-                never replaced.
+                the app uses the strict-majority result; without a majority it uses query 1 (or the first usable call if query 1 has no output),
+                which is an arbitrary fallback. Items where at most half of the planned calls produced usable output, or calls are still running,
+                stay unresolved for your decision. Your own responses are never replaced.
               </label>
             </>
           )}
