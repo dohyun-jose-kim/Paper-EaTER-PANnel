@@ -76,7 +76,7 @@ Status: implementation on branch `implementation-v-1-2`, local commits `583e192`
   - `pdftotext` copied a U+0010 control character from the arXiv fixture's text layer, and the bbox parser rejected it
   - characters that XML forbids now become U+FFFD before parsing (uncommitted at the time of this record)
 - **Known defects:** F1–F5 in [open design](open-design.md#one-loop-ui-known-defects--2026-12-13), all fixed in Phase C (see below).
-- **Not verified:** Chrome 158 end-to-end, the `.app` with fake CLIs, real provider calls (not authorized), and the user's hands-on walk-through.
+- **Not verified:** ~~Chrome 158 end-to-end~~ (covered in C3), the `.app` with fake CLIs, real provider calls (not authorized), and the user's hands-on walk-through.
 - **Phase C progress (local commits, not pushed):**
   - `c276522`: control characters in the PDF text layer no longer break plan build; plan-build failures are logged
   - `33f9ec0` (F1): the override preview calls `vote.ResolveOverride`; failed and undetermined cohorts stay unresolved for the user
@@ -85,6 +85,7 @@ Status: implementation on branch `implementation-v-1-2`, local commits `583e192`
   - `f518659`: the override explanation states the failure boundary
   - `61dc89a` (F2, decision A): CLI changes pause and ask
   - `965a834` (C2): `/ui/` is the only entry (`/` redirects); the temporary shell, `/api/doc` and the vendor route are removed. The browser tests now drive the product UI. Porting them found that the Quit dialog focused "Stop and quit" on open, against the no-preselection rule; focus now lands on the title. The doc two-tab conflict and vendor PDF.js checks were not ported: review-response conflicts are covered by HTTP tests, and C3 covers the review screen and PDF.js in Chrome.
+  - `f9330de` (C3): `TestUILoop` drives one paper through the product UI in headless Chrome 158 with the fake claude CLI: no dispatch before approval, pause and Continue after a CLI change, the PDF.js page render, the override preview warnings, answers for all three item kinds, No keeping answers, a stale Yes, a page-1 rerun cohort, Cancel after a second change, and no CSP violation or uncaught exception. It found that the server panicked on plan build when started with a loop but without a benchmark source; `Start` now defaults it. Stable in three repeated runs; about 30 s.
   - checked: `go test ./... -race`, `tsc`, Vite build, and a live run with fake CLIs in the Claude browser pane (pause strip, a second change before Continue, Continue, recorded version)
 
 ## User decisions — 2026-12-12
