@@ -8,10 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strings"
-	"time"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
@@ -120,45 +117,45 @@ func (s *Scheduler) read(r records) (Plan, records, error) {
 	return p, r, nil
 }
 
-func (s *Scheduler) gate(ctx context.Context, j job) (int64, error) {
+// gate returns the call with the run's accepted CLI baseline applied. A
+// pausable CLI change returns *ChangeError; any other error holds the call.
+func (s *Scheduler) gate(ctx context.Context, j job) (int64, Call, error) {
 	if _, _, err := s.read(j.records); err != nil {
-		return 0, err
+		return 0, j.call, err
 	}
-	c := j.call
+	c, err := s.baseline(ctx, j.run, j.call)
+	if err != nil {
+		return 0, j.call, err
+	}
 	route := s.cfg.Routes[c.Profile.CLI]
 	if route.Verify == nil || route.Validate == nil || route.Executable != c.Executable || !filepath.IsAbs(c.Executable) {
-		return 0, errors.New("unverified route")
+		return 0, c, errors.New("unverified route")
 	}
 	path, err := filepath.EvalSymlinks(route.Executable)
 	if err != nil || path != c.Executable {
-		return 0, errors.New("executable path changed")
+		return 0, c, errors.New("executable path changed")
 	}
 	identity, err := os.Lstat(path)
 	if err != nil || !identity.Mode().IsRegular() {
-		return 0, errors.New("invalid executable")
+		return 0, c, errors.New("invalid executable")
 	}
 	fp, err := paperfs.FingerprintFile(path)
-	if err != nil || fp.SHA256 != c.ExecutableSHA256 || (route.PinnedSHA256 != "" && fp.SHA256 != route.PinnedSHA256) {
-		return 0, errors.New("executable changed")
+	if err != nil || (route.PinnedSHA256 != "" && fp.SHA256 != route.PinnedSHA256) {
+		return 0, c, errors.New("executable changed")
 	}
-	probe := func(ctx context.Context, _ string, args ...string) ([]byte, error) {
-		cmd := exec.CommandContext(ctx, path, args...)
-		cmd.WaitDelay = time.Second
-		return cmd.CombinedOutput()
-	}
-	fresh, err := cli.Take(ctx, probe, j.run, c.Profile.CLI)
-	if err != nil {
-		return 0, errors.New("account or version probe failed")
-	}
-	if check := cli.Compare(c.Account, fresh); check.Decision != cli.Dispatch {
-		return 0, fmt.Errorf("profile held: %s", strings.Join(check.Reasons, ", "))
+	fresh, probeErr := cli.Take(ctx, probeWith(path), j.run, c.Profile.CLI)
+	if r := changes(c, fp.SHA256, fresh, probeErr); len(r) > 0 {
+		if probeErr != nil {
+			fresh = cli.Snapshot{CLI: c.Profile.CLI}
+		}
+		return 0, c, &ChangeError{r, fresh, fp.SHA256}
 	}
 	if err := route.Verify(ctx, c); err != nil {
-		return 0, err
+		return 0, c, err
 	}
 	dir, err := resolve(s.cfg.Root, c.Dir)
 	if err != nil {
-		return 0, err
+		return 0, c, err
 	}
 	var bytes int64
 	count := 0
@@ -185,21 +182,21 @@ func (s *Scheduler) gate(ctx context.Context, j job) (int64, error) {
 		return nil
 	})
 	if err != nil {
-		return 0, err
+		return 0, c, err
 	}
 	if count != len(c.Inputs) {
-		return 0, errors.New("missing approved input")
+		return 0, c, errors.New("missing approved input")
 	}
 	for _, im := range c.Images {
 		if c.Inputs[im] == "" {
-			return 0, errors.New("image outside approved manifest")
+			return 0, c, errors.New("image outside approved manifest")
 		}
 	}
 	// A probe or profile verifier can itself change the installed binary.
 	latest, err := os.Lstat(path)
 	if err != nil || !os.SameFile(identity, latest) || latest.ModTime() != identity.ModTime() || latest.Size() != identity.Size() {
-		return 0, errors.New("executable changed during preflight")
+		return 0, c, errors.New("executable changed during preflight")
 	}
 	_, _, err = s.read(j.records)
-	return bytes, err
+	return bytes, c, err
 }

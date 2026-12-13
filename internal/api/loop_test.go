@@ -102,7 +102,7 @@ func (h *loopTest) file(name string, body []byte, code int) PaperRecord {
 }
 func TestLoopBoundary(t *testing.T) {
 	h := testLoop(t, nil)
-	for _, path := range []string{"/api/papers", "/api/plans", "/api/plans/example/approve", "/api/review/responses", "/api/review/rerun", "/api/changeset/preview", "/api/changeset/confirm"} {
+	for _, path := range []string{"/api/papers", "/api/plans", "/api/plans/example/approve", "/api/review/responses", "/api/review/rerun", "/api/changeset/preview", "/api/changeset/confirm", "/api/pauses/resolve"} {
 		for _, tc := range []struct {
 			key, value string
 			code       int
@@ -400,6 +400,81 @@ func TestLoopIntegration(t *testing.T) {
 	recorded, err := h.s.history(p.Digest)
 	if err != nil || !reflect.DeepEqual(recorded.decisions[failedPreview.PreviewID].PreviewContent, &failedPreview.PreviewContent) {
 		t.Fatal("failed cohort decision changed", err)
+	}
+}
+
+// TestChangePauseLoop: a CLI version change after approval pauses the
+// calls; Continue accepts the new version and the run completes (decision A).
+func TestChangePauseLoop(t *testing.T) {
+	pdf, e := os.ReadFile("../../testdata/fixtures/arxiv-2612.17337v1.pdf")
+	if os.IsNotExist(e) {
+		t.Skip("fixture missing")
+	}
+	if e != nil {
+		t.Fatal(e)
+	}
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "fakecli")
+	if b, e := exec.Command("go", "build", "-o", bin, "../../cmd/fakecli").CombinedOutput(); e != nil {
+		t.Fatalf("build: %v %s", e, b)
+	}
+	if e := os.Symlink(bin, filepath.Join(dir, "claude")); e != nil {
+		t.Fatal(e)
+	}
+	routes, e := InstalledRoutes(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	h := testLoop(t, routes)
+	p := h.file("paper.pdf", pdf, 200)
+	in := PlanRequest{p.Digest, map[string]MethodChoice{"page": {[]RouteChoice{{cli.DefaultProfiles[cli.Claude]}}, 3}}, []int{1}}
+	var draft DraftResponse
+	h.command("/api/plans", in, 200, &draft)
+	if e := os.WriteFile(filepath.Join(dir, "fakecli.version"), []byte("fakecli/v1 rev2"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	h.command("/api/plans/"+draft.RunID+"/approve", ApproveRequest{draft.Digest}, 200, nil)
+	sched := h.s.cfg.Loop.Scheduler
+	wait := func(ok func() bool) {
+		t.Helper()
+		deadline := time.Now().Add(30 * time.Second)
+		for !ok() {
+			if time.Now().After(deadline) {
+				t.Fatal(sched.Snapshot())
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	wait(func() bool { return sched.Snapshot().CallsPaused == 3 })
+	var pauses []ChangePause
+	h.send(h.request("GET", "/api/pauses", "", nil), 200, &pauses)
+	if len(pauses) != 1 || pauses[0].Paper != p.Digest || pauses[0].Run != draft.RunID || pauses[0].Calls != 3 ||
+		pauses[0].Reasons[0] != "version changed fakecli fakecli/v1 -> fakecli fakecli/v1 rev2" {
+		t.Fatal(pauses)
+	}
+	h.command("/api/pauses/resolve", PauseResolveRequest{pauses[0].ID, "maybe"}, 400, nil)
+	h.command("/api/pauses/resolve", PauseResolveRequest{pauses[0].ID + 1, "continue"}, 409, nil)
+	// The user sees rev2; a further change before Continue asks again.
+	if e := os.WriteFile(filepath.Join(dir, "fakecli.version"), []byte("fakecli/v1 rev3"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	var conflict Conflict
+	h.command("/api/pauses/resolve", PauseResolveRequest{pauses[0].ID, "continue"}, 409, &conflict)
+	if conflict.Error != "cli_changed_again" {
+		t.Fatal(conflict)
+	}
+	var left []ChangePause
+	h.command("/api/pauses/resolve", PauseResolveRequest{pauses[0].ID, "continue"}, 200, &left)
+	if len(left) != 0 {
+		t.Fatal(left)
+	}
+	wait(func() bool { return sched.Snapshot().Done == 3 })
+	var review ReviewSnapshot
+	h.send(h.request("GET", reviewRef(p.Digest), "", nil), 200, &review)
+	for _, o := range review.Runs[0].Pages[0].Observations {
+		if o.Status != "usable" {
+			t.Fatal(o)
+		}
 	}
 }
 

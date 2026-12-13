@@ -1,6 +1,7 @@
 // Every backend call the UI makes (contract: internal/api/contract.go).
 import { getJSON, newRequestId, postJSON, upload } from "./client";
 import type {
+  ChangePause,
   ConfirmResult,
   DraftResponse,
   Lifecycle,
@@ -46,5 +47,9 @@ export const rerun = (req: RerunRequest) => postJSON<DraftResponse>("/api/review
 export const preview = (req: PreviewRequest) => postJSON<Preview>("/api/changeset/preview", req);
 export const confirm = (previewId: string, digest: string, decision: "yes" | "no") =>
   postJSON<ConfirmResult>("/api/changeset/confirm", { previewId, digest, decision });
+
+export const pauses = () => getJSON<ChangePause[]>("/api/pauses");
+export const resolvePause = (id: number, decision: "continue" | "cancel") =>
+  postJSON<ChangePause[]>("/api/pauses/resolve", { id, decision });
 
 export const fileURL = (path: string) => "/api/file?path=" + q(path);

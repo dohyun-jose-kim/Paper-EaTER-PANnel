@@ -1,0 +1,10 @@
+{
+  "method": "POST",
+  "path": "/api/pauses/resolve",
+  "request": {
+    "id": 1,
+    "decision": "continue"
+  },
+  "status": 200,
+  "response": []
+}

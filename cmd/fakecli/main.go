@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -19,15 +20,34 @@ func main() {
 	if len(args) == 0 {
 		log.Fatal("missing command")
 	}
+	// Marker files beside the executable emulate a CLI change for tests:
+	// fakecli.version replaces the reported version, fakecli.logout logs out.
+	exe, err := os.Executable()
+	if err != nil {
+		log.Fatal(err)
+	}
+	marker := func(kind string) ([]byte, bool) {
+		b, err := os.ReadFile(filepath.Join(filepath.Dir(exe), "fakecli."+kind))
+		return bytes.TrimSpace(b), err == nil
+	}
+	_, loggedOut := marker("logout")
 	switch args[0] {
 	case "--version":
-		fmt.Println(name, "fakecli/v1")
+		version := []byte("fakecli/v1")
+		if v, ok := marker("version"); ok {
+			version = v
+		}
+		fmt.Println(name, string(version))
 		return
 	case "login":
+		if loggedOut {
+			fmt.Println("Not logged in")
+			return
+		}
 		fmt.Println("Logged in using ChatGPT")
 		return
 	case "auth":
-		fmt.Println(`{"loggedIn":true,"email":"fixture@example.invalid","authMethod":"fixture"}`)
+		fmt.Printf(`{"loggedIn":%t,"email":"fixture@example.invalid","authMethod":"fixture"}`+"\n", !loggedOut)
 		return
 	case "usage":
 		fmt.Println(`{"status":"SUCCESS"}`)

@@ -34,6 +34,7 @@ type attempt struct {
 	concurrency      int
 	inputBytes       int64
 	rejected         bool
+	change           *ChangeError
 }
 
 type Scheduler struct {
@@ -105,6 +106,11 @@ func Open(db *sqlite.DB, cfg Config) (*Scheduler, error) {
 	if err == nil {
 		err = db.Reader().QueryRow("SELECT count(*) FROM jobs WHERE review_waiting=1").Scan(&s.progress.CallsWaiting)
 	}
+	if err == nil {
+		// Calls paused by a CLI change still wait for the user's decision.
+		err = db.Reader().QueryRow("SELECT count(*) FROM jobs WHERE state='change_paused'").Scan(&s.progress.CallsPaused)
+		s.progress.Planned = s.progress.CallsPaused
+	}
 	if err != nil {
 		lock.Close()
 		return nil, err
@@ -165,6 +171,12 @@ func (s *Scheduler) Enqueue(ctx context.Context, planPath, approvalPath string) 
 	}
 	s.schedule(p.RunID, r, p.Calls)
 	return s.failure
+}
+
+// resume runs under mu. It requeues calls already counted as planned.
+func (s *Scheduler) resume(run string, r records, calls []Call) {
+	s.progress.Planned -= len(calls)
+	s.schedule(run, r, calls)
 }
 
 func (s *Scheduler) schedule(run string, r records, calls []Call) {
@@ -269,16 +281,23 @@ func (s *Scheduler) run(a *attempt) {
 	defer s.wg.Done()
 	c := a.call
 	start := func(cmd *exec.Cmd, spawn func() error) error {
-		bytes, err := s.gate(a.ctx, a.job)
+		bytes, effective, err := s.gate(a.ctx, a.job)
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if a.ctx.Err() != nil || s.stopped || s.failure != nil {
 			return context.Canceled
 		}
+		var change *ChangeError
+		if errors.As(err, &change) {
+			a.change = change
+			return err
+		}
 		if err != nil {
 			a.rejected = true
 			return err
 		}
+		// Record the CLI state the call actually ran under.
+		a.call = effective
 		a.inputBytes = bytes
 		if err := spawn(); err != nil {
 			return err
@@ -316,18 +335,30 @@ func (s *Scheduler) run(a *attempt) {
 	unlock := s.LockPaper(paper)
 	defer unlock()
 	s.mu.Lock()
-	outcome := s.outcome(a, res)
-	state := outcome
-	if a.rejected {
-		state = "held"
-	}
-	err = s.finish(a, res, outcome, state)
-	if err != nil {
-		s.failure = err
+	if a.change != nil && a.ctx.Err() == nil && !s.stopped {
+		var n int
+		if n, err = s.pauseForChange(a, a.change); err != nil {
+			s.failure = err
+		} else {
+			s.progress.CallsPaused += n
+		}
 	} else {
-		s.progress.Done++
-		if outcome == cli.OutcomeUsable {
-			s.progress.CallsWaiting++
+		if a.change != nil {
+			a.rejected = true // stopped while pausing: keep the claim-time hold
+		}
+		outcome := s.outcome(a, res)
+		state := outcome
+		if a.rejected {
+			state = "held"
+		}
+		err = s.finish(a, res, outcome, state)
+		if err != nil {
+			s.failure = err
+		} else {
+			s.progress.Done++
+			if outcome == cli.OutcomeUsable {
+				s.progress.CallsWaiting++
+			}
 		}
 	}
 	delete(s.active, c.ID)
@@ -351,7 +382,7 @@ func (s *Scheduler) Snapshot() lifecycle.Progress {
 	for _, n := range s.openItems {
 		p.ReviewsWaiting += n
 	}
-	if p.CallsWaiting > 0 || p.ReviewsWaiting > 0 {
+	if p.CallsWaiting > 0 || p.ReviewsWaiting > 0 || p.CallsPaused > 0 {
 		p.Phase = "waiting"
 	}
 	if len(s.queue)+len(s.active) > 0 {

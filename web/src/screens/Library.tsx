@@ -12,6 +12,7 @@ export function paperState(p: Pick<PaperRecord, "latestRun" | "reviewCounts">): 
   if (run.state === "finished")
     return open ? { key: "review", text: `Review waiting ${open}` } : { key: "reviewed", text: "Review complete" };
   if (run.state === "interrupted") return { key: "failed", text: "Run interrupted" };
+  if (run.state === "change_paused") return { key: "review", text: "Paused: CLI changed" };
   return { key: "running", text: "Running" };
 }
 

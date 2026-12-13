@@ -59,6 +59,8 @@ func (s *Server) loopRoutes(m *http.ServeMux) {
 		"POST /api/review/rerun":          s.rerun,
 		"POST /api/changeset/preview":     s.preview,
 		"POST /api/changeset/confirm":     s.confirm,
+		"GET /api/pauses":                 s.listPauses,
+		"POST /api/pauses/resolve":        s.resolvePause,
 	}
 
 	s.registerRoutes(m, routes)
@@ -505,4 +507,47 @@ func (s *Server) loopReview(_ http.ResponseWriter, r *http.Request) (any, error)
 	unlock := s.cfg.Loop.Scheduler.LockPaper(p)
 	defer unlock()
 	return s.snapshot(r.Context(), p)
+}
+
+func (s *Server) listPauses(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.cfg.Loop.Scheduler.Pauses(r.Context())
+}
+
+func (s *Server) resolvePause(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var in PauseResolveRequest
+	if e := decode(r, &in); e != nil {
+		return nil, e
+	}
+	if in.Decision != "continue" && in.Decision != "cancel" {
+		return nil, invalid("choose continue or cancel")
+	}
+	pauses, e := s.cfg.Loop.Scheduler.Pauses(r.Context())
+	if e != nil {
+		return nil, e
+	}
+	i := slices.IndexFunc(pauses, func(p ChangePause) bool { return p.ID == in.ID })
+	if i < 0 {
+		return nil, commandError{409, Conflict{Error: "no_open_pause"}}
+	}
+	p := pauses[i]
+	var blocked scheduler.PauseBlocked
+	switch e = s.cfg.Loop.Scheduler.ResolvePause(r.Context(), in.ID, in.Decision == "continue"); {
+	case errors.Is(e, scheduler.ErrNoPause):
+		return nil, commandError{409, Conflict{Error: "no_open_pause"}}
+	case errors.Is(e, scheduler.ErrPauseChanged):
+		return nil, commandError{409, Conflict{Error: "cli_changed_again"}}
+	case errors.As(e, &blocked):
+		return nil, commandError{409, Conflict{Error: blocked.Error()}}
+	case e != nil:
+		return nil, e
+	}
+	unlock := s.cfg.Loop.Scheduler.LockPaper(p.Paper)
+	e = s.appendRecord(p.Paper, "cli-change-decision", PauseDecision{in, p.Run, p.CLI, p.Reasons})
+	unlock()
+	if e != nil {
+		log.Printf("record pause decision: %v", e)
+	}
+	s.notify("run", p.Paper, p.Run)
+	s.notify("review", p.Paper, p.Run)
+	return s.cfg.Loop.Scheduler.Pauses(r.Context())
 }

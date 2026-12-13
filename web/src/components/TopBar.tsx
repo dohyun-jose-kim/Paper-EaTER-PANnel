@@ -6,6 +6,7 @@ import * as ep from "../api/endpoints";
 import { stopStream, useConnection, useEvents } from "../api/events";
 import type { Lifecycle, Notice, Question } from "../api/types";
 import { clock } from "../lib/hooks";
+import { PauseStrip } from "./PauseStrip";
 
 const phaseLabel: Record<string, string> = {
   idle: "Idle",
@@ -138,6 +139,7 @@ export function TopBar() {
           Quit…
         </button>
       </div>
+      <PauseStrip paused={state?.callsPaused ?? 0} />
       {state?.longCall && (
         <p className="strip attention">This call has run for {Math.floor(state.callElapsedS)} s. You decide whether to cancel it.</p>
       )}

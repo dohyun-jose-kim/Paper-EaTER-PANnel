@@ -4,6 +4,7 @@ package api
 import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 )
 
 type AvailableRoute struct {
@@ -44,6 +45,27 @@ type RouteCount struct {
 	Count          int    `json:"count"`
 	AccountVersion string `json:"accountVersion"`
 }
+
+// ChangePause is an open pause after a detected CLI change (Confirmed
+// 2026-12-13, decision A: pause and ask).
+type ChangePause = scheduler.Pause
+
+// PauseResolveRequest answers one pause: "continue" accepts the CLI state
+// the pause shows as the run's new baseline; "cancel" records the paused
+// calls as cancelled (missing outputs).
+type PauseResolveRequest struct {
+	ID       int64  `json:"id"`
+	Decision string `json:"decision"`
+}
+
+// PauseDecision is the paper-local record of a pause decision.
+type PauseDecision struct {
+	PauseResolveRequest
+	Run     string   `json:"run"`
+	CLI     cli.Name `json:"cli"`
+	Reasons []string `json:"reasons"`
+}
+
 type ApproveRequest struct {
 	DisplayedDigest string `json:"displayedDigest"`
 }

@@ -82,6 +82,8 @@ func (s *Server) history(p string) (history, error) {
 				return h, e
 			}
 			h.plans[state.RunID] = state.Digest
+		case "cli-change-decision":
+			// Provenance only: the scheduler owns pause state.
 		case "changeset":
 			var d ChangeDecision
 			if e = json.Unmarshal(data, &d); e != nil {

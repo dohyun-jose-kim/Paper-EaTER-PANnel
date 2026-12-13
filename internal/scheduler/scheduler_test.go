@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -169,7 +170,7 @@ func TestGate(t *testing.T) {
 			dir := filepath.Join(f.root, f.plan.Calls[1].Dir)
 			switch mode {
 			case "executable":
-				write(t, f.bin, []byte("#!/bin/sh\ntouch started\n"), 0700)
+				write(t, f.bin, []byte(probe("v2", true)+"touch started\n"), 0700)
 			case "input":
 				write(t, filepath.Join(dir, "input"), []byte("changed"), 0600)
 			case "symlink":
@@ -185,12 +186,28 @@ func TestGate(t *testing.T) {
 			if !f.CancelCall("call-0") {
 				t.Fatal("cancel failed")
 			}
-			f.done(t, 2)
-			if state := f.one(t, "SELECT state FROM jobs WHERE call_id='call-1'"); state != "held" {
-				t.Fatal(state)
-			}
-			if f.one(t, "SELECT pid IS NULL FROM process_leases WHERE call_id='call-1'") != "1" {
-				t.Fatal("unexpected spawn")
+			// A CLI change pauses the call for the user's decision (decision A);
+			// an integrity failure holds it.
+			if mode == "executable" || mode == "version" {
+				until(t, func() bool { p := f.Snapshot(); return p.Done == 1 && p.CallsPaused == 1 })
+				if state := f.one(t, "SELECT state FROM jobs WHERE call_id='call-1'"); state != "change_paused" {
+					t.Fatal(state)
+				}
+				if f.one(t, "SELECT count(*) FROM process_leases WHERE call_id='call-1'") != "0" {
+					t.Fatal("paused call kept a lease")
+				}
+				pauses, err := f.Pauses(t.Context())
+				if err != nil || len(pauses) != 1 || pauses[0].Calls != 1 || !strings.Contains(strings.Join(pauses[0].Reasons, ","), "version changed") {
+					t.Fatal(pauses, err)
+				}
+			} else {
+				f.done(t, 2)
+				if state := f.one(t, "SELECT state FROM jobs WHERE call_id='call-1'"); state != "held" {
+					t.Fatal(state)
+				}
+				if f.one(t, "SELECT pid IS NULL FROM process_leases WHERE call_id='call-1'") != "1" {
+					t.Fatal("unexpected spawn")
+				}
 			}
 			if _, err := os.Stat(filepath.Join(dir, "started")); !os.IsNotExist(err) {
 				t.Fatal("fake entered")
@@ -287,6 +304,131 @@ func TestCancelEscalates(t *testing.T) {
 		t.Fatal("missing TERM escalation")
 	}
 }
+
+// probe returns a fake provider header that answers the account probes.
+func probe(version string, loggedIn bool) string {
+	return fmt.Sprintf(`#!/bin/sh
+case "$1" in
+ --version) echo %s; exit 0;;
+ auth) echo '{"loggedIn":%t,"authMethod":"test"}'; exit 0;;
+esac
+`, version, loggedIn)
+}
+
+// pausedRun approves three calls whose planned CLI version is v0 while the
+// installed CLI reports v1, so the first claim pauses all three.
+func pausedRun(t *testing.T) (*fixture, Pause) {
+	t.Helper()
+	f := setup(t, `echo '{"structured_output":{"ok":true}}'`, 3, 1, 1)
+	for i := range f.plan.Calls {
+		f.plan.Calls[i].Account.Version = "v0"
+	}
+	f.record(t, true)
+	f.enqueue(t)
+	until(t, func() bool { return f.Snapshot().CallsPaused == 3 })
+	if p := f.Snapshot(); p.Phase != "waiting" || p.Done != 0 || p.Planned != 3 {
+		t.Fatal(p)
+	}
+	pauses, err := f.Pauses(t.Context())
+	if err != nil || len(pauses) != 1 || pauses[0].Calls != 3 || pauses[0].CLI != cli.Claude || pauses[0].Reasons[0] != "version changed v0 -> v1" {
+		t.Fatal(pauses, err)
+	}
+	return f, pauses[0]
+}
+
+func TestChangePause(t *testing.T) {
+	t.Run("continue", func(t *testing.T) {
+		f, p := pausedRun(t)
+		if err := f.ResolvePause(t.Context(), p.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		f.done(t, 3)
+		if got := f.one(t, "SELECT group_concat(DISTINCT cli_version) FROM call_timings"); got != "v1" {
+			t.Fatalf("calls must record the accepted version: %s", got)
+		}
+		if f.one(t, "SELECT state FROM change_pauses") != "continued" || f.Snapshot().CallsPaused != 0 {
+			t.Fatal("pause not closed")
+		}
+		if err := f.ResolvePause(t.Context(), p.ID, true); err != ErrNoPause {
+			t.Fatal(err)
+		}
+	})
+	t.Run("cancel", func(t *testing.T) {
+		f, p := pausedRun(t)
+		if err := f.ResolvePause(t.Context(), p.ID, false); err != nil {
+			t.Fatal(err)
+		}
+		if s := f.Snapshot(); s.Done != 3 || s.CallsPaused != 0 {
+			t.Fatal(s)
+		}
+		if f.one(t, "SELECT count(*) FROM call_timings WHERE outcome='cancelled'") != "3" || f.one(t, "SELECT count(*) FROM jobs WHERE state='cancelled'") != "3" {
+			t.Fatal("cancelled calls not recorded as missing")
+		}
+	})
+	t.Run("changed again", func(t *testing.T) {
+		f, p := pausedRun(t)
+		write(t, f.bin, []byte(probe("v2", true)+`echo '{"structured_output":{"ok":true}}'`+"\n"), 0700)
+		if err := f.ResolvePause(t.Context(), p.ID, true); !errors.Is(err, ErrPauseChanged) {
+			t.Fatal(err)
+		}
+		pauses, _ := f.Pauses(t.Context())
+		if len(pauses) != 1 || !strings.Contains(strings.Join(pauses[0].Reasons, ","), "v0 -> v2") || f.Snapshot().CallsPaused != 3 {
+			t.Fatal(pauses)
+		}
+		if err := f.ResolvePause(t.Context(), p.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		f.done(t, 3)
+		if got := f.one(t, "SELECT group_concat(DISTINCT cli_version) FROM call_timings"); got != "v2" {
+			t.Fatal(got)
+		}
+	})
+	t.Run("logged out", func(t *testing.T) {
+		f, p := pausedRun(t)
+		write(t, f.bin, []byte(probe("v1", false)), 0700)
+		var blocked PauseBlocked
+		if err := f.ResolvePause(t.Context(), p.ID, true); !errors.As(err, &blocked) || !strings.Contains(err.Error(), "not logged in") {
+			t.Fatal(err)
+		}
+	})
+	t.Run("unsupported version", func(t *testing.T) {
+		f, p := pausedRun(t)
+		route := f.cfg.Routes[cli.Claude]
+		route.Verify = func(_ context.Context, c Call) error {
+			if c.Account.Version != "v0" {
+				return errors.New("unsupported route version")
+			}
+			return nil
+		}
+		f.cfg.Routes[cli.Claude] = route
+		var blocked PauseBlocked
+		if err := f.ResolvePause(t.Context(), p.ID, true); !errors.As(err, &blocked) || !strings.Contains(err.Error(), "does not support claude v1") {
+			t.Fatal(err)
+		}
+	})
+	t.Run("restart", func(t *testing.T) {
+		f, p := pausedRun(t)
+		if err := f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		s, err := Open(f.db, f.cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		if snap := s.Snapshot(); snap.CallsPaused != 3 || snap.Planned != 3 || snap.Phase != "waiting" {
+			t.Fatal(snap)
+		}
+		if err := s.ResolvePause(t.Context(), p.ID, true); err != nil {
+			t.Fatal(err)
+		}
+		until(t, func() bool { return s.Snapshot().Done == 3 })
+		if snap := s.Snapshot(); snap.Planned != 3 {
+			t.Fatal(snap)
+		}
+	})
+}
+
 func TestRecovery(t *testing.T) {
 	f := setup(t, "touch started", 1, 1, 1)
 	if _, err := Open(f.db, f.cfg); err == nil {

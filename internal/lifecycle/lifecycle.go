@@ -28,6 +28,9 @@ type Progress struct {
 	// wait for review; the scheduler uses it to release calls.
 	ReviewsWaiting int `json:"reviewsWaiting"`
 	CallsWaiting   int `json:"callsWaiting"`
+	// CallsPaused counts calls paused by a detected CLI change; they wait
+	// for the user to continue or cancel them.
+	CallsPaused int `json:"callsPaused"`
 }
 
 // Work methods are safe to call concurrently. StopOrderly stops dispatch,

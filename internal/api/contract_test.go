@@ -71,6 +71,7 @@ func TestContract(t *testing.T) {
 	data, _ := json.Marshal(v.PreviewContent)
 	preview.Digest = paperfs.Digest(data)
 	notice := FileVaultNotice{"filevault-example", true, "FileVault is off. Paper data is stored without FileVault protection."}
+	pause := ChangePause{ID: 1, Paper: paper, Run: run, CLI: cli.Codex, Reasons: []string{"executable changed", "version changed codex-cli 0.177.3 -> codex-cli 0.178.0"}, DetectedAt: "2026-12-13T00:00:00Z", Calls: 2}
 	cases := map[string]any{
 		"routes":           example{"GET", "/api/routes", nil, 200, []AvailableRoute{{cli.Agy, cli.DefaultProfiles[cli.Agy].Model, "", false, "route not configured"}, {cli.Claude, cli.DefaultProfiles[cli.Claude].Model, "medium", true, ""}, {cli.Codex, cli.DefaultProfiles[cli.Codex].Model, "medium", true, ""}}},
 		"notices":          example{"GET", "/api/notices", nil, 200, []FileVaultNotice{notice}},
@@ -87,6 +88,9 @@ func TestContract(t *testing.T) {
 		"rerun":            example{"POST", "/api/review/rerun", RerunRequest{paper, run, []string{item}, plan.Kinds}, 200, rerun},
 		"preview":          example{"POST", "/api/changeset/preview", v.PreviewRequest, 200, PreviewResponse{preview, v.PreviewContent}},
 		"confirm-conflict": example{"POST", "/api/changeset/confirm", ConfirmRequest{preview, "yes"}, 409, stale},
+		"pauses":           example{"GET", "/api/pauses", nil, 200, []ChangePause{pause}},
+		"pause-resolve":    example{"POST", "/api/pauses/resolve", PauseResolveRequest{pause.ID, "continue"}, 200, []ChangePause{}},
+		"pause-conflict":   example{"POST", "/api/pauses/resolve", PauseResolveRequest{pause.ID, "continue"}, 409, Conflict{Error: "cli_changed_again"}},
 	}
 	cases["event-resync"] = Event{ID: "epoch:8", Type: "resync", Data: json.RawMessage(`{"doc":{"version":1,"body":""},"epoch":"epoch","seq":8}`)}
 	old := selectReq

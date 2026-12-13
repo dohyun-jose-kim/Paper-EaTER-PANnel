@@ -25,7 +25,23 @@ var Migrations = []Migration{
 	{1, "equivalence_judgments", schemaV1},
 	{2, "call_timings", schemaV2},
 	{3, "scheduler", schemaV3},
+	{4, "change_pauses", schemaV4},
 }
+
+// schemaV4 records CLI changes detected at claim time and the user's
+// decision (Confirmed 2026-12-13, decision A: pause and ask). A continued
+// row's observed snapshot and executable digest are the run's accepted
+// baseline for that CLI from then on.
+const schemaV4 = `
+CREATE TABLE change_pauses (
+  id INTEGER PRIMARY KEY, run_id TEXT NOT NULL REFERENCES approved_plans,
+  cli TEXT NOT NULL CHECK (cli IN ('claude','codex','agy')),
+  detected_at TEXT NOT NULL, reasons TEXT NOT NULL, observed TEXT NOT NULL,
+  executable_sha256 TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL CHECK (state IN ('open','continued','cancelled')), decided_at TEXT
+) STRICT;
+CREATE UNIQUE INDEX change_pauses_open ON change_pauses(run_id, cli) WHERE state = 'open';
+`
 
 const schemaV3 = `
 CREATE TABLE app_sessions (

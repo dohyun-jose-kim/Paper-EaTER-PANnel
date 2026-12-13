@@ -15,6 +15,7 @@ export type Lifecycle = {
   callElapsedS: number;
   reviewsWaiting: number; // open review items across papers
   callsWaiting: number;
+  callsPaused: number; // calls paused by a detected CLI change
   longCall: boolean;
   background: boolean;
   forceAvailable: boolean;
@@ -82,7 +83,7 @@ export type WireSnapshot = Versions & {
 export type SavedResponse = Versions & { requestId: string };
 
 // ---- papers and runs ----
-export type RunState = { runId: string; state: string; digest: string }; // draft | queued | running | finished | interrupted | …
+export type RunState = { runId: string; state: string; digest: string }; // draft | queued | running | change_paused | finished | interrupted | …
 export type PaperRecord = {
   digest: string;
   filename: string;
@@ -98,6 +99,17 @@ export type CallKind = "page" | "whole-paper";
 export type Profile = { cli: string; model: string; effort?: string };
 export type RouteOption = Profile & { available: boolean; reason?: string };
 export type RouteChoice = Profile;
+
+// An open pause after a detected CLI change (decision A, 2026-12-13).
+export type ChangePause = {
+  id: number;
+  paper: string;
+  run: string;
+  cli: string;
+  reasons: string[];
+  detectedAt: string;
+  calls: number;
+};
 export type MethodChoice = { routes: RouteChoice[]; repeats: number };
 export type PlanRequest = { paper: string; kinds: Partial<Record<CallKind, MethodChoice>>; pages?: number[] };
 export type RerunRequest = { paper: string; run: string; items: string[]; kinds: Partial<Record<CallKind, MethodChoice>> };
