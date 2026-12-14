@@ -7,6 +7,8 @@ Target: [`Protocol-for-LLM-Feed-v0.1.2.md`](../../Protocol-for-LLM-Feed-v0.1.2.m
 
 These findings are review input, not decisions. Each one still needs a user decision before it changes the protocol. Accepted changes go into [`protocol-decisions.md`](../../protocol-decisions.md) with the source "AGY review 2026-12-15". The agent made the triage below, and the user has not checked it.
 
+Follow-up: K1–K5 are corrected in [`Protocol-for-LLM-Feed-v0.1.3.md`](../../Protocol-for-LLM-Feed-v0.1.3.md), as corrections C1–C5 in the decision record. The other clusters are not yet addressed.
+
 ## Purpose
 
 An agent (Claude) wrote v0.1.2. A reviewer from a different model family checks it, so that the author model's self-preference does not hide defects.

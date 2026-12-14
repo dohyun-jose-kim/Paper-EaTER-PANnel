@@ -3,7 +3,7 @@
 This file is the cumulative decision record for the LLM-feed protocol. Each protocol version appends rows. Do not delete or rewrite old rows. Mark a superseded row as "Superseded by #N" instead.
 
 - Human-authored base specification: [`protocol--FULL-HUMAN-v0.1.1.md`](protocol--FULL-HUMAN-v0.1.1.md). The agent does not edit this file.
-- Current protocol version: [`Protocol-for-LLM-Feed-v0.1.2.md`](Protocol-for-LLM-Feed-v0.1.2.md).
+- Current protocol version: [`Protocol-for-LLM-Feed-v0.1.3.md`](Protocol-for-LLM-Feed-v0.1.3.md). Previous: [`v0.1.2`](Protocol-for-LLM-Feed-v0.1.2.md).
 
 ## Status categories
 
@@ -36,6 +36,20 @@ All decisions below were made in a structured dialogue on 2026-12-14 and 2026-12
 - **Decision 4.** The options were compared against the LLM-Wiki method of JoonAn30 (gist `joonan30/cbce305684d079dbe9a3fbaefe4e3959`). That gist states that "tables that are images" are invisible to text search, and that table columns can be reordered or merged. With decision 4, a table's numbers are not searchable as text. Only its caption is. The user accepted this trade-off for this version.
 - **Decision 9.** Agent interpretation: Keywords also go at the end of 02. Whether the 01 JSON also keeps a `keywords` field is open (O-3).
 
+## Corrections
+
+A correction fixes an author error in the protocol text, so that the text agrees with the decisions above. A correction is not a decision. It adds no new design choice. The user asked for corrections C1–C5 on 2026-12-15.
+
+| # | Date | Source | Error in the earlier version | Correction | Version |
+|---|---|---|---|---|---|
+| C1 | 2026-12-15 | AGY review, K1 | The v0.1.2 mini-example filled `"language": "en"`, but the 01 rule forbids inferred values. | The mini-example sets `"language": null`. | v0.1.3 |
+| C2 | 2026-12-15 | AGY review, K2 | The rule asked for the printed label, but the example heading was `### Figure 1` while the caption printed `Fig. 1`. | The heading uses the label exactly as the caption prints it. The example heading is `### Fig. 1`. | v0.1.3 |
+| C3 | 2026-12-15 | AGY review, K3 | Section 03 said that generated descriptions are not part of the version, and then gave a rule for generated text. | Generated descriptions must not be added. The second sentence is removed. | v0.1.3 |
+| C4 | 2026-12-15 | AGY review, K4 | Sections 05, 06, and 07 applied the `###` original-heading rule, although O-4 was open. | The rule stays, so the protocol remains executable, but it is marked as provisional until O-4 is decided. | v0.1.3 |
+| C5 | 2026-12-15 | AGY review, K5 | The mini-example gave different keywords in 01 (`["example"]`) and 02 (`example; placeholder`). | Both give the same keywords. O-3 stays open. | v0.1.3 |
+
+Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/README.md).
+
 ## Open items
 
 ### Output structure
@@ -45,7 +59,7 @@ All decisions below were made in a structured dialogue on 2026-12-14 and 2026-12
 | O-1 | Equation notation: LaTeX or verbatim text. |
 | O-2 | Footnotes in the Main Text: position and format. |
 | O-3 | Whether 01 Bibliographic Metadata also keeps a `keywords` field, which would duplicate decision 9. |
-| O-4 | Whether the original-heading rule of decision 8 extends to other fixed sections, for example "Concluding remarks" under 05. |
+| O-4 | Whether the original-heading rule of decision 8 extends to other fixed sections, for example "Concluding remarks" under 05. v0.1.3 applies it provisionally in 05, 06, and 07 (C4). |
 | O-5 | The final name of section 07 (now "Declarations"). |
 
 ### Method (not yet discussed)
