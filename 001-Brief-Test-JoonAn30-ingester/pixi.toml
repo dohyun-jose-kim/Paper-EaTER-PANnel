@@ -1,0 +1,23 @@
+[workspace]
+authors = ["Dohyun_Kim"]
+channels = ['conda-forge']
+name = "001-Brief-Test-JoonAn30-ingester"
+platforms = ['osx-arm64', 'osx-64', 'linux-64']
+version = "0.1.0"
+
+[target.unix.activation]
+scripts = ["scripts/activate_java.sh"]
+
+[tasks]
+check-env = "which python java pdfinfo pdftotext && java -version && pdftotext -v"
+test-all = "python scripts/run_step1_test.py --require-tier opendataloader-pdf"
+
+[dependencies]
+python = "3.12.*"
+openjdk = ">=17,<22"
+poppler = ">=26.12.0,<27"
+
+[pypi-dependencies]
+opendataloader-pdf = ">=2.6.0, <3"
+pypdf = ">=7.3.1, <8"
+pyyaml = ">=6.0.4, <7"
