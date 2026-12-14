@@ -1,0 +1,59 @@
+# Protocol decisions
+
+This file is the cumulative decision record for the LLM-feed protocol. Each protocol version appends rows. Do not delete or rewrite old rows. Mark a superseded row as "Superseded by #N" instead.
+
+- Human-authored base specification: [`protocol--FULL-HUMAN-v0.1.1.md`](protocol--FULL-HUMAN-v0.1.1.md). The agent does not edit this file.
+- Current protocol version: [`Protocol-for-LLM-Feed-v0.1.2.md`](Protocol-for-LLM-Feed-v0.1.2.md).
+
+## Status categories
+
+| Status | Meaning |
+|---|---|
+| Confirmed (user) | The user selected this option explicitly. |
+| Tentative | The user accepted the content. A detail, such as a name, may change. |
+| Open | Not decided. Listed under "Open items". |
+
+## Decision table
+
+All decisions below were made in a structured dialogue on 2026-12-14 and 2026-12-15. The agent presented the alternatives side by side with the same example data, and the user chose one. Each decision applies to the output structure, not to the method.
+
+| # | Date | Topic | Decision | Alternatives considered | Status | Version |
+|---|---|---|---|---|---|---|
+| 1 | 2026-12-15 | Syntax for semantic information on figures and tables (ID, page, bbox, panels) | A fenced `json` block under each figure or table heading. The body stays standard Markdown. This matches the JSON metadata rule (v0.1.1 §3.1). | HTML comments (`<!-- id=… -->`); Pandoc/MyST attributes (`{#id key=value}`, `:::` divs) | Confirmed (user) | v0.1.2 |
+| 2 | 2026-12-15 | Source location of Main Text paragraphs | None in this version. Page information exists only in the figure and table JSON blocks. Revisit with the verification UI (v0.1.1 §8). | Section-level page range in JSON; paragraph-level page and join markers | Confirmed (user), deferred | v0.1.2 |
+| 3 | 2026-12-15 | Heading levels | The paper title is the only `#`. Fixed sections are `##`. Original headings start at `###`, so four original levels fit (`###`–`######`). Figure and table entries in section 03 are `###`. | Fixed sections as `#`, with original headings from `##` and the title in metadata only | Confirmed (user) | v0.1.2 |
+| 4 | 2026-12-15 | Table representation | Image-first and caption-reliant. Each table keeps its original image link, the verbatim caption, its footnotes, and the JSON block. Cell-level conversion is not required. Values are read from the image when needed. | HTML table with rowspan/colspan plus image; GFM first, HTML when complex; flattened GFM with full header paths plus image | Confirmed (user, "for now") | v0.1.2 |
+| 5 | 2026-12-15 | In-text references (for example "Fig. 2a", "Table 1", "[12]") | Verbatim, with no links. Readers locate the target heading themselves. | Verbatim text with links added later by code; links written by the LLM | Confirmed (user) | v0.1.2 |
+| 6 | 2026-12-15 | Back matter and the number of top-level sections | Nine sections. Two are added to the seven in v0.1.1: 06 Resources (Data and Code availability, repositories, accession IDs) and 07 Declarations (Acknowledgements, Funding, Author contributions, Competing interests). Methods stays in 04. | All back matter in 05; resources in 05 with declarations in the 01 JSON; back matter left in 04 in original order | Confirmed (user). The name "Declarations" is tentative. | v0.1.2 |
+| 7 | 2026-12-15 | Figure panels | A label list only (`"panels": ["a", "b", "c"]`). Keep the whole figure image and the verbatim caption. No panel crops and no caption splitting. The caption carries the panel-to-description mapping. | Panel crops with bbox values; panel crops plus caption split per panel | Confirmed (user) | v0.1.2 |
+| 8 | 2026-12-15 | Abstract heading | The original heading is `###` under `## 02. Abstract`, for example `### Summary`. Structured-abstract parts are `####`. If the paper has no abstract heading, the text follows `##` directly. | The original heading recorded only in a JSON block | Confirmed (user) | v0.1.2 |
+| 9 | 2026-12-15 | Keywords, Glossary, Key points, and Box sidebars (v0.1.1 §3.2.1) | At the end of 02 Abstract, after the abstract text. Each item keeps its original heading as `###`. | Keywords in 01 and the rest in 02; Box items in 03 as display items; original positions in 04 | Confirmed (user) | v0.1.2 |
+| 10 | 2026-12-15 | Reference entry format | One verbatim entry per line, with the original label (`1.`, `[12]`, or author-year). The label is the ID. No field parsing. | Verbatim entry plus a JSON block per entry | Confirmed (user) | v0.1.2 |
+| 11 | 2026-12-15 | Separate supplementary PDFs | Listed only, by file name, in 09. Not converted in this version. Supplementary content inside the main PDF is converted under 09. | Merged into the main Markdown under 09; converted into a separate Markdown file | Confirmed (user) | v0.1.2 |
+
+## Notes on individual decisions
+
+- **Decision 4.** The options were compared against the LLM-Wiki method of JoonAn30 (gist `joonan30/cbce305684d079dbe9a3fbaefe4e3959`). That gist states that "tables that are images" are invisible to text search, and that table columns can be reordered or merged. With decision 4, a table's numbers are not searchable as text. Only its caption is. The user accepted this trade-off for this version.
+- **Decision 9.** Agent interpretation: Keywords also go at the end of 02. Whether the 01 JSON also keeps a `keywords` field is open (O-3).
+
+## Open items
+
+### Output structure
+
+| ID | Item |
+|---|---|
+| O-1 | Equation notation: LaTeX or verbatim text. |
+| O-2 | Footnotes in the Main Text: position and format. |
+| O-3 | Whether 01 Bibliographic Metadata also keeps a `keywords` field, which would duplicate decision 9. |
+| O-4 | Whether the original-heading rule of decision 8 extends to other fixed sections, for example "Concluding remarks" under 05. |
+| O-5 | The final name of section 07 (now "Declarations"). |
+
+### Method (not yet discussed)
+
+| ID | Item |
+|---|---|
+| M-1 | Execution mode: end-to-end LLM conversion first, or the three-stage hybrid of v0.1.1 §5. |
+| M-2 | Arm definitions and enforcement per CLI (Claude Code, Codex, Antigravity). `codex exec` attaches images only, not PDFs. The PDF input path of `agy` is unknown. |
+| M-3 | Who produces figure image files when the model cannot write image bytes (native-only arm). |
+| M-4 | The prompt. |
+| M-5 | Pilot paper and evaluation method. |
