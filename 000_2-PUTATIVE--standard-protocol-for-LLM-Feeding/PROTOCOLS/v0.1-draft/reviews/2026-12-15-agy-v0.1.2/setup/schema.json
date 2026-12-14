@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["overall_assessment", "findings"],
+  "properties": {
+    "overall_assessment": {"type": "string", "description": "3-6 sentences on the protocol's fitness as an instruction set for an LLM."},
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "perspective", "type", "severity", "location", "rule_ref", "evidence", "problem", "proposed_fix"],
+        "properties": {
+          "id": {"type": "string", "description": "F01, F02, ..."},
+          "perspective": {"type": "string", "enum": ["consistency", "executability", "coverage"]},
+          "type": {"type": "string", "enum": ["ambiguity", "contradiction", "gap", "unimplementable", "other"]},
+          "severity": {"type": "string", "enum": ["high", "medium", "low"]},
+          "location": {"type": "string", "description": "File name and section heading."},
+          "rule_ref": {"type": "string", "description": "Rule or decision ID cited in the documents (e.g. D4), or 'none'."},
+          "evidence": {"type": "string", "description": "Verbatim quote from the provided documents, at most 40 words. Empty only for coverage gaps where no text exists."},
+          "problem": {"type": "string"},
+          "proposed_fix": {"type": "string", "description": "Concrete wording or rule change. Do not decide for the author; offer the minimal fix."}
+        }
+      }
+    }
+  }
+}
