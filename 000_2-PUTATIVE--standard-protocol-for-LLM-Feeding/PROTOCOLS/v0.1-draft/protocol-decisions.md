@@ -3,7 +3,7 @@
 This file is the cumulative decision record for the LLM-feed protocol. Each protocol version appends rows. Do not delete or rewrite old rows. Mark a superseded row as "Superseded by #N" instead.
 
 - Human-authored base specification: [`protocol--FULL-HUMAN-v0.1.1.md`](protocol--FULL-HUMAN-v0.1.1.md). The agent does not edit this file.
-- Current protocol version: [`Protocol-for-LLM-Feed-v0.1.3.md`](Protocol-for-LLM-Feed-v0.1.3.md). Previous: [`v0.1.2`](Protocol-for-LLM-Feed-v0.1.2.md).
+- Current protocol version: [`Protocol-for-LLM-Feed-v0.1.4.md`](Protocol-for-LLM-Feed-v0.1.4.md). Previous: [`v0.1.3`](Protocol-for-LLM-Feed-v0.1.3.md), [`v0.1.2`](Protocol-for-LLM-Feed-v0.1.2.md).
 
 ## Status categories
 
@@ -36,9 +36,9 @@ All decisions below were made in a structured dialogue on 2026-12-14 and 2026-12
 - **Decision 4.** The options were compared against the LLM-Wiki method of JoonAn30 (gist `joonan30/cbce305684d079dbe9a3fbaefe4e3959`). That gist states that "tables that are images" are invisible to text search, and that table columns can be reordered or merged. With decision 4, a table's numbers are not searchable as text. Only its caption is. The user accepted this trade-off for this version.
 - **Decision 9.** Agent interpretation: Keywords also go at the end of 02. Whether the 01 JSON also keeps a `keywords` field is open (O-3).
 
-## Corrections
+## Corrections and clarifications
 
-A correction fixes an author error in the protocol text, so that the text agrees with the decisions above. A correction is not a decision. It adds no new design choice. The user asked for corrections C1–C5 on 2026-12-15.
+A correction fixes an author error in the protocol text, so that the text agrees with the decisions above. A clarification states in the text a consequence that already follows from a decision or from v0.1.1. Neither is a decision. Neither adds a new design choice. The user asked for C1–C5 on 2026-12-15, and for C6–C10 ("clear items only") on the same day.
 
 | # | Date | Source | Error in the earlier version | Correction | Version |
 |---|---|---|---|---|---|
@@ -47,6 +47,11 @@ A correction fixes an author error in the protocol text, so that the text agrees
 | C3 | 2026-12-15 | AGY review, K3 | Section 03 said that generated descriptions are not part of the version, and then gave a rule for generated text. | Generated descriptions must not be added. The second sentence is removed. | v0.1.3 |
 | C4 | 2026-12-15 | AGY review, K4 | Sections 05, 06, and 07 applied the `###` original-heading rule, although O-4 was open. | The rule stays, so the protocol remains executable, but it is marked as provisional until O-4 is decided. | v0.1.3 |
 | C5 | 2026-12-15 | AGY review, K5 | The mini-example gave different keywords in 01 (`["example"]`) and 02 (`example; placeholder`). | Both give the same keywords. O-3 stays open. | v0.1.3 |
+| C6 | 2026-12-15 | AGY review, K8 | The 04 rule "keep the original section order" did not name the exception of D9. | The 04 rule names it: Box sidebars and Glossary items move to 02. D9 is unchanged. | v0.1.4 |
+| C7 | 2026-12-15 | AGY review, K9 | The text did not say where Methods goes when the paper prints it after the References. | Methods is still the last part of 04 (D6). | v0.1.4 |
+| C8 | 2026-12-15 | AGY review, K10 | The text named the deferral of "Source Traceability" (D2) but not the deferrals that D7 and D5 make. | The subfigure part of "Object Integrity" (D7) and the linking part of "Referential Integrity" (D5) are named as deferred. | v0.1.4 |
+| C9 | 2026-12-15 | AGY review, E11 | A combined heading such as "Discussion and Conclusions" had no stated placement. | It stays in 04, because v0.1.1 §3.5.2 takes only a conclusion outside the Discussion. | v0.1.4 |
+| C10 | 2026-12-15 | AGY review, E9 | Reference entries on consecutive lines render as one Markdown paragraph, which breaks "one entry per line" (D10). | Entries are separated by one blank line. No characters are added to an entry. | v0.1.4 |
 
 Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/README.md).
 

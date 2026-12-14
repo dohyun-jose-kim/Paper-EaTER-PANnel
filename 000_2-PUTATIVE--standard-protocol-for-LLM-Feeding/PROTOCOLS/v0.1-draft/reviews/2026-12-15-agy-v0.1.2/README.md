@@ -7,7 +7,11 @@ Target: [`Protocol-for-LLM-Feed-v0.1.2.md`](../../Protocol-for-LLM-Feed-v0.1.2.m
 
 These findings are review input, not decisions. Each one still needs a user decision before it changes the protocol. Accepted changes go into [`protocol-decisions.md`](../../protocol-decisions.md) with the source "AGY review 2026-12-15". The agent made the triage below, and the user has not checked it.
 
-Follow-up: K1–K5 are corrected in [`Protocol-for-LLM-Feed-v0.1.3.md`](../../Protocol-for-LLM-Feed-v0.1.3.md), as corrections C1–C5 in the decision record. The other clusters are not yet addressed.
+Follow-up:
+
+- K1–K5 are corrected in [`Protocol-for-LLM-Feed-v0.1.3.md`](../../Protocol-for-LLM-Feed-v0.1.3.md) (C1–C5 in the decision record).
+- K8, K9, K10, E11, and E9 are clarified in [`Protocol-for-LLM-Feed-v0.1.4.md`](../../Protocol-for-LLM-Feed-v0.1.4.md) (C6–C10).
+- The other clusters are not yet addressed. Most of them need a user decision.
 
 ## Purpose
 
