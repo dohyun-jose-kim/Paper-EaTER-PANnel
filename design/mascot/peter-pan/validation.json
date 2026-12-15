@@ -1,0 +1,14 @@
+{
+  "svg_paths": 125,
+  "svg_image_elements": 0,
+  "svg_external_references": 0,
+  "pdf_image_objects": 0,
+  "pdf_pages": 1,
+  "png_size": [
+    1536,
+    1024
+  ],
+  "source_hash_verified": true,
+  "method": "automatic color tracing; not semantic hand-drawn layers",
+  "visual_review": "Full-page PDF render inspected; face, papers, flight pose and margins preserved. Soft alpha glow removed and colors simplified."
+}
