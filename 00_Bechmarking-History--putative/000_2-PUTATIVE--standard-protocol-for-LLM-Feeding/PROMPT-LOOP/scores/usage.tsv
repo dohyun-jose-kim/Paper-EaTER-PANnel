@@ -1,0 +1,156 @@
+2026-12-15T01:50:01	p002-dev-start	Gemini Models	Weekly Limit Remaining	37%
+2026-12-15T01:50:01	p002-dev-start	Gemini Models	Five Hour Limit Remaining	88%
+2026-12-15T01:50:01	p002-dev-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T01:50:01	p002-dev-start	Claude and GPT models	Five Hour Limit Remaining	0%
+2026-12-15T01:56:08	p002-dev-r1-start	Gemini Models	Weekly Limit Remaining	36%
+2026-12-15T01:56:08	p002-dev-r1-start	Gemini Models	Five Hour Limit Remaining	83%
+2026-12-15T01:56:08	p002-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T01:56:08	p002-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	0%
+2026-12-15T01:57:38	calib-start	Gemini Models	Weekly Limit Remaining	37%
+2026-12-15T01:57:38	calib-start	Gemini Models	Five Hour Limit Remaining	83%
+2026-12-15T01:57:38	calib-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T01:57:38	calib-start	Claude and GPT models	Five Hour Limit Remaining	0%
+2026-12-15T02:07:57	calib-end	Gemini Models	Weekly Limit Remaining	24%
+2026-12-15T02:07:57	calib-end	Gemini Models	Five Hour Limit Remaining	29%
+2026-12-15T02:07:57	calib-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T02:07:57	calib-end	Claude and GPT models	Five Hour Limit Remaining	0%
+2026-12-15T02:09:31	p002-dev-r1-start	Gemini Models	Weekly Limit Remaining	24%
+2026-12-15T02:09:31	p002-dev-r1-start	Gemini Models	Five Hour Limit Remaining	29%
+2026-12-15T02:09:31	p002-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T02:09:31	p002-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	0%
+2026-12-15T06:22:45	p002-dev-r1-end	Gemini Models	Weekly Limit Remaining	5%
+2026-12-15T06:22:45	p002-dev-r1-end	Gemini Models	Five Hour Limit Remaining	45%
+2026-12-15T06:22:45	p002-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T06:22:45	p002-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	0%
+2026-12-15T10:44:25	p003-dev-r1-start	Gemini Models	Weekly Limit Remaining	6%
+2026-12-15T10:44:25	p003-dev-r1-start	Gemini Models	Five Hour Limit Remaining	45%
+2026-12-15T10:44:25	p003-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T10:44:25	p003-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T10:45:37	p003-agy-override-start	Gemini Models	Weekly Limit Remaining	6%
+2026-12-15T10:45:37	p003-agy-override-start	Gemini Models	Five Hour Limit Remaining	45%
+2026-12-15T10:45:37	p003-agy-override-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T10:45:37	p003-agy-override-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T10:49:50	p003-dev-r1-start	Gemini Models	Weekly Limit Remaining	4%
+2026-12-15T10:49:50	p003-dev-r1-start	Gemini Models	Five Hour Limit Remaining	95%
+2026-12-15T10:49:50	p003-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T10:49:50	p003-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T10:50:41	p003-dev-r1-end	Gemini Models	Weekly Limit Remaining	4%
+2026-12-15T10:50:41	p003-dev-r1-end	Gemini Models	Five Hour Limit Remaining	95%
+2026-12-15T10:50:41	p003-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T10:50:41	p003-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T10:50:45	p003-agy-override-end	Gemini Models	Weekly Limit Remaining	4%
+2026-12-15T10:50:45	p003-agy-override-end	Gemini Models	Five Hour Limit Remaining	95%
+2026-12-15T10:50:45	p003-agy-override-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T10:50:45	p003-agy-override-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T10:51:31	p003-dev-r1-end	Gemini Models	Weekly Limit Remaining	4%
+2026-12-15T10:51:31	p003-dev-r1-end	Gemini Models	Five Hour Limit Remaining	95%
+2026-12-15T10:51:31	p003-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T10:51:31	p003-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T10:51:38	p003-end	Gemini Models	Weekly Limit Remaining	4%
+2026-12-15T10:51:38	p003-end	Gemini Models	Five Hour Limit Remaining	95%
+2026-12-15T10:51:38	p003-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T10:51:38	p003-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:29:10	p004-override-start	Gemini Models	Weekly Limit Remaining	4%
+2026-12-15T11:29:10	p004-override-start	Gemini Models	Five Hour Limit Remaining	95%
+2026-12-15T11:29:10	p004-override-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:29:10	p004-override-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:35:42	p004-dev-r1-start	Gemini Models	Weekly Limit Remaining	2%
+2026-12-15T11:35:42	p004-dev-r1-start	Gemini Models	Five Hour Limit Remaining	89%
+2026-12-15T11:35:42	p004-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:35:42	p004-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:37:14	p004-dev-r1-end	Gemini Models	Weekly Limit Remaining	2%
+2026-12-15T11:37:14	p004-dev-r1-end	Gemini Models	Five Hour Limit Remaining	89%
+2026-12-15T11:37:14	p004-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:37:14	p004-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:37:17	p004-override-end	Gemini Models	Weekly Limit Remaining	2%
+2026-12-15T11:37:17	p004-override-end	Gemini Models	Five Hour Limit Remaining	89%
+2026-12-15T11:37:17	p004-override-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:37:17	p004-override-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:44:01	stage1-start	Gemini Models	Weekly Limit Remaining	2%
+2026-12-15T11:44:01	stage1-start	Gemini Models	Five Hour Limit Remaining	89%
+2026-12-15T11:44:01	stage1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:44:01	stage1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:50:36	p004-dev-r2-start	Gemini Models	Weekly Limit Remaining	1%
+2026-12-15T11:50:36	p004-dev-r2-start	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T11:50:36	p004-dev-r2-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:50:36	p004-dev-r2-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:51:23	p004-dev-r2-end	Gemini Models	Weekly Limit Remaining	1%
+2026-12-15T11:51:23	p004-dev-r2-end	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T11:51:23	p004-dev-r2-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:51:23	p004-dev-r2-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:51:26	p005-dev-r1-start	Gemini Models	Weekly Limit Remaining	1%
+2026-12-15T11:51:26	p005-dev-r1-start	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T11:51:26	p005-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:51:26	p005-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:52:24	p005-dev-r1-end	Gemini Models	Weekly Limit Remaining	1%
+2026-12-15T11:52:24	p005-dev-r1-end	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T11:52:24	p005-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:52:24	p005-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T11:52:28	stage1-workers-judged	Gemini Models	Weekly Limit Remaining	1%
+2026-12-15T11:52:28	stage1-workers-judged	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T11:52:28	stage1-workers-judged	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T11:52:28	stage1-workers-judged	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T13:09:01	stage2-start	Gemini Models	Weekly Limit Remaining	2%
+2026-12-15T13:09:01	stage2-start	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T13:09:01	stage2-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T13:09:01	stage2-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T13:26:29	p004-holdout-r1-start	Gemini Models	Weekly Limit Remaining	0%
+2026-12-15T13:26:29	p004-holdout-r1-start	Gemini Models	Five Hour Limit Remaining	disabled
+2026-12-15T13:26:29	p004-holdout-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T13:26:29	p004-holdout-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T13:31:32	p004-holdout-r1-end	Gemini Models	Weekly Limit Remaining	0%
+2026-12-15T13:31:32	p004-holdout-r1-end	Gemini Models	Five Hour Limit Remaining	disabled
+2026-12-15T13:31:32	p004-holdout-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T13:31:32	p004-holdout-r1-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T14:23:33	p007-dev-r1-start	Gemini Models	Weekly Limit Remaining	100%
+2026-12-15T14:23:33	p007-dev-r1-start	Gemini Models	Five Hour Limit Remaining	79%
+2026-12-15T14:23:33	p007-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T14:23:33	p007-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T14:31:59	p007-dev-r1-end	Gemini Models	Weekly Limit Remaining	98%
+2026-12-15T14:31:59	p007-dev-r1-end	Gemini Models	Five Hour Limit Remaining	72%
+2026-12-15T14:31:59	p007-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T14:31:59	p007-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T14:32:02	p007-dev-r2-start	Gemini Models	Weekly Limit Remaining	98%
+2026-12-15T14:32:02	p007-dev-r2-start	Gemini Models	Five Hour Limit Remaining	72%
+2026-12-15T14:32:02	p007-dev-r2-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T14:32:02	p007-dev-r2-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T14:40:23	p007-dev-r2-end	Gemini Models	Weekly Limit Remaining	96%
+2026-12-15T14:40:23	p007-dev-r2-end	Gemini Models	Five Hour Limit Remaining	67%
+2026-12-15T14:40:23	p007-dev-r2-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T14:40:23	p007-dev-r2-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T14:59:42	p007-stage123-end	Gemini Models	Weekly Limit Remaining	93%
+2026-12-15T14:59:42	p007-stage123-end	Gemini Models	Five Hour Limit Remaining	54%
+2026-12-15T14:59:42	p007-stage123-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T14:59:42	p007-stage123-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T15:02:59	p007-holdout2-r1-start	Gemini Models	Weekly Limit Remaining	93%
+2026-12-15T15:02:59	p007-holdout2-r1-start	Gemini Models	Five Hour Limit Remaining	54%
+2026-12-15T15:02:59	p007-holdout2-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T15:02:59	p007-holdout2-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T15:12:52	p007-holdout2-r1-end	Gemini Models	Weekly Limit Remaining	93%
+2026-12-15T15:12:52	p007-holdout2-r1-end	Gemini Models	Five Hour Limit Remaining	54%
+2026-12-15T15:12:52	p007-holdout2-r1-end	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T15:12:52	p007-holdout2-r1-end	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T16:25:01	p008-dev-r1-start	Gemini Models	Weekly Limit Remaining	94%
+2026-12-15T16:25:01	p008-dev-r1-start	Gemini Models	Five Hour Limit Remaining	100%
+2026-12-15T16:25:01	p008-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	25%
+2026-12-15T16:25:01	p008-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	100%
+2026-12-15T16:34:40	p008-dev-r1-end	Gemini Models	Weekly Limit Remaining	89%
+2026-12-15T16:34:40	p008-dev-r1-end	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T16:34:40	p008-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	14%
+2026-12-15T16:34:40	p008-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	77%
+2026-12-15T16:34:53	p008-dev-r1-start	Gemini Models	Weekly Limit Remaining	89%
+2026-12-15T16:34:53	p008-dev-r1-start	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T16:34:53	p008-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	14%
+2026-12-15T16:34:53	p008-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	77%
+2026-12-15T16:39:57	p008-dev-r1-end	Gemini Models	Weekly Limit Remaining	89%
+2026-12-15T16:39:57	p008-dev-r1-end	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T16:39:57	p008-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	14%
+2026-12-15T16:39:57	p008-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	77%
+2026-12-15T17:18:29	p009-dev-r1-start	Gemini Models	Weekly Limit Remaining	89%
+2026-12-15T17:18:29	p009-dev-r1-start	Gemini Models	Five Hour Limit Remaining	84%
+2026-12-15T17:18:29	p009-dev-r1-start	Claude and GPT models	Weekly Limit Remaining	14%
+2026-12-15T17:18:29	p009-dev-r1-start	Claude and GPT models	Five Hour Limit Remaining	77%
+2026-12-15T17:32:28	p009-dev-r1-end	Gemini Models	Weekly Limit Remaining	83%
+2026-12-15T17:32:28	p009-dev-r1-end	Gemini Models	Five Hour Limit Remaining	66%
+2026-12-15T17:32:28	p009-dev-r1-end	Claude and GPT models	Weekly Limit Remaining	14%
+2026-12-15T17:32:28	p009-dev-r1-end	Claude and GPT models	Five Hour Limit Remaining	77%

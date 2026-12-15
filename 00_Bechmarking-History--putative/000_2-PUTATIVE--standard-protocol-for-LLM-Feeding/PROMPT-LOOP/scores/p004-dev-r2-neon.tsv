@@ -1,0 +1,3 @@
+track	paper	gate	R	P	crit_verified	crit_unverified	minor	alarm
+codex	natcomm12	ok	0.867	0.94	JUDGE-FAIL			
+codex	natgen-review14	ok	0.913	0.965	JUDGE-FAIL			

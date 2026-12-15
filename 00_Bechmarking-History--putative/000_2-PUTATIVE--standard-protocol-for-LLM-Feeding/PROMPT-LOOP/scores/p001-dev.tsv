@@ -1,0 +1,5 @@
+track	paper	gate	R	P	crit_verified	crit_unverified	minor	alarm
+codex	natcomm12	empty:09	0.866	0.94	0	0	2	
+codex	natgen-review14	ok	0.914	0.965	0	0	3	
+agy	natcomm12	ok	0.866	0.941	1	0	1	
+agy	natgen-review14	ok	0.913	0.967	1	0	3	
