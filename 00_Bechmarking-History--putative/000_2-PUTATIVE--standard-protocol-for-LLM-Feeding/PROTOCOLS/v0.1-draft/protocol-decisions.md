@@ -73,6 +73,7 @@ Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/
 | O-3 | Whether 01 Bibliographic Metadata also keeps a `keywords` field, which would duplicate decision 9. |
 | O-4 | Whether the original-heading rule of decision 8 extends to other fixed sections, for example "Concluding remarks" under 05. v0.1.3 applies it provisionally in 05, 06, and 07 (C4). |
 | O-5 | The final name of section 07 (now "Declarations"). |
+| O-6 | The form of the final output: one Markdown file only, or a Markdown file with a `figures/` folder. Markdown only loses table values unless decision 4 changes. Examples: [`OUTPUT-FORMAT/`](../../OUTPUT-FORMAT/README.md). |
 
 ### Method (not yet discussed)
 
