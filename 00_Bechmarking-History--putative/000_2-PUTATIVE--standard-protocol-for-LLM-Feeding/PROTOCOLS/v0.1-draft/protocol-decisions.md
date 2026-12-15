@@ -3,7 +3,7 @@
 This file is the cumulative decision record for the LLM-feed protocol. Each protocol version appends rows. Do not delete or rewrite old rows. Mark a superseded row as "Superseded by #N" instead.
 
 - Human-authored base specification: [`protocol--FULL-HUMAN-v0.1.1.md`](protocol--FULL-HUMAN-v0.1.1.md). The agent does not edit this file.
-- Current protocol version: [`Protocol-for-LLM-Feed-v0.1.4.md`](Protocol-for-LLM-Feed-v0.1.4.md). Previous: [`v0.1.3`](Protocol-for-LLM-Feed-v0.1.3.md), [`v0.1.2`](Protocol-for-LLM-Feed-v0.1.2.md).
+- Current protocol version: [`Protocol-for-LLM-Feed-v0.1.5.md`](Protocol-for-LLM-Feed-v0.1.5.md). Previous: [`v0.1.4`](Protocol-for-LLM-Feed-v0.1.4.md), [`v0.1.3`](Protocol-for-LLM-Feed-v0.1.3.md), [`v0.1.2`](Protocol-for-LLM-Feed-v0.1.2.md).
 
 ## Status categories
 
@@ -11,6 +11,8 @@ This file is the cumulative decision record for the LLM-feed protocol. Each prot
 |---|---|
 | Confirmed (user) | The user selected this option explicitly. |
 | Tentative | The user accepted the content. A detail, such as a name, may change. |
+| LLM-Confirmed | A scoped engineering selection by the agent that applies an existing decision. Not a user decision and not experimentally verified. |
+| LLM-Proposed | Proposed by the agent. Not accepted. |
 | Open | Not decided. Listed under "Open items". |
 
 ## Decision table
@@ -30,6 +32,9 @@ All decisions below were made in a structured dialogue on 2026-12-14 and 2026-12
 | 9 | 2026-12-15 | Keywords, Glossary, Key points, and Box sidebars (v0.1.1 §3.2.1) | At the end of 02 Abstract, after the abstract text. Each item keeps its original heading as `###`. | Keywords in 01 and the rest in 02; Box items in 03 as display items; original positions in 04 | Confirmed (user) | v0.1.2 |
 | 10 | 2026-12-15 | Reference entry format | One verbatim entry per line, with the original label (`1.`, `[12]`, or author-year). The label is the ID. No field parsing. | Verbatim entry plus a JSON block per entry | Confirmed (user) | v0.1.2 |
 | 11 | 2026-12-15 | Separate supplementary PDFs | Listed only, by file name, in 09. Not converted in this version. Supplementary content inside the main PDF is converted under 09. | Merged into the main Markdown under 09; converted into a separate Markdown file | Confirmed (user) | v0.1.2 |
+| 12 | 2026-12-15 | Scope of 06 Resources (prompt loop P-2) | Only the paper's own availability statements, verbatim. No URLs or identifiers from 08 References or other sections. Placeholder `_No resources section in the source._` when there is no statement. | v0.1.4 wording "printed links or identifiers", which two judges read in opposite ways (copy reference URLs into 06; or not) | Confirmed (user) | v0.1.5 |
+| 13 | 2026-12-15 | 09 for a separate supplementary file with no printed name (prompt loop P-3; refines 11) | One line `Separate supplementary file (not converted in this version): <printed URL or DOI>`. The original statement stays in its block (for example 07); the line is a pointer, not a duplicate. Fallback when neither URL nor DOI is printed: `not named in the source` (LLM-Proposed). | 09 empty; 09 holds the statement and 07 drops it | Confirmed (user); fallback LLM-Proposed | v0.1.5 |
+| 14 | 2026-12-15 | Corresponding-author e-mail (prompt loop P-5) | Kept in `corresponding_authors` after the name, verbatim: `"B. Author (b.author@example.org)"`. Name only when no address is printed. | Not kept (the address is dropped) | Confirmed (user) | v0.1.5 |
 
 ## Notes on individual decisions
 
@@ -52,8 +57,10 @@ A correction fixes an author error in the protocol text, so that the text agrees
 | C8 | 2026-12-15 | AGY review, K10 | The text named the deferral of "Source Traceability" (D2) but not the deferrals that D7 and D5 make. | The subfigure part of "Object Integrity" (D7) and the linking part of "Referential Integrity" (D5) are named as deferred. | v0.1.4 |
 | C9 | 2026-12-15 | AGY review, E11 | A combined heading such as "Discussion and Conclusions" had no stated placement. | It stays in 04, because v0.1.1 §3.5.2 takes only a conclusion outside the Discussion. | v0.1.4 |
 | C10 | 2026-12-15 | AGY review, E9 | Reference entries on consecutive lines render as one Markdown paragraph, which breaks "one entry per line" (D10). | Entries are separated by one blank line. No characters are added to an entry. | v0.1.4 |
+| C11 | 2026-12-15 | Prompt loop, P-1 (LLM-Confirmed) | The text did not say where a conclusion printed as a subsection inside Results goes. Workers moved it to 05. | It stays in 04 at its original position and level. This applies C9 ("outside the Discussion"). | v0.1.5 |
+| C12 | 2026-12-15 | Prompt loop, P-4 (LLM-Confirmed) | "No other characters" in 08 did not name Markdown emphasis or escape backslashes. Workers added both. | Both are named as added characters. This applies D10. | v0.1.5 |
 
-Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/README.md).
+Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/README.md). Prompt-loop record: `../../PROMPT-LOOP/protocol-clarifications.md` and `../../PROMPT-LOOP/REPORT.md` (C11, C12, D12–D14).
 
 ## Open items
 
