@@ -256,7 +256,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run Step 1 PDF ingestion end-to-end testbed.")
     parser.add_argument(
         "--inbox",
-        default=os.environ.get("INBOX") or str((BASE_DIR / ".." / "testdata" / "local" / "inbox").resolve()),
+        default=os.environ.get("INBOX") or str((BASE_DIR / ".." / ".." / "testdata" / "local" / "inbox").resolve()),
         help="Read-only inbox directory containing exemplary PDFs (or set INBOX env var)",
     )
     parser.add_argument("--files", nargs="*", default=None, help="Optional subset of PDF basenames to process")

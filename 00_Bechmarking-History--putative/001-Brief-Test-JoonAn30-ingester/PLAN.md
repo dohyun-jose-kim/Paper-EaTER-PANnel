@@ -128,7 +128,7 @@ scripts = ["scripts/activate_java.sh"]
 
 [tasks]
 check-env = "which python java pdfinfo pdftotext && java -version && pdftotext -v"
-test-all = "python scripts/run_step1_test.py --inbox \"${INBOX:-../testdata/local/inbox}\""
+test-all = "python scripts/run_step1_test.py --inbox \"${INBOX:-../../testdata/local/inbox}\""
 ```
 
 ---
@@ -247,7 +247,7 @@ Orchestrates Step 1 end-to-end with strict invariant enforcement:
 **CLI Interface**:
 ```bash
 pixi run python scripts/run_step1_test.py \
-  --inbox "../testdata/local/inbox" \
+  --inbox "../../testdata/local/inbox" \
   [--files gkag1174.pdf ...] \
   [--out-dir out] \
   [--default-range 1-25] \
@@ -313,14 +313,14 @@ All verification runs execute inside `001-Brief-Test-JoonAn30-ingester/`:
 
 | Test ID | Command / Action | Pass Criterion |
 |---|---|---|
-| **V0. Inbox Pre-Run Snapshot** | Capture `{filename, size, mtime, sha256}` listing of `../testdata/local/inbox/` before any test run | Baseline recorded for V7 exact diff. |
+| **V0. Inbox Pre-Run Snapshot** | Capture `{filename, size, mtime, sha256}` listing of `../../testdata/local/inbox/` before any test run | Baseline recorded for V7 exact diff. |
 | **V1. Self-Contained Runtime & Tier-1 Smoke Test** | `pixi run check-env` + 1-page `opendataloader-pdf` smoke run on `gkag1174.pdf` into `out/verify/smoke/` | `python`, `java` (`.../lib/jvm/bin/java`), `pdfinfo`, `pdftotext` all resolve strictly under `.pixi/envs/default/`; Tier-1 smoke succeeds with `opendataloader-pdf-2.6.0` and zero stray files in `papers/` or `inbox/`. |
 | **V2. Dependency Lock Check** | `ls -la pixi.toml pixi.lock requirements.txt` | All three exist inside `001-Brief-Test-JoonAn30-ingester/`; `requirements.txt` contains `opendataloader-pdf==2.6.0`, `pypdf==7.3.1`, `PyYAML==6.0.4`. |
-| **V3. Full 7-PDF Canonical Step 1 Run** | `pixi run python scripts/run_step1_test.py --inbox ../testdata/local/inbox --require-tier opendataloader-pdf` | Exit `0`; all 7 PDFs copied to `papers/` (0 symlinks, SHA-256 identical to `inbox`), **all 7 extracted by `opendataloader-pdf-2.6.0`** (`complete: true`, `truncated: false`), bounded cleaning + audit JSON + provenance YAML + `out/test_report.md` generated. |
+| **V3. Full 7-PDF Canonical Step 1 Run** | `pixi run python scripts/run_step1_test.py --inbox ../../testdata/local/inbox --require-tier opendataloader-pdf` | Exit `0`; all 7 PDFs copied to `papers/` (0 symlinks, SHA-256 identical to `inbox`), **all 7 extracted by `opendataloader-pdf-2.6.0`** (`complete: true`, `truncated: false`), bounded cleaning + audit JSON + provenance YAML + `out/test_report.md` generated. |
 | **V4. Isolated 3-Tier Fallback Verification** | Run `extract_pdf_text.sh papers/gkag1174.pdf 1-2 400000` with `FORCE_FAIL_EXTRACTORS=opendataloader-pdf` and `FORCE_FAIL_EXTRACTORS=opendataloader-pdf,pypdf` writing metadata/outputs strictly into `out/verify/fallback_*` | First produces `text_extractor == "pypdf-7.3.1"`; second produces `text_extractor == "pdftotext-26.12.*"`; both exit `0` with non-empty UTF-8 text; canonical `out/gkag1174/` and `logs/` untouched. |
 | **V5. Isolated Truncation & Range-Widening Probe** | Run `run_step1_test.py --files cr4c00567.pdf --out-dir out/verify/trunc_10k --no-widen --char-cap 10000 --allow-partial --no-copy` and `... --out-dir out/verify/partial_25p --no-widen --char-cap 400000 --allow-partial --no-copy` | `trunc_10k` emits truncation warning + `truncated: true, complete: false`; `partial_25p` emits partial-coverage warning (`25 of 118`) + `complete: false`; without `--allow-partial`, exits non-zero; canonical `out/cr4c00567/` untouched. |
-| **V6. Canonical Re-Extraction Daily Log Check** | Re-run `pixi run python scripts/run_step1_test.py --inbox ../testdata/local/inbox --files gkag1174.pdf --no-copy --require-tier opendataloader-pdf` | `out/gkag1174/provenance.yaml` updated; `logs/2026-12-14.md` created with re-extraction entry (old/new extractor, range, SHA-256); `out/gkag1174/cleaned.txt` contains zero log text. |
-| **V7. Strict Boundary & Inbox Immutability Audit** | `git status --short` from repo root + exact diff of post-run `../testdata/local/inbox/` listing (names, sizes, mtimes, SHA-256) against V0 snapshot + verify `.tmp/` cleaned | Zero modifications outside `001-Brief-Test-JoonAn30-ingester/`; `.pixi/`, `.venv/`, `.tmp/`, `papers/`, `out/`, `logs/` all Git-ignored; `testdata/local/inbox/` has identical file list, sizes, mtimes, and SHA-256s; zero symlinks in `papers/`. |
+| **V6. Canonical Re-Extraction Daily Log Check** | Re-run `pixi run python scripts/run_step1_test.py --inbox ../../testdata/local/inbox --files gkag1174.pdf --no-copy --require-tier opendataloader-pdf` | `out/gkag1174/provenance.yaml` updated; `logs/2026-12-14.md` created with re-extraction entry (old/new extractor, range, SHA-256); `out/gkag1174/cleaned.txt` contains zero log text. |
+| **V7. Strict Boundary & Inbox Immutability Audit** | `git status --short` from repo root + exact diff of post-run `../../testdata/local/inbox/` listing (names, sizes, mtimes, SHA-256) against V0 snapshot + verify `.tmp/` cleaned | Zero modifications outside `001-Brief-Test-JoonAn30-ingester/`; `.pixi/`, `.venv/`, `.tmp/`, `papers/`, `out/`, `logs/` all Git-ignored; `testdata/local/inbox/` has identical file list, sizes, mtimes, and SHA-256s; zero symlinks in `papers/`. |
 
 ---
 

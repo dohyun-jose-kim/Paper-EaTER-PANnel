@@ -9,7 +9,7 @@ This testbed implements and empirically verifies **Step 1 (copy to `papers/`, ex
 ### Scope Boundaries
 
 - **In scope**: Step 1 ingestion pipeline (`opendataloader-pdf` -> `pypdf` -> `pdftotext`), bounded 4-rule text cleaning, provenance YAML, canonical re-extraction daily logging, and V0–V7 automated verification across 7 local scientific PDFs (221 pages total).
-- **Read-only input**: Source PDFs are read strictly from `../testdata/local/inbox` without modifying, adding, or deleting any file in that directory.
+- **Read-only input**: Source PDFs are read strictly from `../../testdata/local/inbox` without modifying, adding, or deleting any file in that directory.
 - **Write boundary**: All code, lockfiles, environments, copied PDFs, temporary files (`TMPDIR` and JVM `java.io.tmpdir`), extracted outputs, and daily logs remain strictly inside `001-Brief-Test-JoonAn30-ingester/`.
 - **Out of scope**: Step 2+ LLM summarization or wiki synthesis, `PyMuPDF` gene/relation extraction comparison (explicitly excluded for this run), and main `Paper-EaTER-PANnel` product integration.
 
@@ -19,7 +19,7 @@ This testbed implements and empirically verifies **Step 1 (copy to `papers/`, ex
 
 ```mermaid
 flowchart TD
-    A["Source PDF (read-only)\n../testdata/local/inbox/*.pdf"] --> B["Copy to papers/\n(shutil.copy2, never symlink,\nSHA-256 & collision check)"]
+    A["Source PDF (read-only)\n../../testdata/local/inbox/*.pdf"] --> B["Copy to papers/\n(shutil.copy2, never symlink,\nSHA-256 & collision check)"]
     B --> C["Page count inspection\n(.pixi pdfinfo)"]
     C --> D["scripts/extract_pdf_text.sh\n(.pixi Python + OpenJDK 21 + Poppler,\nTMPDIR & java.io.tmpdir = .tmp)"]
     D --> E["Tier 1: opendataloader-pdf 2.6.0\n(process group, format=markdown,\nimage_output=off, to_stdout=True)"]
