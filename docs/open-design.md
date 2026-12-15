@@ -16,7 +16,7 @@ Begin by showing these two links, then continue from here:
 - **State:**
   - branch `implementation-v-1-2` includes Phase C through `9d55385`, the profile implementation `4cb8be8`, the layer diagram `a67d8d3` and the docs alignment `0b9c611`; HEAD is 16 commits ahead of `origin/implementation-v-1-2`, all local and unpushed
   - the one-loop UI (backend routes and React frontend) is merged; see the [implementation record](design-status.md#one-loop-ui-implementation--2026-12-13)
-  - `ui-backend`, `ui-frontend` and `big-pic-design` were merged and deleted on 2026-12-13. The local `design` branch (from `dev`) now holds the Peter Pan mascot v1.1 and the screen prototypes; `screens-draft` and the mascot backup were deleted after a byte check. See [mascot and design branch](design-status.md#user-profile-account--2026-12-13). `dev` receives the final PR later; `main` stays unchanged
+  - `ui-backend`, `ui-frontend` and `big-pic-design` were merged and deleted on 2026-12-13. The local `design` branch (from `dev`) holds the Peter Pan mascot v1.1 and the screen prototypes; it was merged into `dev` and published on 2026-12-15, with the mascot usage terms still undecided (#20); `screens-draft` and the mascot backup were deleted after a byte check. See [mascot and design branch](design-status.md#user-profile-account--2026-12-13). `dev` receives the final PR later; `main` stays unchanged
 - **Phase C progress against the approved plan**
   1. ~~commit the bbox control-character fix~~ done (`c276522`)
   2. ~~fix F1 by calling `vote.ResolveOverride`~~ done (`33f9ec0`)

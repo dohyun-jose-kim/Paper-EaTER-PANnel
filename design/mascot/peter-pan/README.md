@@ -1,6 +1,6 @@
 # Paper-EaTER-PANnel mascot — Peter Pan, v1.1
 
-Status: the user keeps the flying Peter Pan as the project's own, independent mascot (Confirmed, 2026-12-13). It is not a variant of the separate personal mascot project. Usage terms for distribution are **not yet decided**; this branch stays local until they are.
+Status: the user keeps the flying Peter Pan as the project's own, independent mascot (Confirmed, 2026-12-13). It is not a variant of the separate personal mascot project. Published on 2026-12-15 in the public repository, on `dev`. Usage terms are **not yet decided**.
 
 ## Files
 
@@ -48,4 +48,4 @@ Suitable now: placing and scaling as a logo, recoloring some paths. Pose or expr
 
 ## Usage terms
 
-There is no license file yet. Before this branch is pushed to the public repository, decide whether to publish the mascot and under which terms.
+Not decided. The mascot was published on 2026-12-15 at the user's request, before the terms were set. There is no license file yet. Issue [#20](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/20) tracks the terms.
