@@ -1,0 +1,16 @@
+{"type":"object","additionalProperties":false,
+ "required":["issues","sections_checked","verdict"],
+ "properties":{
+  "issues":{"type":"array","items":{"type":"object","additionalProperties":false,
+    "required":["type","severity","section","count","pdf_quote","output_quote","problem","prompt_fix"],
+    "properties":{
+      "type":{"type":"string","enum":["omission","addition","alteration","misplacement","protocol"]},
+      "severity":{"type":"string","enum":["critical","minor"]},
+      "section":{"type":"string"},
+      "count":{"type":"integer"},
+      "pdf_quote":{"type":"string"},
+      "output_quote":{"type":"string"},
+      "problem":{"type":"string"},
+      "prompt_fix":{"type":"string"}}}},
+  "sections_checked":{"type":"array","items":{"type":"string"}},
+  "verdict":{"type":"string"}}}

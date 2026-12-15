@@ -1,0 +1,11 @@
+{"type":"object","additionalProperties":false,
+ "required":["scores","issues","verdict"],
+ "properties":{
+  "scores":{"type":"object","additionalProperties":false,
+    "required":["structure","metadata","figures_tables","main_text","back_matter","references","overall"],
+    "properties":{"structure":{"type":"integer"},"metadata":{"type":"integer"},"figures_tables":{"type":"integer"},"main_text":{"type":"integer"},"back_matter":{"type":"integer"},"references":{"type":"integer"},"overall":{"type":"integer"}}},
+  "issues":{"type":"array","items":{"type":"object","additionalProperties":false,
+    "required":["severity","dimension","output_evidence","source_evidence","problem","prompt_fix"],
+    "properties":{"severity":{"type":"string","enum":["high","medium","low"]},"dimension":{"type":"string"},
+      "output_evidence":{"type":"string"},"source_evidence":{"type":"string"},"problem":{"type":"string"},"prompt_fix":{"type":"string"}}}},
+  "verdict":{"type":"string"}}}

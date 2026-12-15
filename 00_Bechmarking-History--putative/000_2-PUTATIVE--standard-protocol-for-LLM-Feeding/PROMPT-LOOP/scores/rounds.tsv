@@ -1,0 +1,23 @@
+p001-dev	dev	codex=NO-GO	agy=NO-GO
+p002-dev	dev	codex=NO-GO	agy=NO-GO
+p002-dev-codexm	dev	codex=NO-GO	agy=NO-GO
+p002-dev-r003	dev	codex=NO-GO	agy=NO-GO
+p003-dev	dev	agy=NO-GO
+p003-dev	dev	codex=NO-GO	agy=NO-GO
+p003-dev	dev	codex=NO-GO
+p003-dev	dev	codex=NO-GO	agy=NO-GO
+p004-dev	dev	codex=GO	agy=NO-GO
+p004-dev-r2	dev	codex=GO
+p005-dev	dev	agy=NO-GO
+p004-dev-neon	dev	codex=GO
+p004-dev-r2-neon	dev	codex=NO-GO
+p004-dev-r2-codexh	dev	codex=GO
+p004-holdout	holdout	codex=NO-GO
+p007-dev	dev	codex=GO	agy=GO
+p007-dev-r2	dev	codex=GO	agy=GO
+p007-dev-neon	dev	codex=GO
+p007-dev-r2-neon	dev	codex=GO
+p007-holdout2	holdout2	codex=NO-GO
+p008-dev	dev	codex=NO-GO	agy=NO-GO
+p008-dev	dev	codex=NO-GO	agy=NO-GO	agysonnet=NO-GO
+p009-dev	dev	codex=NO-GO	agy=NO-GO
