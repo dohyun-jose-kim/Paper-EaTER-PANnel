@@ -35,6 +35,7 @@ All decisions below were made in a structured dialogue on 2026-12-14 and 2026-12
 | 12 | 2026-12-15 | Scope of 06 Resources (prompt loop P-2) | Only the paper's own availability statements, verbatim. No URLs or identifiers from 08 References or other sections. Placeholder `_No resources section in the source._` when there is no statement. | v0.1.4 wording "printed links or identifiers", which two judges read in opposite ways (copy reference URLs into 06; or not) | Confirmed (user) | v0.1.5 |
 | 13 | 2026-12-15 | 09 for a separate supplementary file with no printed name (prompt loop P-3; refines 11) | One line `Separate supplementary file (not converted in this version): <printed URL or DOI>`. The original statement stays in its block (for example 07); the line is a pointer, not a duplicate. Fallback when neither URL nor DOI is printed: `not named in the source` (LLM-Proposed). | 09 empty; 09 holds the statement and 07 drops it | Confirmed (user); fallback LLM-Proposed | v0.1.5 |
 | 14 | 2026-12-15 | Corresponding-author e-mail (prompt loop P-5) | Kept in `corresponding_authors` after the name, verbatim: `"B. Author (b.author@example.org)"`. Name only when no address is printed. | Not kept (the address is dropped) | Confirmed (user) | v0.1.5 |
+| 15 | 2026-12-15 | Position of figures and tables in the final Markdown | Every figure and table entry has `page` and `bbox`, whether or not image files are made. `null` is not allowed in the final Markdown. | v0.1.5 rule: `bbox` may be `null` if unknown | Confirmed (user) | v0.1.6 (not written yet) |
 
 ## Notes on individual decisions
 
@@ -73,7 +74,7 @@ Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/
 | O-3 | Whether 01 Bibliographic Metadata also keeps a `keywords` field, which would duplicate decision 9. |
 | O-4 | Whether the original-heading rule of decision 8 extends to other fixed sections, for example "Concluding remarks" under 05. v0.1.3 applies it provisionally in 05, 06, and 07 (C4). |
 | O-5 | The final name of section 07 (now "Declarations"). |
-| O-6 | The form of the final output: one Markdown file only, or a Markdown file with a `figures/` folder. Markdown only loses table values unless decision 4 changes. Examples: [`OUTPUT-FORMAT/`](../../OUTPUT-FORMAT/README.md). |
+| O-6 | The form of the final output: one Markdown file only, or a Markdown file with a `figures/` folder. Markdown only loses table values unless decision 4 changes. Both forms keep `page` and `bbox` (decision 15). Examples: [`OUTPUT-FORMAT/`](../../OUTPUT-FORMAT/README.md). |
 
 ### Method (not yet discussed)
 
@@ -84,3 +85,4 @@ Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/
 | M-3 | Who produces figure image files when the model cannot write image bytes (native-only arm). |
 | M-4 | The prompt. |
 | M-5 | Pilot paper and evaluation method. |
+| M-6 | How to fill a `bbox` that the model does not give (decision 15). In all prompt-loop runs (p001 to p009), Codex gave a `bbox` for 180 of 180 entries and agy for 0 of 149. Their inputs were different; see [`OUTPUT-FORMAT/`](../../OUTPUT-FORMAT/README.md#codex-gives-positions-agy-does-not). |
