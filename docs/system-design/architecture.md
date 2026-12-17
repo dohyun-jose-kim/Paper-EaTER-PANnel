@@ -1,6 +1,6 @@
 # System design draft 0.2
 
-Updated: 2026-12-12.
+Updated: 2026-12-17.
 
 Status: **LLM-Confirmed engineering core**, with **Confirmed product constraints**, **Proposed human policies**, **LLM-Proposed candidates**, and **Unresolved evidence**. [README](README.md) defines these five statuses and the authoritative human-decision/evidence lists. LLM-Confirmed means delegated design acceptance. It does not mean user approval of the stack, implementation, or successful tests.
 
@@ -12,11 +12,11 @@ The [V2.3 frontend baseline](../diagrams/app-data-flow-v2.3.html) and [review wo
 
 | Area | Existing user decision retained |
 |---|---|
-| Environment | Local macOS browser UI, English interface, one application instance; concurrent papers and CLI processes are allowed. |
-| Execution and scope | Approve 1/3/5 independent processing calls with per-call CLI/model settings. Users select page/element scope or review an app proposal. Requested and effective scope must be visible. Edited portions are included by default for comparison, with per-run exclusion available; preserve the edited current result. |
+| Environment | Local macOS app with a native Dashboard, menu bar panel and Chrome Dashboard. Use English UI text and one application instance. Concurrent papers and CLI processes are allowed. |
+| Execution and scope | Approve 1/3/5 voters per selected method and covered page with per-call CLI/model settings. Users select page/element scope or review an app proposal. Requested and effective scope must be visible. Edited portions are included by default for comparison, with per-run exclusion available; preserve the edited current result. |
 | Evidence | Preserve source language, structure, scientific content, figures, captions, relationships, and prior outputs until manual deletion. Reuse PDF text where suitable; conditional OCR remains a technical choice. |
 | Review | Generate items programmatically; accumulate individual human responses. Rejection leaves an item unresolved. An unchanged result can be approved. Selection or conversation alone does not Apply. |
-| Inspection | Content-affecting disagreement remains pending despite majority agreement. Normal review requires each figure's identity, completeness, and caption association to be inspected; explicit override preserves the unreviewed status. |
+| Inspection | Disclose minority candidates under a strict majority. Minority status alone creates no review item. Every near-match still requires user judgment. The additional safeguard in [#17](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/17) remains unselected. Normal review requires each figure's identity, completeness, and caption association to be inspected; explicit override preserves the unreviewed status. |
 | Confirmation | Jointly approve displayed content and naming changes. Yes enters the approved Apply route. No returns with selections retained. Protect current content during active review. |
 | Missing and override | Majority exceeds half of planned calls; missing outputs remain in the denominator. A / A / missing / missing / missing is a disclosed failed outcome with 2/5 agreement; generally, usable candidates at most half of the planned calls is a [failed outcome](../design-status.md#failure-boundary-for-the-override-route--2026-12-12) without automatic override selection. Human selection remains possible. Explicit override can proceed after warning without becoming human inspection. |
 | Review conversation | Optional CLI-based conversation supports source inspection and responses. It is separate from independent processing calls and manual downstream handoff. |
@@ -80,8 +80,8 @@ PDF → Import → Source evidence → Plan builder → [user approves] → Sche
 | Validation | `pipeline/result` validates each complete payload. The proposed whole-paper schema extends the EV-02 outline with numbered page transcriptions. |
 | Alignment | `review/align` compares reading order and kind before applying the H-01 exact projection and near-match metric. |
 | Vote | `review/vote` assesses each ordinal separately by run, page, and call kind (Confirmed). A whole-paper call contributes once to its own cohort on each covered page. |
-| Review items | `review/items` exposes missing coverage, unresolved majorities, and near-match pairs. Each cohort retains its own items and discloses minority candidates. When both methods ran, the snapshot includes the other method’s same-page groups alongside each tally. The paper view at `/?paper=<sha256>` shows them in an expandable comparison (LLM-Proposed). |
-| Snapshot | `pipeline.Review` projects scheduler records for each approved run separately. `api` serves them through the guarded read-only `GET /api/review?paper=<sha256>`. |
+| Review items | `review/items` exposes missing coverage, unresolved majorities, and near-match pairs. Each cohort retains its own items and discloses minority candidates. When both methods ran, the snapshot includes the other method’s same-page groups alongside each tally. Review at `/ui/#/paper/<id>/review` offers comparison. See [#28](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/28) for missing text and incorrect denominators. |
+| Snapshot | `pipeline.Review` projects scheduler records for each approved run separately. `api` serves them through the guarded read-only `GET /api/review?paper=<id>`. |
 | Benchmark | `pipeline/benchmark` projects existing scheduler observations and indexed `call_timings` through guarded `GET /api/benchmark` for the plan screen. The default method remains Unresolved pending benchmark data. |
 
 **LLM-Proposed metric definitions.** Each row groups timed calls by kind, CLI, and model. Outcome rates use observed calls as their denominator. Wall times use nearest-rank p50 and p90 and the observed maximum in milliseconds. Token totals preserve reported field names and include the reporting call count. Missing usage is JSON null with `usage_source` set to `none`.
@@ -212,6 +212,14 @@ Reconciliation may repair bookkeeping from already completed facts. It may not s
 
 Continuation, destructive repair, rollback, and referenced-asset deletion remain subject to H-02. The engineering mechanism determines what still matches the recorded approval; it does not choose a destructive user outcome. Preserve a recovery report even when no safe continuation is available.
 
+## Dashboard clients
+
+**Confirmed target.** The native window, launcher panel and Chrome Dashboard must each provide access to the other two. Only one Chrome Dashboard can operate per app session. Native views remain available. This policy does not limit pipeline concurrency. See the [UX decisions](../design-status.md#frontend-and-launcher-decisions).
+
+**Current implementation.** The launcher opens a URL in Chrome. The backend counts `tab` and `spine` event streams. A stream count cannot establish browser tab identity. The app has no full native Dashboard yet.
+
+**LLM-Proposed.** Let one backend coordinate navigation and enforce Chrome access on state-changing commands. Identify live browser clients per app session. Resolve simultaneous opens, reconnects and stale clients without discarding drafts. Keep the existing freshness checks. Display active pipeline counts from work state. Track browser connections separately. Automatic tab activation and public tab counts remain open.
+
 ## Snapshot and SSE delivery
 
 Status: **LLM-Confirmed** protocol; numerical replay limits and reconnect timing remain LLM-Proposed U-07 choices.
@@ -261,7 +269,7 @@ CLI account authentication remains CLI-managed. Record selected input references
 
 **2/5 trace:** preserve all five planned slots and three missing outcomes. After the user selects A, the response records that choice and source basis. It does not rewrite agreement to 2/2, erase failure, or declare source fidelity proved.
 
-**No and multi-tab trace:** preview S1 captures response version 28. No retains those responses. Another tab saves version 29. A command expecting 28 conflicts; S1 cannot authorize version 29. A late relevant disagreement also changes eligibility version and requires a fresh preview before Apply.
+**No and stale preview trace:** preview S1 captures response version 28. No retains those responses. A later response saves version 29. A command expecting 28 conflicts; S1 cannot authorize version 29. A late relevant disagreement also changes eligibility version and requires a fresh preview before Apply.
 
 **Save/index-lag trace:** event 28 and its payload persist; the index update fails. Acknowledgement still identifies the saved event. Reopened views replay authoritative history. If payload/event persistence failed, no saved acknowledgement is issued.
 
@@ -277,10 +285,10 @@ U-series areas now have candidate protocols rather than blanket-open architectur
 | U-02 | LLM-Proposed native-text/Poppler plus conditional Tesseract sidecar pipeline; PDF.js display remains separate. | EV-02: source fidelity, OCR triggers, coordinates, reading order, figures/captions, scientific notation, and packaging. |
 | U-03 | LLM-Proposed modernc.org/sqlite first candidate with a CGO alternative; dedicated-writer design is LLM-Confirmed. | EV-03: pinned driver/runtime, platform build, connection settings, migration, backup, and cancellation. |
 | U-04 | LLM-Confirmed phase/reconciliation protocol; recovery UX and broader move/retention policies remain separately labeled. | EV-04: crash matrix, sync/durability, damaged-tail repair, partial rename, restore, migration, and deletion fixtures. |
-| U-05 | LLM-Proposed run-scoped voting cohort; preserve strict majority, original-query-1 boundaries, and human choice. | H-01: cross-run eligibility and candidate equivalence. At the query-1 fallback, a missing query 1 selects the first usable candidate in original call order. |
+| U-05 | Confirmed run-scoped voting cohort. Preserve strict majority, original-query-1 boundaries, and human choice. | H-01 excludes cross-run pooling. At the query-1 fallback, a missing query 1 selects the first usable candidate in original call order. |
 | U-06 | LLM-Proposed executable/launcher distribution and browser profile, within the adopted local credential boundary. | EV-06: supported macOS/architectures/browsers, installation, signing, bootstrap, dependencies, and license checks. |
 | U-07 | LLM-Proposed configurable initial limits within adopted bounded queues/pipes/replay/cancellation mechanisms. | EV-07: representative resource, concurrency, latency, interruption, usage, and cost measurements. |
 
-EV-05 separately validates browser bootstrap/authentication, content/path access, multi-tab conflicts, and snapshot/SSE consistency. H-03–H-06 retain support/startup, screen detail, user-facing resource/account, and encryption preferences as listed in [README](README.md).
+EV-05 separately validates browser bootstrap/authentication, content/path access, multi-tab conflicts, and snapshot/SSE consistency. See [README](README.md) for the decisions and remaining validation work under H-03–H-06.
 
 [PDF.js page APIs](https://mozilla.github.io/pdf.js/api/draft/module-pdfjsLib-PDFPageProxy.html) normalize extracted whitespace and may lack a structure tree. Display success therefore does not establish the source-preservation contract. Documentation evidence throughout this draft remains distinct from tested integration, verified durability, or final user policy approval.

@@ -21,6 +21,24 @@ Source: the LLM-feed protocol draft on branch `llm-centric-parser` ([`Protocol-f
 
 **App defect found (not fixed).** `internal/source/poppler/` reads word boxes and renders pages in the MediaBox frame, while `pdfinfo` page size and the PDF.js Review outline use the CropBox. D23 decides the frame for the protocol; the app change belongs to branch `front-n-back`. Details: issue #39.
 
+## Frontend and launcher decisions
+
+**2026-12-17 · Confirmed direction.** These decisions extend the V2.3 planning baseline. They supersede the Chrome-only target and qualify the earlier multi-file import plan. They do not establish implementation or test results. The app currently has a Chrome Dashboard, native launcher panel and browser file inputs.
+
+| Area | Decision and reason | Issue |
+|---|---|---|
+| Import | Temporarily stop a selection of two or more PDFs before upload, including a main paper with its supplement. Preserve single-file import and the batch controls. This limits exposure while batch stability is investigated. | [#34](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/34) |
+| Pipeline | Keep a compact diagram visible, provide a standalone Dashboard and let users open the selected stage there. Show active work, counts, actions, confirmation and persistence separately so users can locate unsaved work. | [#35](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/35) |
+| Layout and entry | Align the workspace on a shared responsive grid. Use a cover page for profile selection or creation, then open that profile’s Dashboard. | [#36](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/36), [#37](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/37) |
+| Navigation | Allow the native Dashboard window, menu bar panel and Chrome Dashboard to open one another. The Dock remains an entry point to the panel. | [#38](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/38) |
+| Chrome | Allow one working Dashboard per app session. Identify tabs and explain restrictions to duplicate tabs. Show active pipeline counts. Collect connection information separately. Parallel work remains available. | [#40](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/40) |
+| Notifications | By default, notify users when action is required or a pipeline completes or fails. Settings can also enable major stage updates. | [#41](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/41) |
+| Identity | Use replaceable Peter Pan artwork for the app and Dock, with simplified menu bar and Chrome icons. Cover artwork remains optional. Usage terms are separate. | [#42](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/42), [#20](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/20) |
+
+**Unresolved.** Automatic Chrome tab activation, user-visible tab counts, optional notification milestones and the final icon artwork remain open. See [current work](open-design.md#current-handoff).
+
+**Reported issues.** Check layout ([#25](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/25), [#26](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/26), [#27](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/27)), comparison and review behavior ([#28](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/28), [#29](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/29), [#30](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/30)), plan freshness and first-launch setup ([#31](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/31), [#32](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/32)). Each issue identifies its evidence and acceptance checks. Registration does not establish a fix.
+
 ## User decisions and implementation — 2026-12-13
 
 ### User profile ("account") — 2026-12-13
@@ -56,7 +74,7 @@ Status: **Confirmed** user clarification. It supersedes the definition of "accou
   - Rationale given to the user: the approved plan binds the CLI version and executable digest, so running a changed CLI needs a new approval; a silent hold can fail whole cohorts; Cancel gives the same outcome as a hold.
   - Option C (keep the terminal hold and only show the reason) was not chosen. Continuing without asking was excluded because it bypasses approval.
   - Implementation: `61dc89a`; mechanism in the [H-05 policy](system-design/local-runtime-spec.md#h-05-account-and-quota-policy).
-- **Built level (2026-12-13):** no profile concept exists. There is one data root, one SQLite file and hard-coded defaults. Daily counting, the limit modes, the quota hold and the setup screen are not built.
+- **Before the profile implementation (historical, 2026-12-13).** At this point there was no profile concept. One data root and one SQLite file used hard-coded defaults. Daily counting, limit modes, quota holds and setup followed in `4cb8be8` (see the implementation checkpoint below).
 - **Sequencing (Confirmed):** finish Phase C of the one-loop UI first; user profiles follow as a separate plan. Open profile questions are tracked in [open design](open-design.md#user-profiles--2026-12-13).
 
 **Profile implementation checkpoint (2026-12-13).** The user approved the step 6 package. The local implementation covers profile ownership, batch registration, field revisions, dispatch limits, quota holds and launcher navigation. Six independent implementation reviews and the isolated acceptance evidence are recorded in the [implementation verification](open-design.md#implementation-verification). The user walk-through and any real legacy migration have separate authorization boundaries.
@@ -149,7 +167,7 @@ The dev launcher implements both links. Chrome navigation and packaged fake exec
 
 ## User decisions — 2026-12-12
 
-The [current decision tracker](open-design.md#user-decisions--2026-12-12) records the approved missing-query-1 fallback, current-Mac target, deferred screen design, CLI-only execution routes, and deferred recovery and encryption decisions.
+The [December 12 checkpoint](open-design.md#user-decisions--2026-12-12) preceded the [recovery and encryption decisions](#user-decisions-on-open-items--2026-12-13) and the [frontend decisions](#frontend-and-launcher-decisions).
 
 ### Call methods and benchmark records — 2026-12-12
 
@@ -245,7 +263,7 @@ Status: **Confirmed** user decisions unless a detail is marked otherwise.
 
 Status: **Confirmed** user decisions, made after the user tried the decision prototype. Engineering details carry their own status.
 
-- **Baseline:** the user sees only the Chrome tab. The design must not assume that the user knows a backend process exists. The dashboard, image views and review stay in Chrome. A small native launcher adds one app-owned panel (the spine) and handles quit events; it is not a browser shell.
+- **Historical baseline, superseded for the target UI by the [frontend and launcher decisions](#frontend-and-launcher-decisions).** The user sees only the Chrome tab. The design must not assume that the user knows a backend process exists. The dashboard, image views and review stay in Chrome. A small native launcher adds one app-owned panel (the spine) and handles quit events; it is not a browser shell.
 - **Same choices on every path:** Stop and quit, Keep running in background, Don't quit. No choice is preselected.
 - **D1 — Stop and quit:** an orderly stop: no new dispatch, running calls finish or receive a cancellation request, state is saved, then the app exits. If the orderly stop takes long, a **Force quit now** choice appears (INT → TERM → KILL; affected calls recorded as cancelled or `execution_unknown`). SR-10 force termination stays reachable.
 - **D2 — Logout, restart, shutdown:** no question. The app performs an orderly stop with a short bound and exits, so logout is never blocked. Interrupted calls are recorded as interrupted or `execution_unknown`, and the next launch reports them. This is the only exception to "always ask while processing".
@@ -544,7 +562,7 @@ Status: user-confirmed product behavior on 2026-11-15; detailed interaction and 
 - **Fallback for an unselected pending item in this explicit override:** if identical candidates form a strict majority (more than one half, such as 2/3 or 3/5), select that result. Display a popup-style notification stating which result will be selected and that the basis is majority agreement.
 - **No strict majority:** select the result of query 1 by its original query order, not completion order. Display a warning that this is an arbitrary fallback because no strict majority could be established. Do not describe it as the best or verified result.
 - This fallback addresses items for which the user has not chosen a candidate. It does not authorize replacing an explicit user selection. Show the chosen result and selection basis in the override interaction; detailed grouping and confirmation order remain to be designed.
-- Ordinary disagreement detection still marks affected content pending even when a majority agrees. Majority agreement does not automatically finalize content. The new fallback applies only to the explicit user override route, not normal processing or unsolicited Apply.
+- **Historical safeguard, superseded by the [December 13 minority rule](#one-loop-ui-decisions--2026-12-13).** Ordinary disagreement detection still marks affected content pending even when a majority agrees. Majority agreement does not automatically finalize content. The new fallback applies only to the explicit user override route, not normal processing or unsolicited Apply.
 - The active-review Apply block remains in force. Permission to proceed with pending items does not define when the review lock is released or authorize writes during active review.
 
 Remaining specification: candidate equivalence and voting scope across reruns; behavior if query 1 has no usable result; aggregate notification layout; and final status/provenance for overridden items. The 2026-11-16 clarification keeps missing outputs in the planned-call denominator. A / A / missing / missing / missing is a disclosed overall failure with 2/5 agreement; the user may inspect the original screenshot and select A explicitly. This human selection is distinct from automatic fallback. The follow-up also permits proceeding with unreviewed figures after explicit override and warning. Do not mark those figures as human-reviewed. Distinguish applying only selected changes from finalizing with fallback-selected pending content in the future flowchart. The unavailable-query-1 fallback remains a proposal.
@@ -859,7 +877,7 @@ After alignment, compare sentence/character content, numeric values as written, 
 |---|---|
 | Different generation CLI/model | Metadata difference; not a content disagreement |
 | Paragraph split with complete aligned content | Structural difference shown separately; resolve source paragraph boundaries if uncertain |
-| Missing element, numeric/sign/script change, or wrong relationship | Content disagreement: pending even if a majority agrees |
+| Missing element, numeric/sign/script change, or wrong relationship | Historical proposal only. See the [December 13 minority rule](#one-loop-ui-decisions--2026-12-13) and [#17](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/17) for the unselected safeguard. |
 | Uncertain source alignment or unreadable single-call content | Pending with the uncertainty reason |
 | Identical outputs | Report agreement; do not label source fidelity verified |
 | Any figure, including identical outputs | Human review remains pending until reviewed; explicit override may proceed after warning while preserving the unreviewed status |

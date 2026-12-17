@@ -3,7 +3,7 @@
 Current execution scope (2026-12-12): use local Bash entry points `claude`, `codex` and `agy`. Direct model-provider APIs are outside scope. The `agy` invocation profile still requires characterization. Target the current Mac for runtime validation. See the [decision tracker](../open-design.md#user-decisions--2026-12-12).
 
 
-Updated: 2026-12-12.
+Updated: 2026-12-17.
 
 Scope: system design only. This document creates no application runtime, database, user data, or model evaluation. The V2.3 frontend planning baseline remains unchanged.
 
@@ -21,11 +21,11 @@ The user has expressed a tentative preference for Go. P-02 is now **LLM-Confirme
 
 ## Existing baseline and open technology choices
 
-**Confirmed product constraints:** local macOS browser UI, English interface, the selected Bash routes `claude`, `codex` and `agy`, source preservation, and explicit approval before current-document Apply. Sources: [confirmed requirements](../design-status.md#decisions-confirmed-on-2026-11-14), [access preference](../design-status.md#access-preference), and [review lock](../design-status.md#confirmed-single-instance-execution-and-review-lock).
+**Confirmed product constraints:** local macOS app with browser and native views, English interface, the selected Bash routes `claude`, `codex` and `agy`, source preservation, and explicit approval before current-document Apply. Sources: [confirmed requirements](../design-status.md#decisions-confirmed-on-2026-11-14), [access preference](../design-status.md#access-preference), and [review lock](../design-status.md#confirmed-single-instance-execution-and-review-lock).
 
 | Design ID | Concrete runtime design | Status and boundary |
 |---|---|---|
-| P-01 | TypeScript + React UI, built with Vite into static assets. | **LLM-Confirmed.** Build-time tooling does not imply a Node.js runtime on the user's machine. Detailed screens remain deferred. |
+| P-01 | TypeScript + React UI, built with Vite into static assets. | **LLM-Confirmed.** Build-time tooling does not imply a Node.js runtime on the user's machine. See the [UX decisions](../design-status.md#frontend-and-launcher-decisions) for screen requirements. |
 | P-02 | Go backend with internal Go adapters that launch the selected CLIs as subprocesses. | **LLM-Confirmed.** No additional Python runtime, separate SDK language, or desktop shell is required by this draft. |
 | P-03 | Backend serves the UI and loopback HTTP JSON APIs; SSE carries progress events. | **LLM-Confirmed.** See [architecture](architecture.md) for connection and event contracts. |
 | P-04 | One subprocess and staging area per approved independent call. | **LLM-Confirmed.** Working directories do not prove filesystem isolation; versioned launch profiles remain LLM-Proposed; execution evidence is EV-01. |
@@ -205,7 +205,7 @@ Restore into a separate destination. Verify digests, schemas, event boundaries, 
 
 **LLM-Confirmed Apply order:** persist the exact approval and intent; prepare immutable content and its internal names; validate/sync the staged revision; complete approved external naming operations first; publish the manifest active-revision pointer last; then append/sync the terminal outcome. Record actual paths after each external operation. If a step fails, retain protection and report partial or unknown state. See [architecture](architecture.md) for recovery branches. Unchanged content can still require new provenance/summary references; skip publication only when the approved content, names, and required metadata are all unchanged.
 
-Manual deletion remains Confirmed. Dependency handling, destructive-recovery choices, backup destination, and log/cache removal policy remain **Proposed**, H-02. Before any dependent deletion, show affected revisions, references, active jobs, and backups. Do not turn stale leases, old outputs, or orphaned recovery evidence into automatic cleanup authority. Encryption threat model and key recovery remain **Unresolved**, H-06.
+**Confirmed.** Offer continuation only when the approval, base and remaining operations match. Otherwise request fresh approval. Rollback moves the current pointer and retains revisions. Show dependents before moving items to Trash. Use Time Machine and check consistency after restore. The 30-day retention period is LLM-Proposed. **Confirmed.** Use OS protection, a `0700` data root and a first-run FileVault check. Warn once and continue if FileVault is off. Exports remain plain Markdown. Backup and sync protection depend on OS settings. See the [December 13 decisions](../design-status.md#user-decisions-on-open-items--2026-12-13). Log and cache removal still require separate rules.
 
 ### User profile migration
 
@@ -227,7 +227,7 @@ Manual deletion remains Confirmed. Dependency handling, destructive-recovery cho
 
 **LLM-Confirmed mechanism:** support exact-scoped quarantine and purge intents with distinct observed outcomes. The preview states the selected disposition and affected references. Quarantine retains recoverable bytes and must not be described as permanent erasure. Purge requires explicit authorization for its targets and dependency effects. One approval may authorize both quarantine staging and purge; do not require another confirmation for the same already approved scope. There is no automatic purge, cascade, rollback, or removal from existing backups.
 
-**LLM-Proposed default, H-02:** ordinary removal retains targets in managed quarantine on the same filesystem; permanent purge is a distinct choice. This recoverability/default interaction remains a human policy proposal. The mechanism below does not select it on the user's behalf.
+**H-02.** The user confirms the item and its dependents before moving them to Trash. Emptying Trash or reaching the retention period triggers permanent removal. Same-filesystem quarantine is LLM-Proposed.
 
 | Phase | Required durable record and permitted action |
 |---|---|
@@ -292,8 +292,8 @@ The backend Apply service alone publishes current content. A candidate process n
 
 | Stage | Candidate tool and retained evidence | Limit and gate |
 |---|---|---|
-| Native text and layout | Poppler `pdftotext -layout` plus `-bbox-layout` outputs; retain each raw output and invocation/version. | Physical layout is best effort. Reading order, encodings, hyphens, and whitespace can change; no normalization may replace retained raw evidence. |
-| Source image | Poppler `pdftoppm` PNG rendering with recorded page, box, rotation, resolution, and crop transform. Optional `pdfimages` can retain embedded assets. | An embedded image need not be a complete figure. Raster crop/coordinate fidelity needs fixtures. |
+| Native text and layout | Poppler `pdftotext -cropbox -layout` plus `-cropbox -bbox-layout` outputs. Retain each raw output and invocation/version. | Physical layout is best effort. Reading order, encodings, hyphens, and whitespace can change; no normalization may replace retained raw evidence. |
+| Source image | Poppler `pdftoppm -cropbox` PNG rendering with recorded page, box, rotation, resolution, and crop transform. Optional `pdfimages` can retain embedded assets. | An embedded image need not be a complete figure. Raster crop/coordinate fidelity needs fixtures. |
 | Conditional OCR | Tesseract TSV/hOCR sidecar for a page/region with absent or unusable native text, or explicit user request. Retain language/model data and OCR reason. | OCR supplements source/native extraction; it never silently replaces them. Confidence is not correctness, and table/equation structure is not established. |
 | Structural mapping | Go orchestration assembles referenced evidence for selected CLI processing and later review. | General table/math extraction, multi-column order, caption association, and completeness remain EV-02. |
 
@@ -301,17 +301,28 @@ Poppler's developer manual documents best-effort layout and block/line/word boxe
 
 **Observed host evidence, 2026-11-17:** the Codex-provided environment exposes `pdftoppm 26.05.0` help; `pdftotext`, `pdfimages`, and `tesseract` were not found on PATH. No source PDF was processed. A Codex-managed helper path is not an installed dependency of this application. Exact extractor versions, packaging, OCR triggers beyond explicit absence, and fidelity remain Unresolved. No Python runtime is introduced by this candidate pipeline.
 
+**Coordinate status (2026-12-17).** The Poppler flags above describe the D23 target. The [parser scripts](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/blob/6fc5cb636bfc2ae351f8c06fae3ade16692f5b41/00_Bechmarking-History--putative/000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/SCRIPTS-without-LLM/README.md) use the CropBox. The app still omits `-cropbox` in [word extraction and rendering](../../internal/source/poppler/poppler.go). Correct the `MediaW` and `MediaH` semantics and check [PDF.js outlines](../../web/src/components/PdfPage.tsx) against the [coordinate contract](contracts.md#source-coordinates-and-comparison-views) before closing [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39). The 200 dpi crop setting is specific to protocol image assets.
+
+## Dashboard and notification behavior
+
+The [UX decisions](../design-status.md#frontend-and-launcher-decisions) define the target. The current launcher opens Chrome and provides a panel. The native Dashboard window and Chrome duplicate restrictions still need implementation and acceptance.
+
+- Keep navigation among all three views separate from activation of a specific Chrome tab. If an existing tab cannot be focused, explain that the Dashboard is already open. A new connection must not silently replace unsaved work.
+- Default notifications cover required actions, pipeline completion and failure. Settings may add major stage updates. Preserve independent review and CLI-change links. Recheck the target before handling an action (LLM-Proposed).
+- Preserve the current tab-close grace period and reconnect handling. Suppress the tab-close notice after an explicit background choice. Check the case where the native window remains open. Keep the notification preference separate from the OS permission.
+- Keep temporary icon resources replaceable. Test the app and Dock icons, menu bar icon, progress badge and Chrome favicon.
+
 ## Installation and lifecycle evidence still needed
 
 ### Distribution and compatibility profile
 
-**LLM-Proposed:** distribute an executable/launcher bundle containing the Go application and embedded UI assets. Consider signing and notarization for distribution; do not select a desktop shell or automatic updater. Keep user-managed CLIs external. PDF/OCR utilities may be external prerequisites initially; bundling remains a separate dependency/license and platform review. Apple documents the [notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution); no signed package or notarization was produced.
+**LLM-Proposed:** distribute an executable/launcher bundle containing the Go application and embedded UI assets. Consider signing and notarization for distribution; do not select a desktop shell or automatic updater. Keep user-managed CLIs external. PDF/OCR utilities may be external prerequisites initially; bundling remains a separate dependency/license and platform review. Apple documents the [notarization process](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution); see [#23](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/23) for the remaining release evidence.
 
 **LLM-Confirmed version contract:** record app build, Go toolchain, frontend lockfile digest, SQLite driver/core, CLI profile/version, PDF renderer/extractor, and OCR language-data versions in a support manifest. Installed versions and upstream latest versions do not become support pins automatically. Compatibility checks run before opening writable state. No automatic upgrade of tools or paper formats is inferred.
 
 Tesseract's [license](https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE) identifies Apache-2.0. Exact Poppler release/dependency license notices were not retrieved from the blocked upstream source and remain a packaging evidence gap. Maintain an inventory of all shipped code, data, and notices; do not infer distribution permission from a tool being separately executable. This is an evidence inventory, not a legal conclusion.
 
-H-03 confirms macOS 27.2.1 on Apple M5 Pro (arm64) as the current test target. Runtime compatibility on this Mac still requires verification. The 2026-12-12 [decision](../design-status.md#platform-and-execution-defaults--2026-12-12) selects Chrome, a terminal start command during development with a later `.app` launcher, and a quit prompt with no preselected choice while processing runs. The [quit route decision](../design-status.md#quit-route-and-spine-panel--2026-12-12) adds the native spine launcher, the same three choices on every interactive path, and an orderly stop without a question on logout, restart and shutdown. The spine is one small app-owned panel, not a desktop shell. The update method remains open. Destructive recovery/deletion and backup destination remain H-02. Encryption expectations remain **Unresolved**, H-06. Exact platform builds, CLI compatibility, and source fidelity are unobserved evidence, not choices that documentation alone can prove. App removal does not delete the operational database or user workspace automatically.
+H-03 targets macOS 27.2.1 on Apple M5 Pro (arm64) with Chrome. The terminal and macOS launcher are available. Preserve the [interactive quit choices and logout exception](../design-status.md#quit-route-and-spine-panel--2026-12-12). The update method remains open. App removal does not automatically delete the operational database or user workspace.
 
 ### Resource and lifecycle controls
 
@@ -440,7 +451,7 @@ These routes were added with the profile implementation (`4cb8be8`). Every scope
 | POST /api/library/unlink | `{entry}`. Marks this profile's library entry unlinked. The entry record and the retained source stay. |
 | POST /api/bibliography | `{paper, field, scope, value, revision}`. Corrects `title` or `journal` for Global (`""`) or This profile. A stale base `revision` returns 409. |
 | GET /api/batch/status | The open import batch of this profile, if any. |
-| POST /api/batch/open | Multipart PDF files. Opens a batch review with one row per file. |
+| POST /api/batch/open | Multipart PDF files. Opens a batch review with one row per file. The temporary [UI restriction](contracts.md#batch-review-and-registration) applies before upload. |
 | POST /api/batch/register | Registers every resolved row of the batch at once, with receipts. |
 | POST /api/batch/discard | Discards the batch selections and temporary input. |
 | GET /api/papers/{id}/approvals | Accepted execution approvals of this profile for the paper. |
