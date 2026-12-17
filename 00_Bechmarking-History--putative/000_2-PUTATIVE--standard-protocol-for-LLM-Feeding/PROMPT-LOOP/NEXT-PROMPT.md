@@ -76,6 +76,6 @@ Candidates for a p009. Not written; p008 is the last version under the current c
 
 Not written; the version cap and the judge cap are reached.
 
-- Page footers with dates, copyright, and license text: the protocol needs a rule (leave out, or 07). User decision.
+- Page footers with dates, copyright, and license text: the protocol needs a rule (leave out, or 07). User decision. **Decided 2026-12-17:** neither; they go to a new section `## 10. VERBATIM-NOISE` (D17, D18, protocol v0.1.6).
 - Baseline citations: two prompt versions did not fix them reliably. A script can find them from the word height and position in `pdftotext -bbox`.
 - Formulas: copy signs and operators as printed, also when the formula looks wrong.

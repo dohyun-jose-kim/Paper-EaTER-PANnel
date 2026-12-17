@@ -2,9 +2,24 @@
 
 Status: Confirmed requirements preserved; system design draft 0.2 separates LLM-Confirmed engineering, human proposals, and evidence gaps.
 
-Updated: 2026-12-13.
+Updated: 2026-12-17.
 
 Project version: `v1.2` (2026-12-13).
+
+## LLM-feed protocol decisions that affect the product — 2026-12-17
+
+Source: the LLM-feed protocol draft on branch `llm-centric-parser` ([`Protocol-for-LLM-Feed-v0.1.6.md`](../00_Bechmarking-History--putative/000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md), [`protocol-decisions.md`](../00_Bechmarking-History--putative/000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROTOCOLS/v0.1-draft/protocol-decisions.md)). The full record stays there. This section lists only the decisions that the app must follow or reconcile. No product implementation follows from this record.
+
+| Protocol decision | Content | Status |
+|---|---|---|
+| D16 | The converted paper is one Markdown file with a `figures/` folder. Image links point into `figures/`. | Confirmed (user) |
+| D21, D22 | The model gives `page` and `bbox` for each figure and table. Poppler `pdftoppm` crops `figures/<id>.png` (PNG, 200 dpi, 4-point margin). A missing `bbox` gives no image and is a reported failure. | Confirmed (user); crop settings LLM-Confirmed |
+| D23 | Every `bbox` is in PDF points in the CropBox frame, origin at the top-left corner after rotation. Every Poppler call that reads positions or renders pages uses `-cropbox`. | Confirmed (user) |
+| D24 | Each display equation gets `id` (`eq-N`), `page`, `bbox`, and an image `figures/eq-N.png`. | Confirmed (user); notation open |
+
+**Unresolved: relation to the accepted result layout.** The [accepted layout](#naming-convention-and-proposed-workspace-structure) stores `figures/<figure-id>/` (image, `caption.md`, `figure.json`), `tables/<table-id>/`, and `equations/<equation-id>/` (`.tex`, image, JSON). The protocol output keeps captions and positions inside the Markdown and puts all images, including tables and equations, in one flat `figures/` folder. Neither replaces the other yet. Whether the protocol output becomes the readable `<paper-name>.md` of a result, an export, or a separate artifact is owned by #18.
+
+**App defect found (not fixed).** `internal/source/poppler/` reads word boxes and renders pages in the MediaBox frame, while `pdfinfo` page size and the PDF.js Review outline use the CropBox. D23 decides the frame for the protocol; the app change belongs to branch `front-n-back`. Details: issue #39.
 
 ## User decisions and implementation — 2026-12-13
 

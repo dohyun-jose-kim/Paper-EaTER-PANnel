@@ -17,7 +17,7 @@ This file is the cumulative decision record for the LLM-feed protocol. Each prot
 
 ## Decision table
 
-All decisions below were made in a structured dialogue on 2026-12-14, 2026-12-15, and 2026-12-17. The agent presented the alternatives side by side with the same example data, and the user chose one. Each decision applies to the output structure, not to the method.
+All decisions below were made in a structured dialogue on 2026-12-14, 2026-12-15, and 2026-12-17. The agent presented the alternatives side by side with the same example data, and the user chose one. Decisions 1–21 and 24 apply to the output structure. Decisions 22 and 23 also fix two tools of the method: the crop tool and the page box.
 
 | # | Date | Topic | Decision | Alternatives considered | Status | Version |
 |---|---|---|---|---|---|---|
@@ -35,7 +35,7 @@ All decisions below were made in a structured dialogue on 2026-12-14, 2026-12-15
 | 12 | 2026-12-15 | Scope of 06 Resources (prompt loop P-2) | Only the paper's own availability statements, verbatim. No URLs or identifiers from 08 References or other sections. Placeholder `_No resources section in the source._` when there is no statement. | v0.1.4 wording "printed links or identifiers", which two judges read in opposite ways (copy reference URLs into 06; or not) | Confirmed (user) | v0.1.5 |
 | 13 | 2026-12-15 | 09 for a separate supplementary file with no printed name (prompt loop P-3; refines 11) | One line `Separate supplementary file (not converted in this version): <printed URL or DOI>`. The original statement stays in its block (for example 07); the line is a pointer, not a duplicate. Fallback when neither URL nor DOI is printed: `not named in the source` (LLM-Proposed). | 09 empty; 09 holds the statement and 07 drops it | Confirmed (user); fallback LLM-Proposed | v0.1.5 |
 | 14 | 2026-12-15 | Corresponding-author e-mail (prompt loop P-5) | Kept in `corresponding_authors` after the name, verbatim: `"B. Author (b.author@example.org)"`. Name only when no address is printed. | Not kept (the address is dropped) | Confirmed (user) | v0.1.5 |
-| 15 | 2026-12-15 | Position of figures and tables in the final Markdown | Every figure and table entry has `page` and `bbox`, whether or not image files are made. `null` is not allowed in the final Markdown. | v0.1.5 rule: `bbox` may be `null` if unknown | Confirmed (user) | v0.1.6 |
+| 15 | 2026-12-15 | Position of figures and tables in the final Markdown | Every figure and table entry has `page` and `bbox`, whether or not image files are made. `null` is not allowed in the final Markdown. | v0.1.5 rule: `bbox` may be `null` if unknown | Confirmed (user). Refined by #21 (a missing `bbox` is a reported failure). | v0.1.6 |
 | 16 | 2026-12-17 | Form of the final output (closes O-6) | One Markdown file with a `figures/` folder (form B in [`OUTPUT-FORMAT/`](../../OUTPUT-FORMAT/README.md)). Image links point into `figures/`. Every entry keeps `page` and `bbox` (decision 15). | One Markdown file only (form A) | Confirmed (user) | v0.1.6 |
 | 17 | 2026-12-17 | Printed text that carries information but has no clear place in 01–09 | Keep it in a new last section, `## 10.` after 09. Not in 07, because 07 holds only what the authors declare. Scope: text extracted as information whose place is ambiguous, for example page-footer dates, copyright, and license text. Page numbers are not collected. The protocol forbids both omission and generated text, so this section keeps such text verbatim. A later step cleans this potential noise; text that it removes stays recoverable (M-7). | Leave the text out; put it in 07 Declarations | Confirmed (user); name in decision 18 | v0.1.6 |
 | 18 | 2026-12-17 | Name of section 10 and repeated text (closes O-7) | The heading is `## 10. VERBATIM-NOISE`. Text printed the same way on several pages is kept once, where possible. Page numbers are not collected (decision 17). | `verbatin-noise` (spelling corrected by the user); keeping every occurrence | Confirmed (user) | v0.1.6 |
@@ -90,7 +90,7 @@ Review record: [`reviews/2026-12-15-agy-v0.1.2/`](reviews/2026-12-15-agy-v0.1.2/
 | O-8 | Display equations as regions. **Closed 2026-12-17 by decision 24.** Still open: an equation that continues on the next page or column. |
 | O-9 | The page box of `bbox`: CropBox or MediaBox. C13 says "the page as it is displayed" but names no box. Poppler `pdftotext` and `pdftoppm` default to the MediaBox; `pdfinfo` page size and PDF.js use the CropBox. Issue [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39) (published 2026-12-17). **Closed 2026-12-17 by decision 23 (CropBox).** |
 
-### Method (not yet discussed)
+### Method
 
 | ID | Item |
 |---|---|

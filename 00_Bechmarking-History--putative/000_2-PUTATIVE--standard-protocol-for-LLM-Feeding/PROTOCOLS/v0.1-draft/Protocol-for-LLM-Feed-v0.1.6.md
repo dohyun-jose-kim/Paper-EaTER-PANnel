@@ -15,7 +15,7 @@ In this file, "must" and "must not" are requirements. "Dn" refers to decision n 
 
 ## Changes from v0.1.5
 
-v0.1.6 adds the decisions of 2026-12-15 and 2026-12-17 that v0.1.5 did not contain. D15 and D16 come from the comparison of output forms in `../../OUTPUT-FORMAT/`. D17–D22 come from the review of the paused prompt loop (`../../PROMPT-LOOP/STATUS-2026-12-15.md`).
+v0.1.6 adds the decisions of 2026-12-15 and 2026-12-17 that v0.1.5 did not contain. D15 and D16 come from the comparison of output forms in `../../OUTPUT-FORMAT/`. D17–D22 come from the review of the paused prompt loop (`../../PROMPT-LOOP/STATUS-2026-12-15.md`). D23 comes from the page-box defect in issue #39. D24 is a user request of 2026-12-17.
 
 - D16 (output form): one Markdown file with a `figures/` folder. Confirmed (user).
 - D15 and D21 (03, 09): every figure and table entry must have `page` and `bbox`. If the model does not give a `bbox`, the entry has `"bbox": null` and no image link. This is a reported failure. Confirmed (user).

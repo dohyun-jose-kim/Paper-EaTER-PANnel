@@ -2,7 +2,7 @@
 
 This folder compares two forms of the final output for one paper. On 2026-12-17 the user chose **form B, Markdown with figures** (decision 16 in [`protocol-decisions.md`](../PROTOCOLS/v0.1-draft/protocol-decisions.md#decision-table); this closes O-6). The comparison below is kept as the basis of that choice. Related issue: [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18).
 
-Both forms use the Markdown structure of [protocol v0.1.5](../PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.5.md). Metadata and captions are inside the Markdown file. Every figure and table entry also has its position (`page` and `bbox`) there, whether or not image files are made (D15, Confirmed by the user). An image can therefore always be cropped from the PDF later.
+Both forms use the Markdown structure of [protocol v0.1.5](../PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.5.md). The examples are not updated to [v0.1.6](../PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md), which adds section 10 and display-equation entries. Metadata and captions are inside the Markdown file. Every figure and table entry also has its position (`page` and `bbox`) there, whether or not image files are made (D15, Confirmed by the user). An image can therefore always be cropped from the PDF later.
 
 | | [A. Markdown only](A-md-only/paper.md) | [B. Markdown with figures](B-md-with-figures/paper.md) |
 |---|---|---|
@@ -26,7 +26,7 @@ The sheets in `bbox-check-p009/` show PDF pages with the `bbox` values that Code
 - [Sheet 1](bbox-check-p009/sheet1.png), [sheet 2](bbox-check-p009/sheet2.png), [sheet 3](bbox-check-p009/sheet3.png).
 - **Codex:** all 44 boxes are on the correct figure or table. Some boxes are tight and can cut labels at the edge. This was a visual check at low resolution.
 - **agy:** all 44 `bbox` values are `null`, so its output cannot be cropped and does not meet D15. See the next section.
-- The p009 runs produced no image files. Who makes them is open (M-3).
+- The p009 runs produced no image files. Since decision D22 (2026-12-17), Poppler `pdftoppm -cropbox` crops them from `page` and `bbox`; see [`SCRIPTS-without-LLM/`](../SCRIPTS-without-LLM/README.md).
 - Sheet 1 cuts the lower part of `biorxiv33 fig-1`.
 
 The pages and figures belong to the authors or publishers of the papers.

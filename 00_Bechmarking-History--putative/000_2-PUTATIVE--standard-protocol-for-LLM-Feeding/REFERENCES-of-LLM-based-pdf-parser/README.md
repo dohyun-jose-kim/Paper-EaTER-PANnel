@@ -2,7 +2,7 @@
 
 This folder holds the prior research and program survey. The survey is a prerequisite for `PROTOCOLS/v0.1`.
 
-Status: **empty**. No entry has been surveyed or verified.
+Status: **surveyed, not verified** (updated 2026-12-17). The survey ran on 2026-12-14 in five categories (A–E, 87 entries in `*/entries/`, with a `SUMMARY.md` per category). Every entry has `verification: not-verified`.
 
 ## Purpose
 

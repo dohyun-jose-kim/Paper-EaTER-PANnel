@@ -2,7 +2,7 @@
 
 This folder defines the shared protocol for the LLM runs `002`–`004`. The protocol makes those runs comparable with each other and with the code baseline `001`. The parent benchmark is `000_1-BENCHMARKING-THE-FOUR`.
 
-Status: **putative**. No protocol version is fixed.
+Status: **putative**. No protocol version is fixed. The current draft is [`PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md`](PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md) (2026-12-17).
 
 ## Layout
 
@@ -10,8 +10,11 @@ Status: **putative**. No protocol version is fixed.
 000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/
 ├── README.md                              (this file)
 ├── REFERENCES-of-LLM-based-pdf-parser/    prior research and program survey
-└── PROTOCOLS/                             one directory per protocol version
-    └── v0.1-draft/
+├── PROTOCOLS/                             one directory per protocol version
+│   └── v0.1-draft/                        protocol texts v0.1.1–v0.1.6 and the decision record
+├── PROMPT-LOOP/                           prompt iterations p001–p009 (paused; papers, inputs, runs stay local)
+├── OUTPUT-FORMAT/                         examples of the output forms (form B chosen, D16)
+└── SCRIPTS-without-LLM/                   crop and check scripts that call no model (issue #33)
 ```
 
 ## Order of work
@@ -36,7 +39,7 @@ REFERENCES survey ──► PROTOCOLS/v0.1 fixed ──► 002 / 003 / 004 runs 
 - The survey scope and its entry format (see `REFERENCES-of-LLM-based-pdf-parser/README.md`).
 - The arm definitions: how to enforce and audit native-only runs in each CLI (Codex, Claude Code, Antigravity).
 - The input set: whether to use the same 7 PDFs as `001`.
-- The output tar schema: bibliographic data, figure captions, paragraph continuity, and heading hierarchy.
+- ~~The output tar schema~~: replaced by the output form of D16 (one Markdown file with a `figures/` folder) and the section rules of the protocol draft.
 - The evaluation rubric (owned by `000_1`).
 
 ## Session snapshot — 2026-12-14 (Korean, preserved as given)
