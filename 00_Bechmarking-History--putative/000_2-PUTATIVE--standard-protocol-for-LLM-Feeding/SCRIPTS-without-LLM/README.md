@@ -2,7 +2,7 @@
 
 Scripts that check or complete a converted Markdown file against its source PDF. They use Poppler (`pdftotext`, `pdfinfo`, `pdftoppm`) and the Python standard library. No model is called.
 
-- Protocol: [`v0.1.6`](../PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md), decisions D15, D17–D19, D21, D22, and C13 in [`protocol-decisions.md`](../PROTOCOLS/v0.1-draft/protocol-decisions.md).
+- Protocol: [`v0.1.6`](../PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md), decisions D15, D17–D19, D21–D24 and C13 in [`protocol-decisions.md`](../PROTOCOLS/v0.1-draft/protocol-decisions.md).
 - Issue: [#33](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/33) (published 2026-12-17).
 - Status: first version, 2026-12-17. Tested only on the local prompt-loop outputs of p009 (6 papers, Codex and agy). Those outputs follow v0.1.5, so they have no section 10.
 
@@ -25,6 +25,12 @@ python3 check_converted_markdown_against_pdf_without_llm.py paper.pdf paper.md -
 - **Citations.** natgen-review14 has 2 baseline citations after `reference`. The script finds Codex 1 of 2 and agy 2 of 2 written as `<sup>`. This agrees with the prompt-loop report. natmeth24: 3 of 3 written correctly by both workers.
 - **Identifiers.** After the line-break fix, mismatches remain in 3 of 6 papers. natmeth24: 11 version numbers and 1 DOI are not in the text layer; pages 22–24 have no text layer, and the tokens probably come from there (not verified). biorxiv33: 1 DOI is split in the text layer and its second part stands elsewhere in the reading order. nar10: 1 DOI from a page edge is not in the Markdown; v0.1.6 puts that text in section 10.
 - **Page edges.** Repeated segments find running headers and footers, for example the journal line and the author running head. Under v0.1.5 the workers left most of them out or put them in 07 (nar10). Under v0.1.6 they belong in section 10.
+
+## Remaining checks
+
+The [p010 prompt](../PROMPT-LOOP/prompts/p010-base.md) is available. It has not been run. The p009 evidence cannot establish section 10 coverage or display-equation completeness. The crop script uses the supplied entries. Matching printed equation numbers against `eq-N` entries remains open in [#33](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/33). Unnumbered display equations and multi-line equations need separate consideration.
+
+Keep confirmed false positives separate from unexplained mismatches. A DOI split out of reading order can trigger a false positive. A page without a text layer gives insufficient evidence. A line inside the edge band alone cannot establish that it is a footer.
 
 ## Limits
 

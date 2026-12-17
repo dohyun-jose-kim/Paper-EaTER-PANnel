@@ -12,7 +12,7 @@ Status: **putative**. No protocol version is fixed. The current draft is [`PROTO
 ├── REFERENCES-of-LLM-based-pdf-parser/    prior research and program survey
 ├── PROTOCOLS/                             one directory per protocol version
 │   └── v0.1-draft/                        protocol texts v0.1.1–v0.1.6 and the decision record
-├── PROMPT-LOOP/                           prompt iterations p001–p009 (paused; papers, inputs, runs stay local)
+├── PROMPT-LOOP/                           p001–p009 tested, p010 drafted (loop paused)
 ├── OUTPUT-FORMAT/                         examples of the output forms (form B chosen, D16)
 └── SCRIPTS-without-LLM/                   crop and check scripts that call no model (issue #33)
 ```
@@ -34,12 +34,15 @@ REFERENCES survey ──► PROTOCOLS/v0.1 fixed ──► 002 / 003 / 004 runs 
 | 2026-12-14 | Each LLM is run in two arms: **native-only** (the model reads the PDF directly; code-based extractors are forbidden) and **tool-allowed** (the agent selects its own tools). | Provisionally accepted (user). The user stated that the arm design still needs consideration. Arm definitions and enforcement are open. |
 | 2026-12-14 | Protocols are versioned as separate directories under `PROTOCOLS/`. | Confirmed (user) |
 
+## Current evidence
+
+The [survey](REFERENCES-of-LLM-based-pdf-parser/README.md) contains 87 entries across five categories. The reported claims remain unverified. The [prompt loop](PROMPT-LOOP/STATUS-2026-12-15.md) remains paused. [p009](PROMPT-LOOP/FINAL-PROMPT-p009.md) was evaluated against v0.1.5 with additional rules. [p010](PROMPT-LOOP/prompts/p010-base.md) embeds v0.1.6 and has no run results. Keep papers, inputs and outputs local.
+
 ## Open items
 
-- The survey scope and its entry format (see `REFERENCES-of-LLM-based-pdf-parser/README.md`).
 - The arm definitions: how to enforce and audit native-only runs in each CLI (Codex, Claude Code, Antigravity).
 - The input set: whether to use the same 7 PDFs as `001`.
-- ~~The output tar schema~~: replaced by the output form of D16 (one Markdown file with a `figures/` folder) and the section rules of the protocol draft.
+- The relationship between D16 and the app’s result and export layouts remains open in [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18).
 - The evaluation rubric (owned by `000_1`).
 
 ## Session snapshot — 2026-12-14 (Korean, preserved as given)
