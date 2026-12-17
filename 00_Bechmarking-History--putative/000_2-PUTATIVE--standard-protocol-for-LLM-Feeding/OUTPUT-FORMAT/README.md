@@ -1,6 +1,6 @@
 # OUTPUT-FORMAT
 
-This folder compares two forms of the final output for one paper. The choice is **open** (O-6 in [`protocol-decisions.md`](../PROTOCOLS/v0.1-draft/protocol-decisions.md#open-items)). Related issue: [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18).
+This folder compares two forms of the final output for one paper. On 2026-12-17 the user chose **form B, Markdown with figures** (decision 16 in [`protocol-decisions.md`](../PROTOCOLS/v0.1-draft/protocol-decisions.md#decision-table); this closes O-6). The comparison below is kept as the basis of that choice. Related issue: [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18).
 
 Both forms use the Markdown structure of [protocol v0.1.5](../PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.5.md). Metadata and captions are inside the Markdown file. Every figure and table entry also has its position (`page` and `bbox`) there, whether or not image files are made (D15, Confirmed by the user). An image can therefore always be cropped from the PDF later.
 
