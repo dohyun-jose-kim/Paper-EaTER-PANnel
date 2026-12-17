@@ -1,6 +1,6 @@
 # Protocol clarifications found by the prompt loop
 
-Base: protocol v0.1.4 (`PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.4.md`). The protocol files are not edited here, because the loop writes only inside `PROMPT-LOOP/`. These items were written into protocol v0.1.5 on 2026-12-15 (P-1 → C11, P-2 → D12, P-3 → D13, P-4 → C12, P-5 → D14). The loop applies them through `rubric/protocol-r004.md` (judge) and `prompts/p004-base.md` (workers). r003/p003 held P-1 to P-4.
+Base: protocol v0.1.4 (`PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.4.md`). The protocol files are not edited here, because the loop writes only inside `PROMPT-LOOP/`. These items were written into protocol v0.1.5 on 2026-12-15 (P-1 → C11, P-2 → D12, P-3 → D13, P-4 → C12, P-5 → D14). On 2026-12-17, P-6 to P-9 were written into protocol v0.1.6: P-6, P-8, and P-9 as D20, and P-7 as D19 (Confirmed (user)). The status and "Candidate for v0.1.6" notes in the table below are as of 2026-12-15. The loop applies them through `rubric/protocol-r004.md` (judge) and `prompts/p004-base.md` (workers). r003/p003 held P-1 to P-4.
 
 | # | Section | Clarification | Status | Evidence |
 |---|---|---|---|---|

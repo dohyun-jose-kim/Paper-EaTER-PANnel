@@ -12,4 +12,4 @@ Each protocol version is a separate directory. A run in `002`–`004` must recor
 
 | Version | Status | Note |
 |---|---|---|
-| `v0.1-draft` | Draft, blocked | Waits for the survey in `../REFERENCES-of-LLM-based-pdf-parser/`. |
+| `v0.1-draft` | Draft | Current text: [`Protocol-for-LLM-Feed-v0.1.6.md`](v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md) (2026-12-17). Decisions: [`protocol-decisions.md`](v0.1-draft/protocol-decisions.md). Not frozen. |

@@ -2,7 +2,7 @@
 
 This folder defines the shared protocol for the LLM runs `002`–`004`. The protocol makes those runs comparable with each other and with the code baseline `001`. The parent benchmark is `000_1-BENCHMARKING-THE-FOUR`.
 
-Status: **putative**. No protocol version is fixed.
+Status: **putative**. No protocol version is fixed. The current draft is [`PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md`](PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md) (2026-12-17).
 
 ## Layout
 
@@ -10,8 +10,11 @@ Status: **putative**. No protocol version is fixed.
 000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/
 ├── README.md                              (this file)
 ├── REFERENCES-of-LLM-based-pdf-parser/    prior research and program survey
-└── PROTOCOLS/                             one directory per protocol version
-    └── v0.1-draft/
+├── PROTOCOLS/                             one directory per protocol version
+│   └── v0.1-draft/                        protocol texts v0.1.1–v0.1.6 and the decision record
+├── PROMPT-LOOP/                           p001–p009 tested, p010 drafted (loop paused)
+├── OUTPUT-FORMAT/                         examples of the output forms (form B chosen, D16)
+└── SCRIPTS-without-LLM/                   crop and check scripts that call no model (issue #33)
 ```
 
 ## Order of work
@@ -31,12 +34,15 @@ REFERENCES survey ──► PROTOCOLS/v0.1 fixed ──► 002 / 003 / 004 runs 
 | 2026-12-14 | Each LLM is run in two arms: **native-only** (the model reads the PDF directly; code-based extractors are forbidden) and **tool-allowed** (the agent selects its own tools). | Provisionally accepted (user). The user stated that the arm design still needs consideration. Arm definitions and enforcement are open. |
 | 2026-12-14 | Protocols are versioned as separate directories under `PROTOCOLS/`. | Confirmed (user) |
 
+## Current evidence
+
+The [survey](REFERENCES-of-LLM-based-pdf-parser/README.md) contains 87 entries across five categories. The reported claims remain unverified. The [prompt loop](PROMPT-LOOP/STATUS-2026-12-15.md) remains paused. [p009](PROMPT-LOOP/FINAL-PROMPT-p009.md) was evaluated against v0.1.5 with additional rules. [p010](PROMPT-LOOP/prompts/p010-base.md) embeds v0.1.6 and has no run results. Keep papers, inputs and outputs local.
+
 ## Open items
 
-- The survey scope and its entry format (see `REFERENCES-of-LLM-based-pdf-parser/README.md`).
 - The arm definitions: how to enforce and audit native-only runs in each CLI (Codex, Claude Code, Antigravity).
 - The input set: whether to use the same 7 PDFs as `001`.
-- The output tar schema: bibliographic data, figure captions, paragraph continuity, and heading hierarchy.
+- The relationship between D16 and the app’s result and export layouts remains open in [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18).
 - The evaluation rubric (owned by `000_1`).
 
 ## Session snapshot — 2026-12-14 (Korean, preserved as given)
