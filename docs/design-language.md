@@ -1,6 +1,17 @@
 # Design language — plain research tool
 
-Status: the **direction** is Confirmed by the user (2026-12-12): mix the arXiv listing pages and sourcehut, and remove the generated "AI look". The concrete numbers and rules below are LLM-Proposed. Use this file for every screen (H-04), the development shell, and the React UI (P-01). Update it instead of restating rules elsewhere.
+Status: the **direction** is Confirmed by the user (2026-12-12): mix the arXiv listing pages and sourcehut, and remove the generated "AI look". The numerical values and example styling rules are LLM-Proposed unless marked otherwise. Use this file for the React UI and native views. Update it instead of restating rules elsewhere.
+
+## Shared layout and navigation
+
+**Confirmed direction, 2026-12-17.** See the [decision record](design-status.md#frontend-and-launcher-decisions).
+
+- Align the header, navigation, compact pipeline diagram, title, content origin and primary action area on one responsive grid. Allow the Review panes to span the workspace. Avoid independent pixel offsets for each screen.
+- Start with profile selection and creation on a cover page. Show the chosen profile’s Dashboard after activation. Peter Pan artwork on the cover is optional.
+- Keep pipeline progress visible throughout the workflow. Open the Dashboard directly or expand a stage in context. Show the unit beside each count. Distinguish ongoing work, user confirmation and persistence, including unsaved changes after navigation.
+- Use the project mascot temporarily on the app and Dock. Simplify the menu bar icon and Chrome favicon. These placements are exceptions to the default rules for decoration.
+
+**Design checks.** Compare the same content across screens and at different widths. Check long titles, queue responses, benchmark columns, zoom and keyboard focus. Preserve the PDF aspect ratio and the alignment of source outlines. Use text in addition to any color or motion cue. See [#25](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/25), [#26](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/26), [#27](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/27), [#36](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/36), [#37](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/37), [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39), [#42](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/42).
 
 ## Why
 
@@ -47,7 +58,7 @@ Background is white. No gradients, no glass, no glow, no colored shadows. Status
 
 **Shape and space**
 - Corners 0–2 px. Borders 1 px. No box shadows.
-- Spacing scale 4, 8, 12, 16, 24 px. Text pages max 960 px wide; the review workspace uses the full width.
+- Spacing scale 4, 8, 12, 16, 24 px. Use 960 px as a proposed reading measure within the grid. Let data tables and Review use the available width.
 - Lists before cards. A paper is a list entry (identifier line, bold title, metadata line), like an arXiv listing. Use a table when the user compares values.
 
 **Components**
@@ -55,7 +66,7 @@ Background is white. No gradients, no glass, no glow, no colored shadows. Status
 - Tabs: text with a 2 px underline on the active tab.
 - Buttons: flat, 1 px border, square. One primary button per screen.
 - Notices: flat tinted box with a 1 px left or full border and one sentence.
-- Icons: none by default. Use text labels. No emoji.
+- Icons: none by default. Use text labels. No emoji. Keep the confirmed identity placements above.
 - Motion: none, except an immediate state change. No fade-in on sections, no typing effect.
 
 **Copy**
@@ -79,7 +90,9 @@ Review layout: A 3-pane (Confirmed by the user, 2026-12-12): item queue | source
 | Confirm | Change set as a table or a diff list; Yes / No as two flat buttons, neither preselected |
 | Result | Definition list of outcome fields; history as a dated list |
 
-## Review checklist (reject the screen if any item is present)
+## Review checklist
+
+Apply the confirmed placement exceptions above when reviewing these defaults.
 
 - Gradient, glass, glow or decorative illustration
 - Cream or beige page background, display serif headline, italic accent word
