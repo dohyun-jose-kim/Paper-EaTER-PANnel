@@ -10,7 +10,7 @@ Status: **draft** (updated 2026-12-17). The survey in `../../REFERENCES-of-LLM-b
 | Arm enforcement | How to forbid and audit code-based extractors in each CLI. | Unresolved |
 | Input set | Candidate: the 7 PDFs in `testdata/local/inbox` (221 pages), as used in `001`. | Proposed |
 | Models | `002` Codex / gpt-6.1-terra, `003` Claude / claude-sonnet-5-5, `004` Antigravity / gemini-4-neon. Effort: Medium. | From the `000_1` folder plan The prompt loop of 2026-12-15 used Codex `gpt-6.3-astra` (medium) and agy `gemini-4-neon-high`. |
-| Prompt | Latest: [`FINAL-PROMPT-p009.md`](../../PROMPT-LOOP/FINAL-PROMPT-p009.md), based on v0.1.5. It passed 4 of 6 papers (Codex) and 3 of 6 (agy). No prompt for v0.1.6 yet. | Unresolved (M-4) |
+| Prompt | Latest: [`FINAL-PROMPT-p009.md`](../../PROMPT-LOOP/FINAL-PROMPT-p009.md), based on v0.1.5. It passed 4 of 6 papers (Codex) and 3 of 6 (agy). For v0.1.6: [`prompts/p010-base.md`](../../PROMPT-LOOP/prompts/p010-base.md) (2026-12-17), not run. | Unresolved (M-4) |
 | Output form | One Markdown file with a `figures/` folder (D16). Images are cropped with Poppler `pdftoppm -cropbox` (D22, D23). Replaces the earlier "output tar schema" item. | Confirmed (user) |
 | Run log and cost record | — | Unresolved |
 
