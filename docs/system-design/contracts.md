@@ -1,9 +1,9 @@
 # Shared data and command contracts — draft 0.2
 
-Updated: 2026-12-13.
+Updated: 2026-12-17.
 
 **Implementation note (2026-12-13).** The one-loop UI implements a subset of these contracts. Its wire shapes are in the [UI loop routes](local-runtime-spec.md#ui-loop-routes-llm-proposed) and the contract examples in `internal/api/testdata/contract/`. Known differences:
-- **Paper identity:** a paper is identified by its source SHA-256 digest, not a generated UUID. This follows the #15 layout the user accepted on 2026-12-13 (`papers/<paper-id>/`, never renamed).
+- **Paper identity.** The legacy paper ID is a SHA-256 digest. In profile mode, distinguish the library entry ID, catalog ID and original source digest. See [ownership](#user-profile-ownership).
 - **Plan routes:** a route is a CLI profile only; the `accountConfirmed` flag was removed in Phase C ([user profile](../design-status.md#user-profile-account--2026-12-13)).
 - **CLI change pauses:** `GET /api/pauses` and `POST /api/pauses/resolve` ([H-05 change pause](local-runtime-spec.md#h-05-account-and-quota-policy)).
 
@@ -26,7 +26,7 @@ Status: **LLM-Confirmed engineering contract**, except explicitly labeled candid
 
 ## User profile ownership
 
-**Current implementation.** The [importer](../../internal/pipeline/importer/importer.go) reuses identical bytes at `<digest>/source.pdf`. The [paper detail handler](../../internal/api/loop.go) derives the display title from the filename and joins review counts and runs by digest. The [review log](../../internal/api/review_loop.go) is paper-local. The [execution plan](../../internal/scheduler/plan.go) binds the paper digest and per-call page evidence. Its CLI profile identifies a route, model and effort. It does not identify a human workspace.
+**Current implementation.** The [app](../../cmd/paper-eater-pannel/main.go) configures a profile workspace. The [paper detail handler](../../internal/api/loop.go) uses a library entry ID in the wire field `digest`, the original PDF hash in `sourceDigest` and the logical paper reference in `catalogId`. Profile metadata supplies the title. The filename-derived title is a fallback on the legacy path. Review and approval history belong to the profile entry. CLI profiles identify execution routes.
 
 **Confirmed ownership rules.** Profile names are user-defined. CLI login belongs to the machine. The following scopes apply to persisted records and to the lists, counts, rankings and notifications derived from them.
 
@@ -56,7 +56,14 @@ For acceptance, open a preview showing a Global title, update that title in anot
 
 ## Batch Review and registration
 
-**Confirmed workflow.** Select one or more PDFs. For each file, show the filename, available title and journal, their sources, and candidates from both the shared catalog and main papers in the same batch. Label filename-derived titles as fallbacks. Show an unknown journal as unknown. The user compares candidates and chooses to register a paper, link to a paper with a role, or exclude this file. A byte match can suggest reuse. Only the user's decision establishes the relationship. Searching the catalog directly also supports linking an existing original into the current profile.
+**Confirmed temporary restriction ([#34](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/34)).** Keep the controls and stop any selection of two or more PDFs before upload, including a main paper with its supplement. Preserve single-file import. Display these two lines exactly.
+
+> we are currently working on batch input stability issue.<br>
+> thank you for your patience.
+
+The current API still accepts multiple files. The restriction is a UI requirement awaiting implementation. Preserve the registration contract and test it separately.
+
+**Underlying batch workflow.** Select one or more PDFs. For each file, show the filename, available title and journal, their sources, and candidates from both the shared catalog and main papers in the same batch. Label filename-derived titles as fallbacks. Show an unknown journal as unknown. The user compares candidates and chooses to register a paper, link to a paper with a role, or exclude this file. A byte match can suggest reuse. Only the user's decision establishes the relationship. Searching the catalog directly also supports linking an existing original into the current profile.
 
 | State or event | Required outcome |
 |---|---|
@@ -119,12 +126,12 @@ Explicit override can proceed after disclosure under the accepted policy. It doe
 LLM-Confirmed mechanics preserve the accepted rules:
 
 1. Retain planned call IDs and original order. Missing candidates do not reduce the denominator. A still-running or uncertain call is not silently labeled failed.
-2. Normal review leaves content disagreements pending despite a majority. Override help explains strict majority, arbitrary original-query-1 fallback, and their limits.
+2. Disclose minority candidates under a strict majority. Minority status alone creates no review item. Every near-match still requires user judgment. The additional safeguard in [#17](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/17) remains unselected. Override help explains strict majority, arbitrary original-query-1 fallback, and their limits.
 3. Preserve the accepted override order: explicit human choice first; otherwise strict majority; otherwise original query 1 when that rule is applicable and query 1 has a usable result. If query 1 is unavailable at this fallback, automatically select the first usable candidate in original call order and record the fallback basis.
 4. In the accepted A/A/missing/missing/missing case, disclose overall failed output and 2/5 agreement; preserve candidates and obtain the user's choice. Do not silently apply arbitrary fallback or relabel the earlier failure as successful majority. The [Confirmed failure boundary](../design-status.md#failure-boundary-for-the-override-route--2026-12-12) generalizes this case: when usable candidates are at most half of the planned calls, even counting every non-terminal call as potentially usable, the item has an overall failed outcome and the override route makes no automatic selection. This boundary keeps rule 3's first-usable fallback reachable.
 5. Every admitted candidate addition or change increments the paper's eligibility version. An isolated staging result is not yet admitted. Admission never mutates an existing approval payload or pools votes across runs without an explicit policy.
 
-**LLM-Proposed cohort policy (U-05/H-01):** define a voting cohort by one approved run, source revision and aligned effective scope. Show reruns separately. Snapshot the cohort and terminal/arrival observations at confirmation. Cross-run automatic pooling requires a human policy decision. The confirmed missing-query-1 fallback uses original call order.
+**Confirmed cohort policy (H-01).** Count votes separately for each approved run, covered page and method. Keep reruns separate. Never pool earlier votes. The missing-query-1 fallback uses original call order.
 
 **Equivalence profile (U-05/H-01):** the [Confirmed equivalence decision](../design-status.md#candidate-equivalence-near-match-review-and-judgment-log--2026-12-12) makes exact matches automatic and sends near-matches (similarity at or above the review threshold, initially 99.80%, below 100%) to a user judgment every time; only `same` merges votes, and each judgment is logged for calibration. The engineering profile below remains LLM-Proposed. Count at most one vote per original call for an aligned review item. Compare a versioned value projection containing the item's exact text/notation or typed values, relationships and referenced asset digests; exclude call IDs, timestamps and other generation metadata. Preserve the compared projection bytes and comparison-profile version. Uncertain alignment cannot establish an equivalent vote. Do not introduce semantic similarity, silent whitespace/notation normalization, threshold-based automatic merging or cross-run pooling as an automatic match. Near-match similarity uses code-point edit distance over the exact projection. This conservative profile may expose extra disagreements for human review; equivalence acceptance and source fixtures remain H-01/EV-02.
 
@@ -156,7 +163,11 @@ SSE cursors use `serverEpoch:sequence`; snapshot data and cursor come from one s
 
 **LLM-Confirmed preservation contract:** retain original PDF bytes, raw extraction bytes, source images and transform/version references. Normalized text exists only as a separate comparison view with an offset map. Never silently replace source text with whitespace normalization, dehyphenation, OCR or inferred reading order. Source line/paragraph relationships and uncertainty remain inspectable.
 
-**LLM-Proposed coordinate profile (U-02):** use a one-based source page index; normalized `[0,1]` rectangles with origin at the top-left of the unrotated CropBox; retain original MediaBox/CropBox, PDF page rotation, coordinate units, render scale and forward/inverse transform. CLI crop images and browser overlays reference this same record. Text offsets use Unicode code-point units within an identified immutable text version; the frontend explicitly converts JavaScript UTF-16 offsets. No normalization can silently preserve an old offset map.
+**Coordinate contract (D23, Confirmed).** Use the displayed CropBox after page rotation for every protocol `bbox`. Measure in PDF points from the top-left, with x increasing rightward and y downward (C13, LLM-Confirmed). This supersedes the proposed normalized, unrotated rectangle for interchange. Preserve original page boxes, rotation, units and transforms. Convert any internal representation explicitly before comparing regions. See the [protocol decisions](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/blob/6fc5cb636bfc2ae351f8c06fae3ade16692f5b41/00_Bechmarking-History--putative/000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROTOCOLS/v0.1-draft/protocol-decisions.md) and [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39).
+
+**Verification pending.** Use an offset CropBox, a 90-degree rotation and a page with both. Check that extracted words, the crop and the Review outline cover the same known marker at two viewport widths. The app still mixes frames. The existing transcription parser does not populate candidate boxes.
+
+**LLM-Proposed text offsets.** Use Unicode code points within an immutable text version. Convert JavaScript UTF-16 offsets explicitly. Rebuild the offset map if normalization changes the text.
 
 EV-02 must check rotated/cropped pages, ligatures, combining characters, scientific symbols, multi-column layout, OCR-only pages and bounding-box drift. No alignment threshold is selected without that evidence. Uncertain correspondence creates a review reason rather than forced alignment. A retained image/path does not prove that a model received or inspected it; record observed delivery separately.
 
