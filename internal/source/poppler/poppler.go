@@ -1,8 +1,9 @@
 // Package poppler wraps the Poppler command-line tools for model-free source
 // extraction: page geometry (pdfinfo), word boxes in reading-order flows
-// (pdftotext -bbox-layout), and page rendering (pdftoppm). Coordinates from
-// pdftotext are PDF points with a top-left origin on the displayed (rotated)
-// page. EV-02a evidence is recorded in docs/evidence/ev-02.md.
+// (pdftotext -bbox-layout), and page rendering (pdftoppm). Every call uses the
+// CropBox (decision D23, issue #39): coordinates are PDF points with a top-left
+// origin on the displayed page, which is the CropBox after /Rotate. EV-02a
+// evidence is recorded in docs/evidence/ev-02.md.
 package poppler
 
 import (
@@ -21,10 +22,10 @@ import (
 
 // Page is one page's geometry from pdfinfo.
 type Page struct {
-	Number         int
-	Width, Height  float64 // displayed size in points (after rotation)
-	Rotate         int
-	MediaW, MediaH float64 // unrotated media box size
+	Number        int
+	Width, Height float64 // displayed size in points (CropBox after rotation)
+	Rotate        int
+	CropW, CropH  float64 // unrotated CropBox size: pdfinfo "Page size"
 }
 
 // Version returns the first line of `pdfinfo -v`.
@@ -32,9 +33,14 @@ func Version(ctx context.Context) (string, error) {
 	return toolVersion(ctx, "pdfinfo")
 }
 
-// ToolVersions identifies each tool contributing to cached evidence (LLM-Proposed).
+// PageFrame names the page box of every Poppler call in this package. It is
+// part of ToolVersions, so evidence cached in another frame is not reused.
+const PageFrame = "page frame: CropBox after rotation (D23)"
+
+// ToolVersions identifies each tool and the page frame contributing to cached
+// evidence (LLM-Proposed).
 func ToolVersions(ctx context.Context) (string, error) {
-	var versions []string
+	versions := []string{PageFrame}
 	for _, name := range []string{"pdfinfo", "pdftotext", "pdftoppm"} {
 		v, err := toolVersion(ctx, name)
 		if err != nil {
@@ -80,8 +86,8 @@ func Info(ctx context.Context, pdf string) ([]Page, error) {
 	for _, line := range strings.Split(string(out), "\n") {
 		if m := reSize.FindStringSubmatch(line); m != nil {
 			i, _ := strconv.Atoi(m[1])
-			pages[i-1].MediaW, _ = strconv.ParseFloat(m[2], 64)
-			pages[i-1].MediaH, _ = strconv.ParseFloat(m[3], 64)
+			pages[i-1].CropW, _ = strconv.ParseFloat(m[2], 64)
+			pages[i-1].CropH, _ = strconv.ParseFloat(m[3], 64)
 		} else if m := reRot.FindStringSubmatch(line); m != nil {
 			i, _ := strconv.Atoi(m[1])
 			pages[i-1].Rotate, _ = strconv.Atoi(m[2])
@@ -89,9 +95,9 @@ func Info(ctx context.Context, pdf string) ([]Page, error) {
 	}
 	for i := range pages {
 		p := &pages[i]
-		p.Width, p.Height = p.MediaW, p.MediaH
+		p.Width, p.Height = p.CropW, p.CropH
 		if p.Rotate%180 != 0 {
-			p.Width, p.Height = p.MediaH, p.MediaW
+			p.Width, p.Height = p.CropH, p.CropW
 		}
 	}
 	return pages, nil
@@ -127,7 +133,7 @@ type Block struct {
 type Flow struct{ Blocks []Block }
 
 // Layout is one page's extracted structure. Width and Height are the
-// displayed page size from pdfinfo. pdftotext reports the unrotated media
+// displayed page size from pdfinfo. pdftotext reports the unrotated page
 // size in its page element while its word boxes use displayed coordinates
 // (observed with Poppler 26.12.0 on a /Rotate 90 page), so the reported size
 // is kept separately and not used for geometry.
@@ -168,7 +174,7 @@ func (b xBox) box() Box { return Box{b.XMin, b.YMin, b.XMax, b.YMax} }
 // Extract returns the layout of one page, with geometry from Info.
 func Extract(ctx context.Context, pdf string, page Page) (Layout, error) {
 	p := strconv.Itoa(page.Number)
-	out, err := exec.CommandContext(ctx, "pdftotext", "-bbox-layout", "-enc", "UTF-8", "-f", p, "-l", p, pdf, "-").Output()
+	out, err := exec.CommandContext(ctx, "pdftotext", "-cropbox", "-bbox-layout", "-enc", "UTF-8", "-f", p, "-l", p, pdf, "-").Output()
 	if err != nil {
 		return Layout{}, fmt.Errorf("pdftotext: %w", err)
 	}
@@ -258,11 +264,12 @@ func (l Layout) Text() string {
 	return sb.String()
 }
 
-// Render writes a PNG of one page at dpi and returns its path.
+// Render writes a PNG of the displayed page (CropBox after rotation) at dpi and
+// returns its path.
 func Render(ctx context.Context, pdf string, page, dpi int, outDir string) (string, error) {
 	base := filepath.Join(outDir, fmt.Sprintf("p%03d-%ddpi", page, dpi))
 	p := strconv.Itoa(page)
-	cmd := exec.CommandContext(ctx, "pdftoppm", "-png", "-r", strconv.Itoa(dpi), "-f", p, "-l", p, "-singlefile", pdf, base)
+	cmd := exec.CommandContext(ctx, "pdftoppm", "-cropbox", "-png", "-r", strconv.Itoa(dpi), "-f", p, "-l", p, "-singlefile", pdf, base)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("pdftoppm: %w: %s", err, out)
 	}
