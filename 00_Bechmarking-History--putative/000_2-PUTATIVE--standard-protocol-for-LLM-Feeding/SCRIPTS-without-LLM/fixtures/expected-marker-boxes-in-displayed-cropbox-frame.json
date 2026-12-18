@@ -1,0 +1,113 @@
+{
+  "frame": "CropBox after /Rotate, origin top-left, x right, y down, PDF points (C13, D23)",
+  "square_fig_1": [
+    60,
+    80,
+    140,
+    140
+  ],
+  "mark_anchor": [
+    62,
+    196
+  ],
+  "equation_numbers": [
+    {
+      "label": "1",
+      "anchor": [
+        447.332,
+        256
+      ]
+    },
+    {
+      "label": "2",
+      "anchor": [
+        447.332,
+        336
+      ]
+    }
+  ],
+  "inline_number_not_an_equation_number": "3",
+  "footer_baseline_above_bottom": 20,
+  "fixtures": [
+    {
+      "pdf": "media-equals-crop.pdf",
+      "media_box": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "crop_box": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotate": 0,
+      "displayed_size": [
+        612,
+        792
+      ]
+    },
+    {
+      "pdf": "cropbox-offset.pdf",
+      "media_box": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "crop_box": [
+        30,
+        50,
+        560,
+        750
+      ],
+      "rotate": 0,
+      "displayed_size": [
+        530,
+        700
+      ]
+    },
+    {
+      "pdf": "rotate-90.pdf",
+      "media_box": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "crop_box": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "rotate": 90,
+      "displayed_size": [
+        792,
+        612
+      ]
+    },
+    {
+      "pdf": "cropbox-offset-and-rotate-90.pdf",
+      "media_box": [
+        0,
+        0,
+        612,
+        792
+      ],
+      "crop_box": [
+        30,
+        50,
+        560,
+        750
+      ],
+      "rotate": 90,
+      "displayed_size": [
+        700,
+        530
+      ]
+    }
+  ]
+}

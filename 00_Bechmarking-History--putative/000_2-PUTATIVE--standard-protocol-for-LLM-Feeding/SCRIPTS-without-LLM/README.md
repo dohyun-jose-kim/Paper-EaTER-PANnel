@@ -3,39 +3,68 @@
 Scripts that check or complete a converted Markdown file against its source PDF. They use Poppler (`pdftotext`, `pdfinfo`, `pdftoppm`) and the Python standard library. No model is called.
 
 - Protocol: [`v0.1.6`](../PROTOCOLS/v0.1-draft/Protocol-for-LLM-Feed-v0.1.6.md), decisions D15, D17–D19, D21–D24 and C13 in [`protocol-decisions.md`](../PROTOCOLS/v0.1-draft/protocol-decisions.md).
-- Issue: [#33](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/33) (published 2026-12-17).
-- Status: first version, 2026-12-17. Tested only on the local prompt-loop outputs of p009 (6 papers, Codex and agy). Those outputs follow v0.1.5, so they have no section 10.
+- Issues: [#33](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/33) (LLM-free checks) and [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39) (page box).
+- Status: first version 2026-12-17. Equation-number check, fixtures and test added 2026-12-18. Tested on synthetic fixtures and on the local prompt-loop outputs of p009 (6 papers, Codex and agy). Those outputs follow v0.1.5, so they have no section 10 and no equation entries.
 
 ## Scripts
 
 | Script | Purpose | Rule |
 |---|---|---|
 | [`crop_figure_and_table_images_from_pdf_with_pdftoppm.py`](crop_figure_and_table_images_from_pdf_with_pdftoppm.py) | Crops `figures/<id>.png` from `page` and `bbox`, for figures, tables, and display equations (D24). With `--check-only`, it reports `bbox: null`, invalid boxes, and image links without a usable box. | D15, D21–D24, C13 |
-| [`check_converted_markdown_against_pdf_without_llm.py`](check_converted_markdown_against_pdf_without_llm.py) | Reports baseline citations written as `<sup>`, version numbers and DOIs that differ from the text layer, and text at the page edges with the section where it appears. `--text-only-counts` leaves quoted text out. | D19, D17, D18, verbatim rule |
+| [`check_converted_markdown_against_pdf_without_llm.py`](check_converted_markdown_against_pdf_without_llm.py) | Reports baseline citations written as `<sup>`, version numbers and DOIs that differ from the text layer, text at the page edges with the section where it appears, and printed equation numbers without a matching `eq-N` entry. `--text-only-counts` leaves quoted text out. | D19, D17, D18, D24, verbatim rule |
+| [`test_scripts_on_synthetic_cropbox_and_rotation_fixtures.py`](test_scripts_on_synthetic_cropbox_and_rotation_fixtures.py) | Runs both scripts on the fixtures and compares the results with coordinates from the fixture geometry. | C13, D23 |
+| [`fixtures/make_synthetic_pdfs_with_cropbox_offset_and_rotation.py`](fixtures/make_synthetic_pdfs_with_cropbox_offset_and_rotation.py) | Writes the four fixture PDFs and the expected coordinates. | C13, D23 |
 
 ```sh
 python3 crop_figure_and_table_images_from_pdf_with_pdftoppm.py paper.pdf paper.md            # writes figures/
 python3 crop_figure_and_table_images_from_pdf_with_pdftoppm.py paper.pdf paper.md --check-only
 python3 check_converted_markdown_against_pdf_without_llm.py paper.pdf paper.md --text-only-counts
+python3 test_scripts_on_synthetic_cropbox_and_rotation_fixtures.py -v
 ```
 
-## Results on the p009 outputs (2026-12-17)
+## Fixtures
 
-- **Crop.** Codex outputs: every entry cropped (for example 7 of 7 in biorxiv33, 4 of 4 in nar10). agy outputs: every entry has `bbox: null` and an image link without a box (7 of 7, 4 of 4). On the form B example, the crops differ from the published files by at most 1 pixel per side. The script rounds the box outward; the example used a different rounding.
-- **Citations.** natgen-review14 has 2 baseline citations after `reference`. The script finds Codex 1 of 2 and agy 2 of 2 written as `<sup>`. This agrees with the prompt-loop report. natmeth24: 3 of 3 written correctly by both workers.
-- **Identifiers.** After the line-break fix, mismatches remain in 3 of 6 papers. natmeth24: 11 version numbers and 1 DOI are not in the text layer; pages 22–24 have no text layer, and the tokens probably come from there (not verified). biorxiv33: 1 DOI is split in the text layer and its second part stands elsewhere in the reading order. nar10: 1 DOI from a page edge is not in the Markdown; v0.1.6 puts that text in section 10.
-- **Page edges.** Repeated segments find running headers and footers, for example the journal line and the author running head. Under v0.1.5 the workers left most of them out or put them in 07 (nar10). Under v0.1.6 they belong in section 10.
+[`fixtures/`](fixtures/) holds four one-page PDFs with no paper text. They share one layout in the displayed frame (CropBox after rotation, origin top-left). Only the page boxes and `/Rotate` differ: `media-equals-crop.pdf` (control), `cropbox-offset.pdf` (offsets of 30, 50, 52 and 42 points), `rotate-90.pdf`, and `cropbox-offset-and-rotate-90.pdf`. One Markdown file, [`converted-markdown-for-all-synthetic-fixtures.md`](fixtures/converted-markdown-for-all-synthetic-fixtures.md), applies to all four. It has the figure `fig-1` (a black square), the equation `eq-1` with its number `(1)`, an inline `(3)`, and a footer in section 10. It leaves out equation `(2)` on purpose.
+
+The test checks, for each PDF: the displayed page size; the `pdftotext -bbox -cropbox` boxes of the marker and the equation numbers; that the crop of `fig-1` has the square in its centre and white margins; that `(1)` is matched inside `eq-1`, `(2)` is reported as missing, and `(3)` is ignored; and that the footer is found at the bottom edge in section 10.
+
+Results on 2026-12-18 (Poppler 26.12.0): all four tests pass on all four PDFs. Two altered copies of the scripts fail the test, as intended: a crop without `-cropbox` fails on `cropbox-offset.pdf`; a page-edge band from the unrotated page height fails on both rotated PDFs.
+
+Poppler detail: for `/Rotate 90`, `pdftotext -bbox -cropbox` gives word boxes after rotation but the `<page>` width and height before rotation. The check script swaps the page size for `/Rotate` 90 or 270. `pdftoppm -cropbox` renders after rotation.
+
+## Results on the p009 outputs
+
+Counts only; paper text stays local. Codex and agy give the same counts for identifiers and page edges.
+
+- **Crop (2026-12-17, unchanged).** Codex: every entry cropped (44 entries). agy: every entry has `bbox: null` and an image link without a box (44 entries).
+- **Citations (unchanged).** natgen-review14 has 2 baseline citations after `reference`. Codex wrote 1 of 2 as `<sup>`, agy 2 of 2. natmeth24: 3 of 3 written correctly by both workers.
+- **Identifiers (unchanged).** Mismatches in 3 of 6 papers; see the false-positive list.
+- **Page edges (2026-12-18).** Repeated segments: 28 in 6 papers. 26 are running headers or footers. Single segments: 131.
+- **Equation numbers (2026-12-18).** 2 printed numbers found, both in natmeth24, both true equation numbers. No output has `eq-N` entries yet (v0.1.5), so both are reported as numbers without an entry.
+
+## False positives and unexplained mismatches
+
+"Confirmed" means an agent checked the case locally against the PDF (the rendered page or the text layer). "Likely" means not checked item by item.
+
+| Check | Case | Count | Status |
+|---|---|---|---|
+| Identifiers | natmeth24: 11 version numbers and 1 DOI are on pages 22–23, which have no text layer | 12 | Confirmed false positive (pages rendered and read) |
+| Identifiers | biorxiv33: 1 DOI split over two text-layer lines with other text between them | 1 | Confirmed false positive |
+| Identifiers | nar10: 1 DOI inside a vertical download stamp at the side margin; the Markdown leaves it out | 1 | Not a false positive under v0.1.6 (section 10). The page-edge check misses it (side margin) |
+| Page edges, repeated | Superscript citation lists such as `9,10` at the page edge | 5 (natcomm12, natgen-review14) | Confirmed; removed on 2026-12-18 (segments without a letter are dropped) |
+| Page edges, repeated | Figure panel labels `a`, `b` at the page edge | 2 (natcomm19) | Confirmed false positive; reported as `too_short` |
+| Page edges, single | Body lines, reference entries, captions, and table cells that reach the edge band | most of 131 | Likely false positives; weak by design |
+| Equation numbers | A table cell with a compound label such as `(11)`, alone on its row | 1 (a local PDF outside the prompt-loop set) | Confirmed false positive; reported as `alone_on_row` |
 
 ## Remaining checks
 
-The [p010 prompt](../PROMPT-LOOP/prompts/p010-base.md) is available. It has not been run. The p009 evidence cannot establish section 10 coverage or display-equation completeness. The crop script uses the supplied entries. Matching printed equation numbers against `eq-N` entries remains open in [#33](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/33). Unnumbered display equations and multi-line equations need separate consideration.
-
-Keep confirmed false positives separate from unexplained mismatches. A DOI split out of reading order can trigger a false positive. A page without a text layer gives insufficient evidence. A line inside the edge band alone cannot establish that it is a footer.
+The [p010 prompt](../PROMPT-LOOP/prompts/p010-base.md) is available. It has not been run. The p009 evidence cannot establish section 10 coverage or display-equation completeness. The equation-number check is tested on fixtures and on 2 true numbers only; it has not seen an `eq-N` entry from a model.
 
 ## Limits
 
 - **Citations:** only numbers directly after `ref.`, `refs.`, `reference`, or `references` on the same line. A height ratio of 0.90 or more counts as the baseline. Other baseline citations are not checked.
 - **Identifiers:** version numbers need three or more numeric parts (`2.0.0`, `v0.1.29`); `2.0` is not checked. Pages without a text layer cannot be checked; the report lists them in `pages_without_text_layer`. A token that the text layer splits out of reading order is a false positive.
-- **Page edges:** the band is the top and bottom 7% of the page. Single segments include body lines that reach the edge, so they are weak candidates. Repeated segments are reliable for running headers and footers. Short segments (under 12 characters), such as superscript citation numbers, are reported as `too_short` and not located.
-- **Page box:** both scripts use the CropBox (`-cropbox`), as decision D23 requires. Before D23 the crop script rendered in the MediaBox frame; on the 240 local test pages both boxes are equal, so the results above do not change. Issue [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39).
+- **Page edges:** the band is the top and bottom 7% of the displayed page. Side margins are not checked. Single segments include body lines that reach the edge, so they are weak candidates. Repeated segments are reliable for running headers and footers. Segments without a letter are dropped. Short segments (under 12 characters) are reported as `too_short` and not located.
+- **Equation numbers:** a printed number is an `(N)` token (`(1)`, `(2a)`, `(S1)`, `(3.1)`) set apart by more than 15 points from the words to its left and right on its row. A number in running text is not counted. `with_text_left`: the equation is on the same row. `alone_on_row`: a number centred on a multi-line equation, or a table cell. The Markdown number is the last `(N)` or `\tag{N}` in the paragraph before the `json` block, extended back to an opening `$$`. Unnumbered and multi-line equations are counted, not judged. Equation numbers drawn as images or without a text layer are not found. Numbers in other forms, such as `[1]` or `Eq. 1`, are not found.
+- **Page box:** both scripts use the CropBox (`-cropbox`), as decision D23 requires. On the 240 local test pages both boxes are equal and no page is rotated, so the p009 results do not depend on the page box. The fixtures test the other cases.
 - The scripts do not decide pass or fail. They give evidence for a review.
