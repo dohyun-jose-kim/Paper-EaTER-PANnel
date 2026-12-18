@@ -9,6 +9,9 @@ Checks (each is a proxy with stated limits; see README.md in this folder):
                character. Reports tokens that the Markdown has and the PDF does not, and the reverse.
   page_edges   Text lines printed at the top or bottom edge of pages (running headers, footers), except
                segments without a letter. Reports the section where each line appears (D17, D18: section 10).
+  completeness Placeholders that stand in for paper text (for example `[Text omitted.]`), the number of
+               reference entries in 08 against the last reference number in the PDF, and the share of the
+               text layer's 8-word sequences that the Markdown contains (recall).
   equations    Printed equation numbers, for example `(1)`, set apart at the end of a text row, must each
                belong to an `eq-N` entry on the same page whose `bbox` contains the number (D24).
 Bbox and image checks: crop_figure_and_table_images_from_pdf_with_pdftoppm.py --check-only.
@@ -34,6 +37,8 @@ REF_WORD = re.compile(r"(?i)(refs?\.|references?)")
 VERSION = re.compile(r"(?<![\w.])v?\d+(?:\.\d+){2,}(?![\w.]*\d)")
 EQ_NUM = re.compile(r"\(([A-Z]?\d{1,3}(?:\.\d{1,2})?[a-z]?)\)")
 EQ_ROW = 2.0         # points; words whose yMax differ by less than this share a text row
+PLACEHOLDER = re.compile(r"(?im)\[(?:[\w ]{0,20})?omitted[^\]]{0,40}\]|\[\s*(?:\.\.\.|…)\s*\]|omitted for brevity|^\s*(?:\.\.\.|…)\s*$")
+NGRAM = 8            # words per sequence for the recall measure
 FENCE = re.compile(r"```json\s*\n(.*?)\n```", re.S)
 DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"<>)\]]+")
 LETTER = re.compile(r"[^\W\d_]")  # a segment without a letter is a page number or a citation list
@@ -248,6 +253,50 @@ def check_equations(pages, md):
     return res
 
 
+def ngrams(text):
+    ws = re.findall(r"[a-z]+|[0-9]+", norm(text))
+    return {tuple(ws[i:i + NGRAM]) for i in range(len(ws) - NGRAM + 1)}
+
+
+def last_reference_number(pages):
+    """Last reference number: the largest N such that at least 90% of 1..N occur as a word `N.` after the first
+    word `References` that stands alone on its row. Stray numbers (table rows, list items) are ignored by the rule."""
+    words = [w for _, ws in pages for w in ws]
+    start = None
+    for i, w in enumerate(words):
+        if w[4].lower() == "references" and not any(v is not w and abs(v[3] - w[3]) < 2 and abs(v[0] - w[2]) < COL_GAP
+                                                    for v in words[max(0, i - 3):i + 4]):
+            start = i
+            break
+    if start is None:
+        return None
+    nums = {int(m.group(1)) for w in words[start + 1:] for m in [re.fullmatch(r"(\d{1,3})\.", w[4])] if m}
+    best = None
+    for n in sorted(nums):
+        if sum(1 for k in range(1, n + 1) if k in nums) >= 0.9 * n:
+            best = n
+    return best
+
+
+def check_completeness(pages, md):
+    secs = {}
+    cur = "00"
+    for line in md.splitlines():
+        m = re.match(r"^## (\d\d)\.", line)
+        if m:
+            cur = m.group(1)
+        elif PLACEHOLDER.search(line):
+            secs[cur] = secs.get(cur, 0) + 1
+    s08 = re.search(r"^## 08\..*?$(.*?)(?=^## \d\d\.|\Z)", md, re.M | re.S)
+    entries = [l for l in (s08.group(1).splitlines() if s08 else []) if l.strip()]
+    text = " ".join(w[4] for _, words in pages for w in words)
+    tg = ngrams(text)
+    body = re.sub(r"```.*?```", "", md, flags=re.S)
+    return {"placeholders": sum(secs.values()), "placeholders_by_section": secs,
+            "s08_entries": len(entries), "pdf_last_reference_number": last_reference_number(pages),
+            "recall_8gram": round(len(tg & ngrams(body)) / len(tg), 3) if tg else None}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pdf")
@@ -261,6 +310,7 @@ def main():
         "identifiers": check_identifiers(pages, md),
         "page_edges": check_page_edges(pages, md, not a.text_only_counts),
         "equations": check_equations(pages, md),
+        "completeness": check_completeness(pages, md),
     }
     if a.text_only_counts:
         c = report["citations"]

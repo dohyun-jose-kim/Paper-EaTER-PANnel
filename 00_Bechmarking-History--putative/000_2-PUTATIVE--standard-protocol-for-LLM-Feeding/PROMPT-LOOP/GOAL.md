@@ -36,7 +36,7 @@ Hold-out outputs are evaluated once, with the final prompt. The optimizer reads 
 ## Stop conditions (any one)
 
 1. Success: G1–G3 pass.
-2. Cap: 10 prompt versions (p001–p010; raised from 8 by the user on 2026-12-15, and to 10 on 2026-12-18 for p010 only: no p011 without a new decision). The earlier cap of 2 rounds was replaced by the autonomous-mode decision below.
+2. Cap: 11 prompt versions (p001–p011; raised from 8 by the user on 2026-12-15, to 10 on 2026-12-18 for p010, and to 11 on 2026-12-18 for p011 only: no p012 without a new decision). The earlier cap of 2 rounds was replaced by the autonomous-mode decision below.
 3. Stall: the number of verified critical issues on dev (both tracks, both papers) does not decrease for 2 consecutive rounds.
 4. Quota: an agy pool at or below 5% remaining (`loop/quota.sh`). Either pool at the floor stops the loop. Codex runs in lockstep with agy (same runs per round) and stops when agy stops (user decision, 2026-12-15).
 5. G3 failure: the hold-out is not used for further tuning. The loop stops and reports.
@@ -86,3 +86,9 @@ From p003, workers and judge use protocol v0.1.4 with clarifications P-1 to P-4 
 - Papers: the six dev papers. More papers with display equations: issue #43.
 - Order: one run (natmeth24, Codex track) with review, then the full run (6 papers x 2 tracks), each judged once. Branch: `dev`.
 
+## p011 (2026-12-18, user decision)
+
+- The first p010 run (natmeth24, Codex `gpt-6.1-terra` medium) wrote `[Text omitted.]` in 5 places instead of paper text, including all of 08 and most of 09. The output was complete in structure and ended normally, so an output limit is unlikely (not proven).
+- p011 = p010 plus one output rule, "Completeness" (no placeholders; transcribe the whole paper; check 08 against the last reference number). The protocol part is unchanged.
+- Runs: Codex track only, app defaults (`gpt-6.1-terra`, medium), natmeth24 and natgen-review14. Judge rubric `r010` = `r009` plus one sentence: back matter printed in the text column belongs in 07, not 10. r009 judged two such blocks as misplaced in the first p010 run.
+- Results (2026-12-18, counts only): p011 removed the placeholders but not the omissions. natmeth24: 3 of 69 references, recall 0.27. natgen-review14: 1 of 165 references, recall 0.10; 04 and 08 each say the text "could not be transcribed within this response". Not judged (judge count stays 64). Reported in issue [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44). The full p010/p011 run is stopped until #44 is decided.
