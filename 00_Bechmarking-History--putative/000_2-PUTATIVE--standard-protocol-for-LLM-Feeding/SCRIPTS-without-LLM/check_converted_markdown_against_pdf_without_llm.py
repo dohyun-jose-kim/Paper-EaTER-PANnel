@@ -8,7 +8,9 @@ Checks (each is a proxy with stated limits; see README.md in this folder):
   identifiers  Version numbers (three or more numeric parts) and DOIs must be copied character for
                character. Reports tokens that the Markdown has and the PDF does not, and the reverse.
   page_edges   Text lines printed at the top or bottom edge of pages (running headers, footers), except
-               bare page numbers. Reports the section where each line appears (D17, D18: section 10).
+               segments without a letter. Reports the section where each line appears (D17, D18: section 10).
+  equations    Printed equation numbers, for example `(1)`, set apart at the end of a text row, must each
+               belong to an `eq-N` entry on the same page whose `bbox` contains the number (D24).
 Bbox and image checks: crop_figure_and_table_images_from_pdf_with_pdftoppm.py --check-only.
 
 Output: a JSON report on stdout. With --text-only-counts, quoted text is left out of the report,
@@ -30,8 +32,11 @@ BASE_MIN = 0.90      # a numeric word at or above this height ratio is on the ba
 CITE_NUM = re.compile(r"\(?(\d+(?:[,–-]\d+)*)\)?[.,;:)]*")
 REF_WORD = re.compile(r"(?i)(refs?\.|references?)")
 VERSION = re.compile(r"(?<![\w.])v?\d+(?:\.\d+){2,}(?![\w.]*\d)")
+EQ_NUM = re.compile(r"\(([A-Z]?\d{1,3}(?:\.\d{1,2})?[a-z]?)\)")
+EQ_ROW = 2.0         # points; words whose yMax differ by less than this share a text row
+FENCE = re.compile(r"```json\s*\n(.*?)\n```", re.S)
 DOI = re.compile(r"\b10\.\d{4,9}/[^\s\"<>)\]]+")
-PAGE_NUM = re.compile(r"^\W*\d{1,4}\W*$")
+LETTER = re.compile(r"[^\W\d_]")  # a segment without a letter is a page number or a citation list
 
 
 def norm(s):
@@ -42,12 +47,23 @@ def norm(s):
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
+def rotations(pdf):
+    """Return {page: /Rotate} from `pdfinfo -box`."""
+    exe = shutil.which("pdfinfo") or sys.exit("error: Poppler `pdfinfo` not found on PATH")
+    out = subprocess.run([exe, "-box", "-f", "1", "-l", "100000", pdf], capture_output=True, text=True, check=True).stdout
+    return {int(p): int(r) for p, r in re.findall(r"^Page\s+(\d+) rot:\s+(\d+)", out, re.M)}
+
+
 def pdf_words(pdf):
+    """Return [(displayed page height, words)] in the CropBox frame after rotation (C13, D23).
+    `pdftotext -bbox -cropbox` (Poppler 26.12.0) gives word boxes after rotation but the page size before
+    rotation, so the height is taken from the width when /Rotate is 90 or 270."""
     exe = shutil.which("pdftotext") or sys.exit("error: Poppler `pdftotext` not found on PATH")
     out = subprocess.run([exe, "-bbox", "-cropbox", pdf, "-"], capture_output=True, text=True, check=True).stdout
+    rot = rotations(pdf)
     pages = []
-    for m in re.finditer(r'<page width="([\d.]+)" height="([\d.]+)">(.*?)</page>', out, re.S):
-        h = float(m.group(2))
+    for pno, m in enumerate(re.finditer(r'<page width="([\d.]+)" height="([\d.]+)">(.*?)</page>', out, re.S), 1):
+        h = float(m.group(1) if rot.get(pno, 0) % 180 == 90 else m.group(2))
         words = [(float(a), float(b), float(c), float(d), html.unescape(t)) for a, b, c, d, t in
                  re.findall(r'<word xMin="([-\d.]+)" yMin="([-\d.]+)" xMax="([-\d.]+)" yMax="([-\d.]+)">(.*?)</word>', m.group(3))]
         pages.append((h, words))
@@ -111,7 +127,8 @@ def check_identifiers(pages, md):
 
 
 def edge_lines(pages):
-    """Text segments in the top and bottom bands of each page, split at column gaps. Bare page numbers are dropped."""
+    """Text segments in the top and bottom bands of each page, split at column gaps. Segments without a letter
+    (page numbers, superscript citation lists such as `9,10`) are dropped."""
     out = []
     for pno, (h, words) in enumerate(pages, 1):
         rows = {}
@@ -128,7 +145,7 @@ def edge_lines(pages):
                 seg.append(w)
             if seg:
                 out.append((pno, " ".join(x[4] for x in seg)))
-    return [(pno, t) for pno, t in out if not PAGE_NUM.match(t)]
+    return [(pno, t) for pno, t in out if LETTER.search(t)]
 
 
 def check_page_edges(pages, md, quote):
@@ -156,6 +173,81 @@ def check_page_edges(pages, md, quote):
     return res
 
 
+def entries(md):
+    """Yield (offset of the fence, entry) for each fenced `json` block with `id`, `page`, and `bbox`."""
+    for m in FENCE.finditer(md):
+        try:
+            obj = json.loads(m.group(1))
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and {"id", "page", "bbox"} <= obj.keys():
+            yield m.start(), obj
+
+
+def label_before(md, pos):
+    """The printed number in the equation text directly before an entry: the last paragraph before the fence,
+    extended back to an opening `$$`. Accepts `(1)` and `\\tag{1}`. Returns None for an unnumbered equation."""
+    paras = [p for p in re.split(r"\n\s*\n", md[:pos]) if p.strip()]
+    text = ""
+    while paras:
+        text = paras.pop() + "\n" + text
+        if text.count("$$") % 2 == 0:
+            break
+    found = re.findall(r"\\tag\*?\{\(?([^{}()]+)\)?\}|" + EQ_NUM.pattern, text)
+    return next(((a or b) for a, b in reversed(found)), None)
+
+
+def eq_number_words(pages):
+    """Words that are a printed equation number: an `(N)` token set apart from the words to its left and
+    right by more than COL_GAP on its text row. `with_text_left`: the equation is on the same row.
+    `alone_on_row`: nothing else is on the row (a number centred on a multi-line equation)."""
+    out = []
+    for pno, (_, words) in enumerate(pages, 1):
+        for w in words:
+            m = EQ_NUM.fullmatch(w[4])
+            if not m:
+                continue
+            row = [v for v in words if v is not w and abs(v[3] - w[3]) < EQ_ROW]
+            left = [v for v in row if v[2] <= w[0]]
+            right = [v for v in row if v[0] >= w[2]]
+            gap_l = w[0] - max(v[2] for v in left) if left else None
+            gap_r = min(v[0] for v in right) - w[2] if right else None
+            if (gap_l is None or gap_l > COL_GAP) and (gap_r is None or gap_r > COL_GAP):
+                out.append({"page": pno, "label": m.group(1), "box": [round(c, 1) for c in w[:4]],
+                            "kind": "with_text_left" if left else "alone_on_row"})
+    return out
+
+
+def check_equations(pages, md):
+    nums = eq_number_words(pages)
+    eqs = []
+    for pos, e in entries(md):
+        if str(e["id"]).startswith("eq-"):
+            eqs.append({"id": str(e["id"]), "page": e["page"], "bbox": e["bbox"], "label": label_before(md, pos)})
+    res = {"pdf_numbers": len(nums), "pdf_numbers_by_kind": dict(Counter(n["kind"] for n in nums)),
+           "eq_entries": len(eqs), "eq_entries_without_number": sum(e["label"] is None for e in eqs),
+           "matched": 0, "number_outside_bbox": [], "page_mismatch": [], "pdf_number_without_entry": [],
+           "md_number_not_in_pdf": [], "id_sequence_errors": []}
+    for n in nums:
+        same = [e for e in eqs if e["label"] == n["label"] and e["page"] == n["page"]]
+        if same:
+            res["matched"] += 1
+            x0, y0, x1, y1 = n["box"]
+            inside = any(isinstance(e["bbox"], list) and len(e["bbox"]) == 4 and
+                         e["bbox"][0] - 1 <= x0 and e["bbox"][1] - 1 <= y0 and
+                         x1 <= e["bbox"][2] + 1 and y1 <= e["bbox"][3] + 1 for e in same)
+            if not inside:
+                res["number_outside_bbox"].append(f"p{n['page']} ({n['label']})")
+        elif any(e["label"] == n["label"] for e in eqs):
+            res["page_mismatch"].append(f"p{n['page']} ({n['label']})")
+        else:
+            res["pdf_number_without_entry"].append(f"p{n['page']} ({n['label']}) {n['kind']}")
+    printed = {n["label"] for n in nums}
+    res["md_number_not_in_pdf"] = [f"{e['id']} ({e['label']})" for e in eqs if e["label"] and e["label"] not in printed]
+    res["id_sequence_errors"] = [f"{e['id']} at position {i}" for i, e in enumerate(eqs, 1) if e["id"] != f"eq-{i}"]
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pdf")
@@ -168,12 +260,17 @@ def main():
         "citations": check_citations(pages, md),
         "identifiers": check_identifiers(pages, md),
         "page_edges": check_page_edges(pages, md, not a.text_only_counts),
+        "equations": check_equations(pages, md),
     }
     if a.text_only_counts:
         c = report["citations"]
         c["written_as_sup"], c["not_located"] = len(c["written_as_sup"]), len(c["not_located"])
         for v in (report["identifiers"]["versions"], report["identifiers"]["dois"]):
             v["md_not_in_pdf"], v["pdf_not_in_md"] = len(v["md_not_in_pdf"]), len(v["pdf_not_in_md"])
+        q = report["equations"]
+        for k in ("number_outside_bbox", "page_mismatch", "pdf_number_without_entry", "md_number_not_in_pdf",
+                  "id_sequence_errors"):
+            q[k] = len(q[k])
     print(json.dumps(report, indent=2, ensure_ascii=False))
 
 

@@ -1,0 +1,41 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /CropBox [30 50 560 750] /Rotate 90 /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 362 >>
+stream
+q 0 1 -1 0 560 50 cm
+0 g 60 390 80 60 re f
+BT /F1 12 Tf 60 330 Td (MARK) Tj ET
+BT /F1 12 Tf 120 270 Td (E = m c) Tj ET
+BT /F1 12 Tf 440 270 Td (\(1\)) Tj ET
+BT /F1 12 Tf 60 230 Td (Apply step \(3\) before the next one.) Tj ET
+BT /F1 12 Tf 120 190 Td (a + b = c) Tj ET
+BT /F1 12 Tf 440 190 Td (\(2\)) Tj ET
+BT /F1 12 Tf 60 20 Td (Synthetic fixture footer) Tj ET
+Q
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000277 00000 n 
+0000000690 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+760
+%%EOF
