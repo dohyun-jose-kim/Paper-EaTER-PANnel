@@ -1,4 +1,5 @@
-"""Objective checks for one run's output.md against protocol v0.1.4 and the PDF text layer.
+"""Objective checks for one run's output.md against protocol v0.1.4 to v0.1.6 and the PDF text layer.
+Prompts p010 and later (protocol v0.1.6) expect a tenth section, `10. VERBATIM-NOISE` (D17, D18).
 
 usage: python3 check.py RUN_DIR TEXT_LAYER.md   -> writes RUN_DIR/check.json
 No model is used. The checks are proxies, not a full judgement.
@@ -12,6 +13,7 @@ import unicodedata
 SECTIONS = ["01. Bibliographic Metadata", "02. Abstract", "03. Figures & Tables", "04. Main Text",
             "05. Conclusion", "06. Resources", "07. Declarations", "08. References",
             "09. Supplementary Materials"]
+SECTION_10 = "10. VERBATIM-NOISE"
 META_FIELDS = {"title", "authors", "affiliations", "corresponding_authors", "journal", "publisher",
                "publication_date", "volume", "issue", "pages_or_article_number", "doi", "keywords",
                "article_type", "language"}
@@ -48,7 +50,18 @@ def split_sections(md):
     return parts
 
 
+def prompt_number(run_dir):
+    try:
+        m = re.search(r"^prompt=p(\d+)", open(f"{run_dir}/run.meta").read(), re.M)
+    except OSError:
+        return 0
+    return int(m.group(1)) if m else 0
+
+
 def main(run_dir, text_path):
+    global SECTIONS
+    if prompt_number(run_dir) >= 10 and SECTION_10 not in SECTIONS:
+        SECTIONS = SECTIONS + [SECTION_10]
     md = open(f"{run_dir}/output.md", encoding="utf-8", errors="replace").read()
     text = open(text_path, encoding="utf-8", errors="replace").read()
     r = {"chars": len(md)}

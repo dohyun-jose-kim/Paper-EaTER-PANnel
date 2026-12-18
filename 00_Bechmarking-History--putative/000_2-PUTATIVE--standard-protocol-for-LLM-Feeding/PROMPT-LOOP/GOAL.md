@@ -36,7 +36,7 @@ Hold-out outputs are evaluated once, with the final prompt. The optimizer reads 
 ## Stop conditions (any one)
 
 1. Success: G1–G3 pass.
-2. Cap: 9 prompt versions (p001–p009; raised from 8 by the user on 2026-12-15). The earlier cap of 2 rounds was replaced by the autonomous-mode decision below.
+2. Cap: 10 prompt versions (p001–p010; raised from 8 by the user on 2026-12-15, and to 10 on 2026-12-18 for p010 only: no p011 without a new decision). The earlier cap of 2 rounds was replaced by the autonomous-mode decision below.
 3. Stall: the number of verified critical issues on dev (both tracks, both papers) does not decrease for 2 consecutive rounds.
 4. Quota: an agy pool at or below 5% remaining (`loop/quota.sh`). Either pool at the floor stops the loop. Codex runs in lockstep with agy (same runs per round) and stops when agy stops (user decision, 2026-12-15).
 5. G3 failure: the hold-out is not used for further tuning. The loop stops and reports.
@@ -57,7 +57,7 @@ The user is away and asked the loop to continue without input until it converges
 Option (b): Codex worker runs stay in lockstep with agy (same runs per round; stop when agy stops). The Codex judge is outside lockstep, with its own cap.
 
 - Judge: codex CLI `gpt-6.3-astra`, reasoning `medium` (user decision, 10:16 KST; the first calibration pass used `high`) (`JUDGE_MODEL=codex`). Input: page images + text layer + output inline. Same rubric `r002`, same evidence check.
-- Cap: 60 Codex judge calls in total (raised from 28 to 40 by the user on 2026-12-15, 13:26 KST, to run the p004 hold-out; raised to 60 by the user on 2026-12-15 for the 18 p008 runs; raised to 63 by the user on 2026-12-15 for the 12 p009 runs; `rubric/codex-judge-cap.txt`; count in `scores/codex-judge.count`). Derivation (LLM): 4 calibration calls + 6 remaining rounds (p003–p008) x 4 runs. The cap is a call count because the Codex quota cannot be read from the loop.
+- Cap: 100 Codex judge calls in total (raised from 28 to 40 by the user on 2026-12-15, 13:26 KST, to run the p004 hold-out; raised to 60 by the user on 2026-12-15 for the 18 p008 runs; raised to 63 by the user on 2026-12-15 for the 12 p009 runs; `rubric/codex-judge-cap.txt`; count in `scores/codex-judge.count`). Derivation (LLM): 4 calibration calls + 6 remaining rounds (p003–p008) x 4 runs. The cap is a call count because the Codex quota cannot be read from the loop. Raised to 100 by the user on 2026-12-18 for the p010 runs (63 used).
 - Calibration first: the 4 p002 runs are judged by Codex and compared with the Carbon results. The judge switch takes effect only if Codex recovers the Carbon-verified classes.
 - Self-preference: the Codex judge may miss errors of the Codex worker (same family). A track that reaches GO is cross-checked by Carbon once before the hold-out.
 
@@ -76,3 +76,13 @@ From p003, workers and judge use protocol v0.1.4 with clarifications P-1 to P-4 
 - One judge model, one call per run. The judge (Gemini) shares a model family with the agy worker (Gemini); self-preference may hide some agy errors. Missed errors are not detected; unverified issues are reported but not counted.
 - One run per track, paper, and prompt version. Run-to-run variance is not measured.
 - The protocol gate expectations (`expect.json`) were set by the optimizer from section headings in the text layer.
+
+## p010 runs (2026-12-18, user decisions)
+
+- Prompt: p010 (protocol v0.1.6). Only p010 may run (prompt cap above).
+- Workers: the app default models (`docs/design-status.md`, platform defaults), not the p009 models. Codex `gpt-6.1-terra`, effort `medium`; agy `gemini-4-neon-medium`. Set by `CODEX_MODEL`, `CODEX_EFFORT` and `AGY_MODEL` in `loop/run_worker.sh`. A change from p009 can come from the prompt or from the model; one run cannot separate them.
+- Judge: Codex `gpt-6.3-astra`, medium, as for p009 (recommended value, accepted by the user). Rubric `r009` with `protocol-r008.md` (= the protocol part of p010). r009 differs from r008 in three places: sections 01 to 10, page furniture in section 10 is not an addition, and coordinates are left to the scripts (LLM-Proposed).
+- Checks without a model: `loop/check.py` expects section 10 for p010 and later; `SCRIPTS-without-LLM/` checks citations, identifiers, page edges, equation numbers and crops.
+- Papers: the six dev papers. More papers with display equations: issue #43.
+- Order: one run (natmeth24, Codex track) with review, then the full run (6 papers x 2 tracks), each judged once. Branch: `dev`.
+
