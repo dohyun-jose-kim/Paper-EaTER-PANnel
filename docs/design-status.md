@@ -19,7 +19,7 @@ Source: the LLM-feed protocol draft on branch `llm-centric-parser` ([`Protocol-f
 
 **Unresolved: relation to the accepted result layout.** The [accepted layout](#naming-convention-and-proposed-workspace-structure) stores `figures/<figure-id>/` (image, `caption.md`, `figure.json`), `tables/<table-id>/`, and `equations/<equation-id>/` (`.tex`, image, JSON). The protocol output keeps captions and positions inside the Markdown and puts all images, including tables and equations, in one flat `figures/` folder. Neither replaces the other yet. Whether the protocol output becomes the readable `<paper-name>.md` of a result, an export, or a separate artifact is owned by #18.
 
-**App defect found (not fixed).** `internal/source/poppler/` reads word boxes and renders pages in the MediaBox frame, while `pdfinfo` page size and the PDF.js Review outline use the CropBox. D23 decides the frame for the protocol; the app change belongs to branch `front-n-back`. Details: issue #39.
+**App defect fixed on 2026-12-18 (`front-n-back`).** `internal/source/poppler/` now reads word boxes and renders pages in the CropBox frame, like `pdfinfo` page size and the PDF.js Review outline. A fixture test covers an offset CropBox, `/Rotate 90`, and both. The browser check of the Review outline at two viewport widths is deferred by the user until the screen design (#36) is applied; issue #39 stays open. Details: [contracts](system-design/contracts.md#source-coordinates-and-comparison-views).
 
 ## Frontend and launcher decisions
 
