@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -44,6 +45,9 @@ func main() {
 	}
 	productRoot := filepath.Join(support, "Paper-EaTER-PANnel")
 	support = productRoot
+	if home, err := os.UserHomeDir(); err == nil {
+		os.Setenv("PATH", toolPath(os.Getenv("PATH"), home))
+	}
 	if *fakeDir != "" {
 		support += "-dev"
 	}
@@ -205,6 +209,19 @@ func main() {
 	if err := s.Close(); err != nil {
 		log.Print(err)
 	}
+}
+
+// toolPath adds the usual install folders of the model CLIs and Poppler to
+// path. An app opened from Finder gets only the system folders. The entries of
+// path keep their order and come first.
+func toolPath(path, home string) string {
+	dirs := filepath.SplitList(path)
+	for _, dir := range []string{"/opt/homebrew/bin", "/usr/local/bin", filepath.Join(home, ".local", "bin")} {
+		if !slices.Contains(dirs, dir) {
+			dirs = append(dirs, dir)
+		}
+	}
+	return strings.Join(dirs, string(filepath.ListSeparator))
 }
 
 // Resolve existing ancestors before creating either root. A first launch may

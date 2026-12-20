@@ -31,14 +31,14 @@ The judge at the end of this line runs in development only. The app stops at the
 | Whole-paper calls only, no page selection, no page rerun | Implemented. Earlier runs with page calls stay readable. |
 | One run per paper | Implemented. The API rejects other counts. The vote code stays for earlier runs. |
 | Codex default `gpt-6.3-astra`, `medium` | Implemented |
-| No CLI version restriction | Implemented. No real call was made with the app. |
+| No CLI version restriction | Implemented |
 | Protocol prompt and page images | Implemented with prompt p011. Codex gets all page images at 130 dpi and the text layer, as in the protocol runner. `claude` and `agy` read `paper.pdf`; `claude` was never run this way. |
 | Markdown result | Implemented. A result without one title and the ten sections in order is kept as invalid, with the reason. The suspended 3 and 5 votes and earlier runs keep the JSON format. |
 | Review with PDF and Markdown | Implemented. The Markdown is read-only, as [decided](#result-decisions). |
 | Confirm | Implemented. Yes approves the whole Markdown result of the latest run, as [decided](#result-decisions), and writes the [result files](#backend-implementation-record--2026-12-20). |
 | Check for omitted text | Implemented. It only warns. |
 
-All rows were checked with the fake CLI only. The app has made no real model call with this pipeline.
+All rows were checked with the fake CLI. On 2026-12-21 one real call with Codex ran through the pipeline ([record](#first-real-run--2026-12-21)). `claude` and `agy` made no real call with the app.
 
 ### Screen consequences
 
@@ -89,7 +89,7 @@ These decisions are implemented. See the [backend implementation record](#backen
 
 ## Backend implementation record — 2026-12-20
 
-State of the branch `front-n-back`. All checks used the fake CLI. The app has made no real model call with these parts. The native notifications were compiled but never shown.
+State of the branch `front-n-back`. The checks of 2026-12-20 used the fake CLI. The [first real run](#first-real-run--2026-12-21) followed on 2026-12-21.
 
 ### Result files
 
@@ -142,6 +142,28 @@ State of the branch `front-n-back`. All checks used the fake CLI. The app has ma
 - A damaged `settings.json` is reported and never overwritten. The app then uses the defaults, and no trash item expires.
 - The role stays with a page for 10 s after its connection ends, and for 45 s when the connection is open but silent. A closed or reloaded page frees it at once.
 - A result that waits for review gives only the review notification. Alerts of other profiles do not name the paper. Alerts that exist at launch are not announced again. A run that the user cancelled gives none.
+
+## First real run — 2026-12-21
+
+The user authorized one run: the Nature Genetics pangenome review, `gpt-6.3-astra`, `medium`, with separate test data. The measured values are in the [experiment history](../00_Bechmarking-History--putative/LLM-parser-decisions-and-experiments-history.md#first-run-with-the-app-2026-12-21-p011-natgen-review14).
+
+| Step | Result |
+|---|---|
+| Plan and call | Pass: one call, 412 s, usable result without a warning |
+| Review | Pass: the PDF page and the Markdown are shown side by side |
+| Name proposal | Pass: all five fields were filled from the Markdown without an edit |
+| Confirm, result files, export | Pass, on a copy of the test data in headless Chrome. The exported Markdown is identical to the model output. The three figures are complete |
+| Notification | Pass after the user allowed it in System Settings: the review notification was posted, and a click on it was recorded |
+
+**Defect found and fixed.** An app opened from Finder gets only the system `PATH`. It found no model CLI. The backend now appends `/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin` at the start when they are missing. Entries that exist keep their order. `claude` and `agy` were not found in the test, because the test used another home folder; check them in the installed app.
+
+**Notifications need no signing identity on this Mac.** The app was signed ad hoc. This corrects the assumption in the [launcher prototype results](#quit-route-and-spine-panel--2026-12-12). The app stopped while the macOS permission question was open, and every later request was refused. That the stop caused the refusal is inferred. The user can allow the app in System Settings.
+
+**Small screen defects, not fixed**
+- The same run has two short names: the list of runs shows the first 12 characters of its digest, and Review and Confirm show the last 8.
+- Confirm shows `Unknown journal` from the PDF metadata directly above the journal that the name editor took from the Markdown.
+
+**Not covered:** other papers, `claude` and `agy`, several papers at once, a failed or long real call, trash and restore with real results.
 
 ## Whole-paper call default for Codex — 2026-12-20
 

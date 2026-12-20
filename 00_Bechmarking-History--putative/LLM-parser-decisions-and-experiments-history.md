@@ -1,6 +1,6 @@
 # LLM parser: history of decisions and experiments
 
-Period: 2026-12-14 to 2026-12-20. Updated: 2026-12-20.
+Period: 2026-12-14 to 2026-12-21. Updated: 2026-12-21.
 
 This file is the entry point to the parser work. It records what the user decided, what was tested, and what the results support. Details stay in the linked records.
 
@@ -44,6 +44,7 @@ Rules:
 | 12-17 | Protocol v0.1.6 with D16–D24. Prompt p010 and the first LLM-free scripts written. | `99d13c6`, `9d5c1b1`, `6fc5cb6`, [#33](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/33) |
 | 12-18 | First runs with the app default model. Most of the paper text was missing. | `32b7a73`, `4df8b65`, [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
 | 12-20 | Three single runs compared model and effort. The user set the whole-paper default. Two more runs compared astra `low` and `medium` on a second paper. | Section 5 |
+| 12-21 | First real model call with the app, one astra `medium` run. The text was complete. | Section 5 |
 
 ## 3. User decisions
 
@@ -194,6 +195,28 @@ An agent compared every wording difference with the PDF:
 - The astra `medium` and terra `high` runs overlapped in time, as did the two p011 runs of 12-18. Their wall times are indicative.
 - No judge evaluated the five runs of 12-20. The measures cover completeness, not the accuracy of tables or equations.
 - The runs used the protocol prompt. The app's own whole-paper prompt and JSON schema were not tested.
+
+### First run with the app, 2026-12-21 (p011, natgen-review14)
+
+**Question.** Does the app give the same result as the protocol runner?
+
+**Setup.** One run, authorized by the user, with a release-style build of branch `front-n-back` and separate test data. `gpt-6.3-astra`, `medium`, Codex CLI 0.178.0, 14 page images at 130 dpi and the text layer. Values and the output checksum: [`p011-app-whole-paper-runs.tsv`](000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROMPT-LOOP/scores/p011-app-whole-paper-runs.tsv).
+
+| | Protocol runner, 12-20 | App, 12-21 |
+|---|---|---|
+| References in 08 | 165 of 165 | 165 of 165 |
+| Recall | 0.871 | 0.871 |
+| Structure check | ok | ok, no warning |
+| Baseline citations as plain text | 0 of 2 | 2 of 2 |
+| Output tokens | 20,117 | 20,103 |
+| Wall time | 292 s | 412 s |
+
+**Observations**
+
+- The two outputs differ at 18 places, compared word by word. Eleven are the form of one italic letter (`*k*` or a mathematical italic character). Two are the baseline citations. Three are `bbox` values, with differences of 1.1 points or less. The others are the publisher name and one footnote mark.
+- The three figures cut from the `bbox` values are complete.
+
+**Limits.** One paper and one run. No judge evaluated the output, and nobody compared the text with the PDF by hand. The cause of the longer wall time is unknown. The comparison cannot separate an effect of the app from run-to-run variation.
 
 ## 6. Open items
 

@@ -184,3 +184,10 @@ func TestFileVaultOffPeriods(t *testing.T) {
 		t.Fatal("stale acknowledgement")
 	}
 }
+
+func TestToolPathKeepsOrderAndAddsMissingFolders(t *testing.T) {
+	got := toolPath("/usr/bin:/usr/local/bin:/bin", "/home/u")
+	if want := "/usr/bin:/usr/local/bin:/bin:/opt/homebrew/bin:/home/u/.local/bin"; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
