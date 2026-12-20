@@ -2,9 +2,32 @@
 
 Status: Confirmed requirements preserved; system design draft 0.2 separates LLM-Confirmed engineering, human proposals, and evidence gaps.
 
-Updated: 2026-12-17.
+Updated: 2026-12-20.
 
 Project version: `v1.2` (2026-12-13).
+
+## Whole-paper call default for Codex — 2026-12-20
+
+**Confirmed (user).** A whole-paper call that uses Codex defaults to `gpt-6.3-astra`, effort `medium`. This changes the [2026-12-12 default](#platform-and-execution-defaults--2026-12-12) for this call kind only.
+
+**Confirmed (user): model tags for whole-paper calls.** The tags describe the results with prompt p011 (protocol v0.1.6). They do not apply to page calls.
+
+| Model and effort | Tag | Evidence |
+|---|---|---|
+| `gpt-6.3-astra`, `medium` | `default` | Complete on two papers |
+| `gpt-6.3-astra`, `low` | `available` | Complete on the same two papers |
+| `gpt-6.1-terra`, `medium` | `not-qualified` | Omitted most of the text on two papers |
+| `gpt-6.1-terra`, `high` | `not-qualified` | Refused the transcription on one paper |
+| All other models and efforts | `not-tested` | No run with p011 |
+
+`gemini-4-neon-high` and `claude-sonnet-5-5-high` are `not-tested` under this definition. They completed runs with earlier prompts (p001–p009). The whole-paper defaults of `claude` and `agy` stay selected, but they are `not-tested`.
+
+**Unresolved.** Whether the app shows the tags, and whether it warns about or blocks a `not-qualified` model. The tags are a record only.
+
+- **Basis.** With the same prompt, paper and CLI version, `gpt-6.3-astra` transcribed the whole paper. `gpt-6.1-terra` omitted most of it at `medium` and refused at `high`. `low` was equally complete on two papers and gave no saving over `medium`. See the [experiment record](../00_Bechmarking-History--putative/LLM-parser-decisions-and-experiments-history.md#5-model-and-effort-comparison-2026-12-18-to-2026-12-20).
+- **Unchanged.** Page calls keep `gpt-6.1-terra`, `medium`. That default was not evaluated again. The `claude` and `agy` defaults and the user's choice per call also stay.
+- **Limits.** One paper for the model comparison, two for `low` and `medium`, one run per condition and paper, with the LLM-feed protocol prompt. The app's whole-paper prompt and schema were not tested.
+- **Not implemented.** `DefaultProfiles` in `internal/cli/run.go` holds one model per CLI. The app still fills a Codex whole-paper call with `gpt-6.1-terra`. A default per call kind needs a separate code change ([#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44)).
 
 ## LLM-feed protocol decisions that affect the product — 2026-12-17
 
@@ -205,7 +228,7 @@ Status: **Confirmed** user decisions for H-03 and H-05, given one at a time. Eac
 | Setting | Decision | Remaining evidence or open part |
 |---|---|---|
 | Default CLI | `codex` fills every call of a new execution plan. | Codex launch profile and account metadata: EV-01. |
-| Default model and effort | Pin an explicit full model name and effort, pass them on every call, and record them in provenance. Defaults per CLI: `codex` → `gpt-6.1-terra`, effort `medium`; `claude` → `claude-sonnet-5-5`, effort `medium`; `agy` → `gemini-4-neon-medium` (the model ID carries the effort tier). These fill a call when the user assigns that CLI. | Availability for the user's account and the interaction between the `agy` ID tier and its `--effort` option: EV-01. Scientific-figure quality across models: EV-02. |
+| Default model and effort | Pin an explicit full model name and effort, pass them on every call, and record them in provenance. Defaults per CLI: `codex` → `gpt-6.1-terra`, effort `medium`; `claude` → `claude-sonnet-5-5`, effort `medium`; `agy` → `gemini-4-neon-medium` (the model ID carries the effort tier). These fill a call when the user assigns that CLI. **Changed 2026-12-20:** Codex whole-paper calls default to `gpt-6.3-astra`, `medium` ([decision](#whole-paper-call-default-for-codex--2026-12-20)). | Availability for the user's account and the interaction between the `agy` ID tier and its `--effort` option: EV-01. Scientific-figure quality across models: EV-02. |
 | Concurrency | 1 active model call globally, configurable and independent of the approved 1/3/5 total calls. | Throughput and account effects: EV-07. |
 | Wait limit | No automatic wait limit and no automatic cancellation. Notify the user repeatedly while a call runs long; the user decides whether to cancel. A cancelled call is recorded as observed, not as failed; no replacement call is sent. | First-notification time and interval are deferred until EV-07 measurement. |
 | Accounting period | Count app-level calls per account per day, reset at local midnight. | — |

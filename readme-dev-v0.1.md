@@ -12,6 +12,7 @@ Development README, revision 0.1. This revision identifies the document, not a s
 
 - **Branches.** The first round continues from `dev` on `llm-centric-parser`, `front-n-back` and `ui-design`. Preserve the merged `output-spec` branch.
 - **Current work.** See the [current handoff](docs/open-design.md#current-handoff) for scope and open checks. Profile acceptance remains open in [#24](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/24).
+- **Parser history.** The [history of decisions and experiments](00_Bechmarking-History--putative/LLM-parser-decisions-and-experiments-history.md) is the entry point to the parser work.
 - **Design.** Read the [frontend and launcher decisions](docs/design-status.md#frontend-and-launcher-decisions) alongside V2.3. The [parser draft](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/blob/6fc5cb636bfc2ae351f8c06fae3ade16692f5b41/00_Bechmarking-History--putative/000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROTOCOLS/v0.1-draft/README.md) and the app output specification in [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18) have different scopes.
 - **API and flags:** the [UI loop routes, profile routes and command-line flags](docs/system-design/local-runtime-spec.md#profile-routes-as-built-2026-12-13).
 
@@ -195,7 +196,7 @@ Comparison between outputs and checking against the source have different purpos
 
 ## User choices and defaults
 
-The product must provide defaults and let users change supported settings. Providing these choices is an established direction. The 1/3/5 choices apply per method and cohort. The [2026-12-12 defaults](docs/design-status.md#platform-and-execution-defaults--2026-12-12) select `codex` with pinned `gpt-6.1-terra` at `medium` effort, per-CLI pinned defaults `claude-sonnet-5-5` and `gemini-4-neon-medium`, concurrency 1, Chrome, and a quit prompt without a preselected choice. Notification timing, the per-account call-limit value, and other limits still need design or EV-07 evidence.
+The product must provide defaults and let users change supported settings. Providing these choices is an established direction. The 1/3/5 choices apply per method and cohort. The [2026-12-12 defaults](docs/design-status.md#platform-and-execution-defaults--2026-12-12) select `codex` with pinned `gpt-6.1-terra` at `medium` effort (since 2026-12-20, [`gpt-6.3-astra` for whole-paper calls](docs/design-status.md#whole-paper-call-default-for-codex--2026-12-20)), per-CLI pinned defaults `claude-sonnet-5-5` and `gemini-4-neon-medium`, concurrency 1, Chrome, and a quit prompt without a preselected choice. Notification timing, the per-account call-limit value, and other limits still need design or EV-07 evidence.
 
 | Variable | User choice | Remaining design decisions |
 |---|---|---|

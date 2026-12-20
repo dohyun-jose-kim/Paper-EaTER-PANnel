@@ -92,3 +92,10 @@ From p003, workers and judge use protocol v0.1.4 with clarifications P-1 to P-4 
 - p011 = p010 plus one output rule, "Completeness" (no placeholders; transcribe the whole paper; check 08 against the last reference number). The protocol part is unchanged.
 - Runs: Codex track only, app defaults (`gpt-6.1-terra`, medium), natmeth24 and natgen-review14. Judge rubric `r010` = `r009` plus one sentence: back matter printed in the text column belongs in 07, not 10. r009 judged two such blocks as misplaced in the first p010 run.
 - Results (2026-12-18, counts only): p011 removed the placeholders but not the omissions. natmeth24: 3 of 69 references, recall 0.27. natgen-review14: 1 of 165 references, recall 0.10; 04 and 08 each say the text "could not be transcribed within this response". Not judged (judge count stays 64). Reported in issue [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44). The full p010/p011 run is stopped until #44 is decided.
+
+## Single runs outside the loop (2026-12-20, user decision)
+
+- Purpose: separate the effect of the model from the effect of the prompt. p009 to p010 changed both.
+- Runs: p011 on natgen-review14, Codex track: `gpt-6.3-astra` `medium`, `gpt-6.1-terra` `high`, `gpt-6.3-astra` `low`. One run each. Then p011 on natmeth24 with `gpt-6.3-astra` `low` and `medium`, one run each. No judge, no new prompt version, no repetition.
+- Result: astra transcribed the whole paper at both efforts, on both papers. terra at `high` refused. Values and limits: [history, section 5](../../LLM-parser-decisions-and-experiments-history.md#5-model-and-effort-comparison-2026-12-18-to-2026-12-20).
+- The caps do not change: prompt version p011, judge 64 of 100.

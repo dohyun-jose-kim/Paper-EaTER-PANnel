@@ -3,7 +3,7 @@
 Current execution scope (2026-12-12): use local Bash entry points `claude`, `codex` and `agy`. Direct model-provider APIs are outside scope. The `agy` invocation profile still requires characterization. Target the current Mac for runtime validation. See the [decision tracker](../open-design.md#user-decisions--2026-12-12).
 
 
-Updated: 2026-12-17.
+Updated: 2026-12-20.
 
 Scope: system design only. This document creates no application runtime, database, user data, or model evaluation. The V2.3 frontend planning baseline remains unchanged.
 
@@ -350,7 +350,7 @@ For each approved CLI call, keep login and token renewal in the CLI. Exclude pro
 
 Track the app-level call limit per CLI within the profile that approved the run. A hard limit holds new calls. A warning-only threshold reports usage and permits dispatch. An observed provider quota exhaustion has a separate hold reason. Report unavailable provider quota as unknown (EV-07). The [profile dispatch contract](#profile-dispatch-and-usage) specifies the proposed accounting boundary.
 
-Confirmed defaults ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)): CLI `codex`; pinned full model names and effort per CLI, recorded in provenance: `codex` `gpt-6.1-terra` with `medium` effort, `claude` `claude-sonnet-5-5` with `medium` effort, and `agy` `gemini-4-neon-medium` (effort tier in the ID; its interaction with `--effort` needs EV-01); concurrency 1; no automatic wait limit or cancellation, with repeated user notifications; daily per-account accounting reset at local midnight. Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; until a limit is set, hold only on observed quota exhaustion. Remaining values below are proposals.
+Confirmed defaults ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)): CLI `codex`; pinned full model names and effort per CLI, recorded in provenance: `codex` `gpt-6.1-terra` with `medium` effort (whole-paper calls: `gpt-6.3-astra`, `medium`, [decided 2026-12-20](../design-status.md#whole-paper-call-default-for-codex--2026-12-20), not implemented), `claude` `claude-sonnet-5-5` with `medium` effort, and `agy` `gemini-4-neon-medium` (effort tier in the ID; its interaction with `--effort` needs EV-01); concurrency 1; no automatic wait limit or cancellation, with repeated user notifications; daily per-account accounting reset at local midnight. Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; until a limit is set, hold only on observed quota exhaustion. Remaining values below are proposals.
 
 The profile below is **LLM-Proposed** except where a row says Confirmed. Account choice remains the user's per-plan decision. Numeric candidates do not establish measured limits or account entitlement.
 

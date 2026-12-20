@@ -270,3 +270,7 @@ Earlier hold-out failures (natcomm19, biorxiv33) do not recur. These papers are 
 The number of passing papers did not change (Codex 4, neon 3). p009 fixed the caption order, the symbol 𝒞, and the order of the 07 notices. It did not reliably fix the baseline citations. It probably caused one new error: the page footer of nar10 in 07. neon also changed a plus sign to a minus sign in one formula of natmeth24.
 
 One run per paper and model: a single pass or fail can be run-to-run variation.
+
+## p010 and p011 (2026-12-18 to 2026-12-20)
+
+These runs tested completeness, not a full round. They cover two papers and the Codex track only. `gpt-6.1-terra` omitted most of the text at `medium` and refused at `high`. `gpt-6.3-astra` transcribed the whole paper at `low` and `medium` with the same p011 prompt. Values, interpretation and limits: [history, section 5](../../LLM-parser-decisions-and-experiments-history.md#5-model-and-effort-comparison-2026-12-18-to-2026-12-20).

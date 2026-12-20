@@ -41,3 +41,23 @@
 | 17:18 | p009 dev | started | started (neon) | User: write p009 with the caption order for 03 (P-9) and run it on the 6 dev papers with Codex and neon. Version cap 9, judge cap 63. p009 = p008 + 4 changes: baseline-citation check, mixed caption order in 03, case and style of mathematical symbols, printed order of the 07 blocks. Rubric r008 = r007 text with `protocol-r007.md` (P-6 to P-9). Settings hashes: `scores/p009-dev-settings.sha256`. |
 | 17:33 | p009 dev result | 4 of 6 pass (natcomm12, biorxiv33, natcomm19, natmeth24); natgen-review14 and nar10 fail → NO-GO | neon: 3 of 6 pass (natcomm12, biorxiv33, natcomm19); natgen-review14, nar10, natmeth24 fail → NO-GO | All 12 runs pass the gate. Fixed against p008, checked in the outputs: caption order in 03 (biorxiv33, both models), symbol 𝒞 (neon natmeth24, 0 of 11 wrong), order of the 07 notices (neon natmeth24). Partly fixed: baseline citations in natgen-review14 (Codex 1 of 2 still wrong, neon 2 of 2 still wrong). New: (1) nar10, both models: the page footer (received/revised/accepted dates, copyright, license) is copied to the start of 07. It was absent in both p008 outputs; the likely cause is the new p009 rule about early notices. The protocol does not say where such text goes; natmeth24 has a similar notice in 07 and the judge accepted it. (2) natmeth24, neon: the score formula has `- \log(1 - …)` where p. 10 prints a plus sign (300 dpi crop). The p008 neon output had the plus sign. The printed formula looks inconsistent with its own definition (the negative logarithm of p x (1 - log p) gives a minus sign), so the model may have corrected the paper; this is an inference. Earlier fixes hold (run-in labels, consortium footnote, citation spaces, `journal`, `2.0.0`). Codex judge 63/63. STOP: version cap (p009) and judge cap reached. Result checksums: `scores/p009-dev-results.sha256`. |
 | 18:07 | paused | — | — | User: stop in this state. No process is running. Open user decision: leave out page-footer text (dates, copyright, license) or put it in 07. Proposed for p010, not decided and not written: a narrower notice rule (P-10 candidate), a check script for footer text and baseline citations, and a rule to copy formula signs as printed. Caps reached: version p009, Codex judge 63/63. |
+
+## 2026-12-18
+
+Values: `p010-p011-codex-model-comparison.tsv`. Model for all runs of this day: Codex `gpt-6.1-terra`, `medium` (app default).
+
+| Time | Round | Codex | agy | Action |
+|---|---|---|---|---|
+| 10:57 | p010, natmeth24 | failed after 5 s | not run | Codex usage limit. No output. The run stays in the record and is not evaluated. |
+| 11:09 | p010, natmeth24 | judge: 14 verified critical | not run | 5 placeholders, 1 of 69 references. Judge rubric r009. Codex judge 64/100. |
+| 14:47 | p011, natmeth24 and natgen-review14 | 3 of 69 and 1 of 165 references | not run | User: version cap 11, for p011 only. Placeholders are gone; the omissions remain. Not judged. Issue [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) opened. The full run stops until #44 is decided. |
+
+## 2026-12-20
+
+| Time | Round | Codex | agy | Action |
+|---|---|---|---|---|
+| 17:21 | p011, natgen-review14, single runs | `gpt-6.3-astra` medium: 165 of 165 references. `gpt-6.1-terra` high: no Markdown, refused | not run | User: compare the models without the loop. Two runs, started 2 s apart. Not judged. |
+| 17:38 | p011, natgen-review14, single run | `gpt-6.3-astra` low: 165 of 165 references | not run | User: test an effort below medium. Same completeness and wall time as medium. Not judged. |
+| after 17:38 | decision | whole-paper default: `gpt-6.3-astra`, `medium` | — | Confirmed (user). Record: `docs/design-status.md`. Codex judge stays 64/100. |
+| 18:45 | p011, natmeth24, single runs | `gpt-6.3-astra` low, then medium: 69 of 69 references each, 258 s each | not run | User: run only `low` and `medium` again. Sequential. Not judged; wording differences compared with the PDF by an agent. |
+| after 18:53 | decision | default stays `gpt-6.3-astra` `medium`; `low` is `available`; `gpt-6.1-terra` is `not-qualified` | `not-tested` with p011 | Confirmed (user), for whole-paper calls only. Record: `docs/design-status.md`. |

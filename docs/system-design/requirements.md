@@ -2,7 +2,7 @@
 
 Status: Confirmed product constraints and LLM-Confirmed engineering decisions, with remaining proposals and evidence gaps stated separately. No product implementation or model evaluation is included.
 
-Updated: 2026-12-17.
+Updated: 2026-12-20.
 
 ## Authority and scope
 
@@ -131,7 +131,7 @@ These H entries retain human decision boundaries. Their individual statuses are 
 | H-02 | **Confirmed.** Offer continuation only when the approval, base and remaining operations match. Otherwise request fresh approval. Rollback moves the current pointer and retains revisions. Show dependents before moving items to Trash. Use Time Machine and check consistency after restore. The 30-day retention period is LLM-Proposed. |
 | H-03 | The confirmed test target is macOS 27.2.1 on Apple M5 Pro (arm64). Verify compatibility on this Mac. Chrome is the supported browser; the macOS launcher and terminal start paths exist. The native Dashboard remains a design target. Interactive quit always asks while processing runs ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)). The update method remains open. |
 | H-04 | **Confirmed.** Preserve V2.3, three-pane Review and explicit Yes/No. Use the shared grid, cover page and linked Dashboard in the [UX decisions](../design-status.md#frontend-and-launcher-decisions). Detailed controls remain open. |
-| H-05 | Use the [account and quota policy](local-runtime-spec.md#h-05-account-and-quota-policy). Defaults are `codex` with pinned `gpt-6.1-terra` at `medium` effort; `claude-sonnet-5-5` at `medium` for `claude`; `gemini-4-neon-medium` for `agy`; concurrency 1, no automatic wait limit, and daily accounting at local midnight ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)). Notification timing and the call-limit value wait for EV-07. Do not invent account entitlements, paid fallbacks, or permission for extra calls. "Account" means a [user profile](../design-status.md#user-profile-account--2026-12-13) (Confirmed 2026-12-13). |
+| H-05 | Use the [account and quota policy](local-runtime-spec.md#h-05-account-and-quota-policy). Defaults are `codex` with pinned `gpt-6.1-terra` at `medium` effort, except `gpt-6.3-astra` at `medium` for whole-paper calls ([2026-12-20](../design-status.md#whole-paper-call-default-for-codex--2026-12-20)); `claude-sonnet-5-5` at `medium` for `claude`; `gemini-4-neon-medium` for `agy`; concurrency 1, no automatic wait limit, and daily accounting at local midnight ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)). Notification timing and the call-limit value wait for EV-07. Do not invent account entitlements, paid fallbacks, or permission for extra calls. "Account" means a [user profile](../design-status.md#user-profile-account--2026-12-13) (Confirmed 2026-12-13). |
 | H-06 | **Confirmed.** Use OS protection, a `0700` data root and a first-run FileVault check. Warn once and continue if FileVault is off. Exports remain plain Markdown. Backup and sync protection depend on OS settings. |
 
 ## Next evidence and decision work

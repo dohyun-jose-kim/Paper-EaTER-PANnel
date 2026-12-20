@@ -1,5 +1,7 @@
 # Prompt version p007
 
+> Historical record of 2026-12-15. It does not describe the current prompt. The latest prompt is [p011](prompts/p011-base.md). Current state: [history of decisions and experiments](../../LLM-parser-decisions-and-experiments-history.md).
+
 Date: 2026-12-15. Status: run on dev (14:23–14:59 KST). Codex: confirmed GO. agy: not confirmed. Hold-out 2: failed (natmeth24 pass, natcomm19 fail). Results: `REPORT.md` §3, Round 6 and Hold-out 2. Sections 1–6 are the plan as written before the run, except the notes marked "After the run".
 
 - Prompt: [`prompts/p007-base.md`](prompts/p007-base.md)

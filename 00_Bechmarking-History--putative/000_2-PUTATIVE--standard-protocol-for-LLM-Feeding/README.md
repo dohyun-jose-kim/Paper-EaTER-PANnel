@@ -12,7 +12,7 @@ Status: **putative**. No protocol version is fixed. The current draft is [`PROTO
 ├── REFERENCES-of-LLM-based-pdf-parser/    prior research and program survey
 ├── PROTOCOLS/                             one directory per protocol version
 │   └── v0.1-draft/                        protocol texts v0.1.1–v0.1.6 and the decision record
-├── PROMPT-LOOP/                           p001–p009 tested, p010 drafted (loop paused)
+├── PROMPT-LOOP/                           p001–p009 evaluated; p010 and p011 run on 1–2 papers (loop paused)
 ├── OUTPUT-FORMAT/                         examples of the output forms (form B chosen, D16)
 └── SCRIPTS-without-LLM/                   crop and check scripts that call no model (issue #33)
 ```
@@ -36,7 +36,7 @@ REFERENCES survey ──► PROTOCOLS/v0.1 fixed ──► 002 / 003 / 004 runs 
 
 ## Current evidence
 
-The [survey](REFERENCES-of-LLM-based-pdf-parser/README.md) contains 87 entries across five categories. The reported claims remain unverified. The [prompt loop](PROMPT-LOOP/STATUS-2026-12-15.md) remains paused. [p009](PROMPT-LOOP/FINAL-PROMPT-p009.md) was evaluated against v0.1.5 with additional rules. [p010](PROMPT-LOOP/prompts/p010-base.md) embeds v0.1.6 and has no run results. Keep papers, inputs and outputs local.
+The [survey](REFERENCES-of-LLM-based-pdf-parser/README.md) contains 87 entries across five categories. The reported claims remain unverified. The [prompt loop](PROMPT-LOOP/STATUS-2026-12-15.md) remains paused. [p009](PROMPT-LOOP/FINAL-PROMPT-p009.md) was evaluated against v0.1.5 with additional rules. [p010](PROMPT-LOOP/prompts/p010-base.md) and [p011](PROMPT-LOOP/prompts/p011-base.md) embed v0.1.6. They were run on one and two papers, not on all six. The [history of decisions and experiments](../LLM-parser-decisions-and-experiments-history.md) gives the sequence, the results and their limits. Keep papers, inputs and outputs local.
 
 ## Open items
 

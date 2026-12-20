@@ -58,7 +58,7 @@ Counts only; paper text stays local. Codex and agy give the same counts for iden
 
 ## Remaining checks
 
-The [p010 prompt](../PROMPT-LOOP/prompts/p010-base.md) is available. It has not been run. The p009 evidence cannot establish section 10 coverage or display-equation completeness. The equation-number check is tested on fixtures and on 2 true numbers only; it has not seen an `eq-N` entry from a model.
+p010 and p011 were run on one and two papers ([history](../../LLM-parser-decisions-and-experiments-history.md#5-model-and-effort-comparison-2026-12-18-to-2026-12-20)). Four p011 outputs are complete, two each for natgen-review14 and natmeth24. Both natmeth24 outputs have an `eq-N` entry for each of the 2 printed equation numbers, and each number is inside its `bbox`. Two numbers from one paper do not establish display-equation completeness. Section 10 coverage is not established.
 
 ## Limits
 
