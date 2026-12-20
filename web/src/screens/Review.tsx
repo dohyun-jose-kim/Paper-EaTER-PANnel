@@ -1,28 +1,99 @@
-// Review: 3-pane workspace (Confirmed layout A): item queue | source page |
-// candidates. The program generates the items; the user supplies responses.
-import { useEffect, useState } from "react";
+// Review. The newest run decides the view: a Markdown result opens beside the
+// PDF (DocumentReview); earlier JSON runs keep the 3-pane vote review
+// (Confirmed layout A): item queue | source page | candidates. The program
+// generates the items; the user supplies responses.
+import { useEffect, useState, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { kindLabel, responseLabel, type CandidateView, type ItemView, type ReviewModel } from "../api/review";
 import type { Judgment, PaperDetail, ResponseKind } from "../api/types";
 import { PdfPage } from "../components/PdfPage";
-import { go } from "../lib/hooks";
-import { pendingReruns } from "./Plan";
+import type { Resource } from "../lib/hooks";
+import { DocumentReview } from "./DocumentReview";
 
-export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; snapshot: ReviewModel | undefined; reload: () => void }) {
-  const [index, setIndex] = useState(0);
+/** ReviewLoadError reports a failed review load and lets the user retry it. */
+export function ReviewLoadError({ review, children }: { review: Resource<ReviewModel>; children: ReactNode }) {
+  if (!review.error) return null;
+  return (
+    <div className="notice error" role="alert">
+      <p>
+        {review.data ? "Could not refresh the review" : "Could not load the review"}: {review.error.message}
+      </p>
+      <p>{children}</p>
+      <div className="actions">
+        <button type="button" disabled={review.loading} onClick={review.reload}>
+          Retry
+        </button>
+      </div>
+    </div>
+  );
+}
+
+type Props = { paper: PaperDetail; review: Resource<ReviewModel> };
+
+export function ReviewTab({ paper, review }: Props) {
+  // The newest run when the user opened the other kind of result. A newer run resets the choice.
+  const [otherFor, setOtherFor] = useState<string>();
+  const { runs = [], documents = [] } = review.data ?? {};
+  const newest = runs[runs.length - 1];
+  const withDocument = new Set(documents.map((d) => d.runId));
+  const other = otherFor !== undefined && otherFor === newest;
+  const both = documents.length > 0 && runs.some((r) => !withDocument.has(r));
+  const showDocument = withDocument.has(newest) !== (both && other);
+  return (
+    <>
+      {both && (
+        <p>
+          <button type="button" onClick={() => setOtherFor(other ? undefined : newest)}>
+            {showDocument ? "Open the review items of earlier runs" : "Open the Markdown result"}
+          </button>
+        </p>
+      )}
+      {showDocument ? <DocumentReview paper={paper} review={review} documents={documents} /> : <VoteReview paper={paper} review={review} />}
+    </>
+  );
+}
+
+function VoteReview({ paper, review }: Props) {
+  const { data: snapshot, reload } = review;
+  const stale = !!review.error;
+  const [selected, setSelected] = useState({ index: 0, id: "" });
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  // The snapshot that the last response was based on. Until a newer one
+  // arrives, the displayed responses and versions are out of date.
+  const [sent, setSent] = useState<ReviewModel>();
   const items = snapshot?.items ?? [];
-  const item = items[Math.min(index, items.length - 1)];
+  // A refresh can insert items before the current one: follow it by ID.
+  const found = items.findIndex((i) => i.id === selected.id);
+  const index = found >= 0 ? found : Math.max(0, Math.min(selected.index, items.length - 1));
+  const item = items[index];
 
-  useEffect(() => setNotice(undefined), [item?.id]);
+  useEffect(() => {
+    setNotice(undefined);
+    if (item) setSelected({ index, id: item.id });
+  }, [item?.id]);
 
-  if (!snapshot) return <p className="muted">Loading review…</p>;
+  if (!snapshot)
+    return stale ? (
+      <ReviewLoadError review={review}>The review items are unknown until a load succeeds.</ReviewLoadError>
+    ) : (
+      <p className="muted">Loading review…</p>
+    );
+  const staleNotice = (
+    <ReviewLoadError review={review}>
+      The review below is from the last successful load and can be out of date. Responses are disabled until a refresh succeeds.
+    </ReviewLoadError>
+  );
   if (!items.length)
     return (
       <section className="panel">
-        <h2>No review items</h2>
-        <p>{snapshot.runs.length ? "The completed calls produced no item that needs your response." : "No approved run has results yet."}</p>
+        {staleNotice}
+        <h2>{stale ? "Review items unknown" : "No review items"}</h2>
+        {stale ? (
+          <p>The last successful load had no review items.</p>
+        ) : (
+          <p>{snapshot.runs.length ? "The completed calls produced no item that needs your response." : "No approved run has results yet."}</p>
+        )}
         {snapshot.unscored.map((u) => (
           <p key={u.runId + u.page + u.callKind} className="notice attention">
             Page <span className="mono">{u.page}</span> ({u.callKind}) was not scored: {u.reason}
@@ -32,8 +103,11 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
     );
 
   const open = items.filter((i) => !i.resolved).length;
+  const saving = sent === snapshot;
 
-  const send = async (kind: ResponseKind, extra: { candidate?: string; text?: string; judgment?: Judgment } = {}) => {
+  /** send reports whether the backend saved the response. */
+  const send: Respond = async (kind, extra = {}) => {
+    setSent(snapshot);
     try {
       await ep.respond({
         paper: paper.digest,
@@ -46,22 +120,21 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
       });
       setNotice({ text: "Response saved." });
       reload();
+      return true;
     } catch (e) {
+      setSent(undefined);
       if (e instanceof ApiError && e.conflict) {
         setNotice({ text: "This item changed after it was loaded (for example a late result arrived). The latest state is shown; check it and respond again.", error: true });
         reload();
       } else setNotice({ text: e instanceof Error ? e.message : "Could not save the response.", error: true });
+      return false;
     }
-  };
-
-  const requestRerun = () => {
-    pendingReruns.set(paper.digest, { run: item.runId, items: [item.id], pages: [item.page] });
-    go({ screen: "paper", id: paper.digest, tab: "plan" });
   };
 
   const boxes = [...item.candidates, ...item.minority].flatMap((c) => (c.bbox ? [c.bbox] : []));
   return (
     <>
+      {staleNotice}
       <div className="review-controls">
         <p className="mono">
           {items.length - open} of {items.length} items answered
@@ -80,7 +153,7 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
               className={"queue-item" + (it === item ? " active" : "")}
               aria-current={it === item ? "true" : undefined}
               data-resolved={it.resolved || undefined}
-              onClick={() => setIndex(n)}
+              onClick={() => setSelected({ index: n, id: it.id })}
             >
               <span className="mono">{String(n + 1).padStart(2, "0")}</span>
               <span>
@@ -101,13 +174,13 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
           {!boxes.length && <p className="meta">No region coordinates for this item. The whole page is shown.</p>}
         </section>
         <section className="panel">
-          <ItemPanel item={item} onRespond={send} onRerun={requestRerun} />
+          <ItemPanel key={item.id} item={item} blocked={stale || saving} saving={saving} onRespond={send} />
           {notice && <p className={"notice" + (notice.error ? " error" : "")}>{notice.text}</p>}
           <div className="review-foot">
-            <button type="button" disabled={index === 0} onClick={() => setIndex(index - 1)}>
+            <button type="button" disabled={index === 0} onClick={() => setSelected({ index: index - 1, id: items[index - 1].id })}>
               Previous
             </button>
-            <button type="button" disabled={index >= items.length - 1} onClick={() => setIndex(index + 1)}>
+            <button type="button" disabled={index >= items.length - 1} onClick={() => setSelected({ index: index + 1, id: items[index + 1].id })}>
               Next
             </button>
           </div>
@@ -117,18 +190,20 @@ export function ReviewTab({ paper, snapshot, reload }: { paper: PaperDetail; sna
   );
 }
 
-function ItemPanel(props: {
-  item: ItemView;
-  onRespond: (kind: ResponseKind, extra?: { candidate?: string; text?: string; judgment?: Judgment }) => void;
-  onRerun: () => void;
-}) {
-  const { item, onRespond } = props;
-  const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
-  useEffect(() => {
-    setEditing(false);
-    setText(item.response?.text ?? item.candidates[0]?.text ?? "");
-  }, [item.id]);
+type Respond = (kind: ResponseKind, extra?: { candidate?: string; text?: string; judgment?: Judgment }) => Promise<boolean>;
+
+/** The text an edit starts from: the saved edit, the selected candidate or the first candidate. */
+const editBase = (item: ItemView): string =>
+  item.response?.text ?? (item.candidates.find((c) => c.id === item.response?.candidate) ?? item.candidates[0])?.text ?? "";
+
+/** ItemPanel is mounted per item (key), so a draft never reaches another item. */
+function ItemPanel(props: { item: ItemView; blocked: boolean; saving: boolean; onRespond: Respond }) {
+  const { item, blocked, onRespond } = props;
+  // The unsaved text while the editor is open. A failed save keeps it.
+  const [draft, setDraft] = useState<string>();
+  const save = async (text: string) => {
+    if (await onRespond("edit", { text })) setDraft(undefined);
+  };
 
   const failed = item.planned > 0 && item.usable * 2 <= item.planned;
   return (
@@ -153,7 +228,7 @@ function ItemPanel(props: {
           <Candidates rows={[item.pair.a, item.pair.b].filter((c): c is CandidateView => !!c)} planned={item.planned} />
           <div className="actions">
             {(["same", "different", "unsure"] as Judgment[]).map((j) => (
-              <button key={j} type="button" aria-pressed={item.response?.judgment === j} onClick={() => onRespond("judgment", { judgment: j })}>
+              <button key={j} type="button" disabled={blocked} aria-pressed={item.response?.judgment === j} onClick={() => onRespond("judgment", { judgment: j })}>
                 {j[0].toUpperCase() + j.slice(1)}
               </button>
             ))}
@@ -167,7 +242,7 @@ function ItemPanel(props: {
             Call <span className="mono">{item.callId?.slice(0, 12)}</span> returned no usable output for this page.
           </p>
           <div className="actions">
-            <button type="button" onClick={() => onRespond("acknowledge-absence")}>
+            <button type="button" disabled={blocked} onClick={() => onRespond("acknowledge-absence")}>
               Acknowledge missing output
             </button>
           </div>
@@ -181,13 +256,19 @@ function ItemPanel(props: {
             rows={item.candidates}
             planned={item.planned}
             selected={item.response?.kind === "select" ? item.response.candidate : undefined}
+            disabled={blocked}
             onSelect={item.kind === "no-majority" ? (id) => onRespond("select", { candidate: id }) : undefined}
           />
         </>
       )}
       {item.kind === "no-majority" && item.usable < item.planned && (
         <div className="actions">
-          <button type="button" aria-pressed={item.response?.kind === "acknowledge-absence"} onClick={() => onRespond("acknowledge-absence")}>
+          <button
+            type="button"
+            disabled={blocked}
+            aria-pressed={item.response?.kind === "acknowledge-absence"}
+            onClick={() => onRespond("acknowledge-absence")}
+          >
             Acknowledge missing outputs
           </button>
         </div>
@@ -206,15 +287,15 @@ function ItemPanel(props: {
         </details>
       )}
 
-      {editing ? (
+      {draft !== undefined ? (
         <div className="field">
           <label htmlFor="edit-text">Text to use</label>
-          <textarea id="edit-text" rows={5} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea id="edit-text" rows={5} value={draft} readOnly={props.saving} onChange={(e) => setDraft(e.target.value)} />
           <div className="actions">
-            <button type="button" disabled={!text.trim()} onClick={() => onRespond("edit", { text: text.trim() })}>
+            <button type="button" disabled={blocked || !draft.trim()} onClick={() => save(draft.trim())}>
               Save edited text
             </button>
-            <button type="button" onClick={() => setEditing(false)}>
+            <button type="button" disabled={props.saving} onClick={() => setDraft(undefined)}>
               Cancel
             </button>
           </div>
@@ -222,23 +303,25 @@ function ItemPanel(props: {
       ) : (
         <div className="actions">
           {item.kind !== "near-match" && (
-            <button type="button" onClick={() => setEditing(true)}>
+            <button type="button" disabled={blocked} onClick={() => setDraft(editBase(item))}>
               Edit text…
             </button>
           )}
           {item.kind === "no-majority" && (
-            <button type="button" aria-pressed={item.response?.kind === "approve-current"} onClick={() => onRespond("approve-current")}>
+            <button
+              type="button"
+              disabled={blocked}
+              aria-pressed={item.response?.kind === "approve-current"}
+              onClick={() => onRespond("approve-current")}
+            >
               Keep current text
             </button>
           )}
-          <button type="button" aria-pressed={item.response?.kind === "reject"} onClick={() => onRespond("reject")}>
+          <button type="button" disabled={blocked} aria-pressed={item.response?.kind === "reject"} onClick={() => onRespond("reject")}>
             Reject all candidates
           </button>
-          <button type="button" onClick={() => onRespond("unresolved")}>
+          <button type="button" disabled={blocked} onClick={() => onRespond("unresolved")}>
             Leave unresolved
-          </button>
-          <button type="button" onClick={props.onRerun}>
-            Rerun this page…
           </button>
         </div>
       )}
@@ -246,7 +329,7 @@ function ItemPanel(props: {
   );
 }
 
-function Candidates(props: { rows: CandidateView[]; planned: number; selected?: string; onSelect?: (id: string) => void }) {
+function Candidates(props: { rows: CandidateView[]; planned: number; selected?: string; disabled?: boolean; onSelect?: (id: string) => void }) {
   return (
     <table>
       <thead>
@@ -268,7 +351,7 @@ function Candidates(props: { rows: CandidateView[]; planned: number; selected?: 
             <td className="num mono">{c.votes ? `${c.votes}/${props.planned}` : "—"}</td>
             {props.onSelect && (
               <td className="num">
-                <button type="button" aria-pressed={props.selected === c.id} onClick={() => props.onSelect!(c.id)}>
+                <button type="button" disabled={props.disabled} aria-pressed={props.selected === c.id} onClick={() => props.onSelect!(c.id)}>
                   {props.selected === c.id ? "Selected" : "Select"}
                 </button>
               </td>

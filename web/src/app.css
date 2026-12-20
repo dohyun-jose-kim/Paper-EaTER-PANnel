@@ -109,6 +109,34 @@ td:first-child, th:first-child { padding-left: 0 }
 .sheet .notice { line-height: 1.45; margin: 8px }
 .review-foot { margin-top: var(--gap) }
 
+/* Review of a Markdown result: PDF | Markdown. Each pane scrolls on its own. */
+.doc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap) }
+.doc-pdf, .doc-markdown { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 32px); min-height: 320px }
+.doc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--rule) }
+.doc-bar form { display: flex; align-items: center; gap: 4px }
+.doc-bar input { width: 64px }
+.doc-scroll { flex: 1; min-height: 0; overflow: auto; padding: 8px }
+.doc-scroll:focus-visible { outline-offset: -2px }
+.doc-raw { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.45 var(--mono) }
+
+/* Markdown preview */
+.markdown h2 { padding-bottom: 4px; border-bottom: 1px solid var(--rule); margin: 24px 0 8px }
+.markdown h4, .markdown h5, .markdown h6 { font-size: 14px; line-height: 1.25; margin: 12px 0 4px }
+.markdown h5, .markdown h6 { font-size: 13px }
+.markdown pre { margin: 8px 0; padding: 8px; background: #f6f5f3; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.45 var(--mono) }
+.markdown pre.math { background: white; border-left: 1px solid var(--muted) }
+.markdown code { font-size: 13px; background: #f6f5f3 }
+.markdown code.math { background: none; border-bottom: 1px dotted var(--muted); white-space: pre-wrap }
+.markdown blockquote { margin: 8px 0; padding-left: 12px; border-left: 1px solid var(--muted) }
+.markdown ul, .markdown ol { margin: 8px 0; padding-left: 40px }
+.markdown sup, .markdown sub { font-size: 11px; line-height: 0 }
+.table-scroll { overflow-x: auto }
+.table-scroll th { white-space: normal }
+.table-scroll [data-align="right"] { text-align: right }
+.table-scroll [data-align="center"] { text-align: center }
+.region { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; font-size: 13px }
+.figure-placeholder { display: inline-block; padding: 4px 8px; border: 1px dashed var(--muted); font-size: 13px }
+
 dialog { color: var(--ink); width: min(440px, 96vw); padding: 16px; border: 1px solid var(--ink) }
 
 @media (max-width: 900px) {
@@ -116,7 +144,8 @@ dialog { color: var(--ink); width: min(440px, 96vw); padding: 16px; border: 1px 
   .review-grid .queue { grid-column: 1 / -1 }
 }
 @media (max-width: 600px) {
-  .split, .review-grid { grid-template-columns: minmax(0, 1fr) }
+  .split, .review-grid, .doc-grid { grid-template-columns: minmax(0, 1fr) }
+  .doc-pdf, .doc-markdown { height: 80vh }
   main { padding-inline: 12px }
 }
 .block { display: block }

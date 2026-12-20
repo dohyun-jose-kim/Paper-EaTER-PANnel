@@ -18,7 +18,7 @@
     },
     {
       "cli": "codex",
-      "model": "gpt-6.1-terra",
+      "model": "gpt-6.3-astra",
       "effort": "medium",
       "available": true
     }

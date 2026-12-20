@@ -4,9 +4,31 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/items"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
 )
+
+// describeDocument proposes the whole Markdown result of the paper's latest run.
+// The stored scope keeps the text digest only.
+func (v *frozenPreview) describeDocument(documents []pipeline.Document, latest bool) error {
+	v.Scope.Documents = slices.Clone(documents)
+	for i := range v.Scope.Documents {
+		v.Scope.Documents[i].Text = ""
+	}
+	if v.Override {
+		return invalid("override does not apply to a Markdown result")
+	}
+	if !latest {
+		return commandError{409, Conflict{Error: "a newer run replaced this Markdown result", Latest: reviewRef(v.Paper)}}
+	}
+	i := slices.IndexFunc(documents, func(d pipeline.Document) bool { return d.Status == vote.StatusUsable })
+	if i < 0 {
+		return invalid("this run has no usable Markdown result")
+	}
+	v.Document = &DocumentChange{documents[i].CallID, documents[i].Digest}
+	return nil
+}
 
 func (v *frozenPreview) describePage(pg items.Page, responses map[string]ResponseRequest, majoritySources map[string]bool) {
 	textByID := map[string]*string{}
@@ -165,7 +187,7 @@ var overrideBases = map[vote.Basis]string{
 }
 
 var overrideReasons = map[vote.Reason]string{
-	vote.ReasonFailedOutcome:     "failed cohort: usable outputs are at most half of planned calls; choose a candidate, edit, acknowledge absence or rerun",
+	vote.ReasonFailedOutcome:     "failed cohort: usable outputs are at most half of planned calls; choose a candidate, edit or acknowledge absence",
 	vote.ReasonNoUsableCandidate: "no usable candidate",
 	vote.ReasonAwaitingCalls:     "awaiting call results",
 }

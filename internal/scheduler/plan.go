@@ -46,6 +46,13 @@ type Call struct {
 	Schema                             json.RawMessage
 }
 
+// MarkdownSchema marks a call whose final answer is one Markdown document in
+// the LLM-feed protocol format. All other calls answer in JSON.
+const MarkdownSchema = "llm-feed-markdown/v0.1.6"
+
+// Markdown reports whether the call's final answer is a Markdown document.
+func (c Call) Markdown() bool { return c.SchemaVersion == MarkdownSchema }
+
 // PageInput identifies the source evidence used to prepare an input.
 // LLM-Proposed: whole-paper manifests enumerate the contributing pages.
 type PageInput struct {
@@ -55,7 +62,8 @@ type PageInput struct {
 }
 
 // Route binds the installed, supported profile to its effective policy check
-// and its final JSON payload validator. Missing route evidence holds dispatch.
+// and its final answer validator. Validate receives the Markdown text of a
+// Markdown call and valid JSON otherwise. Missing route evidence holds dispatch.
 type Route struct {
 	PinnedSHA256 string
 	Executable   string

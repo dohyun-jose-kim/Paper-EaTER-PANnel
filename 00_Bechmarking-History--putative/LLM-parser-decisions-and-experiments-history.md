@@ -87,6 +87,12 @@ The user chose each option from alternatives that used the same example data. Th
 | 12-20 | Model tags for whole-paper calls: `default`, `available` (astra `low`), `not-qualified` (terra), `not-tested` (all others). | Section 5 | Same |
 | 12-20 | The whole-paper pipeline of the protocol is the standard parser pipeline: one call, one Markdown file, then check and judge. | Section 5 | [`design-status.md`](../docs/design-status.md#standard-parser-pipeline--2026-12-20) |
 | 12-20 | No test of page calls on a full paper. | The standard pipeline uses one whole-paper call | Same |
+| 12-20 | Remove the page call and the processing or rerun of selected pages from the app. | Same | Same |
+| 12-20 | One run per paper. The 3 and 5 votes are suspended and not shown. | User decision | Same |
+| 12-20 | The app uses the protocol prompt and its Markdown output. The judge and the loop stay development tools. | User decision | Same |
+| 12-20 | Review shows the PDF and the result Markdown side by side, with a toggle between preview and raw text. | User decision | Same |
+| 12-20 | The app checks the result for omitted text without an LLM and only warns. | The stored incomplete and complete results differ clearly | [`design-status.md`](../docs/design-status.md#check-for-omitted-text) |
+| 12-20 | No restriction of CLI versions in the app. | The runs of 12-20 used a Codex version that the app rejected | Same |
 
 ## 4. Experiments up to 2026-12-15
 
@@ -196,6 +202,6 @@ An agent compared every wording difference with the PDF:
 | Separate defaults for page and whole-paper calls in the app code. `DefaultProfiles` holds one model per CLI. | [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
 | Display of the model tags in the app, and the handling of a `not-qualified` model. | [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
 | A completeness check before review in the app. | [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
-| How the app adopts the standard pipeline: page call, vote, result file, judge. | [`design-status.md`](../docs/design-status.md#standard-parser-pipeline--2026-12-20), [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18), [#19](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/19) |
+| App use of the standard pipeline: editing and approval of the Markdown in Review, role of the LLM-free check, storage of the Markdown. | [`design-status.md`](../docs/design-status.md#standard-parser-pipeline--2026-12-20), [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18), [#19](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/19) |
 | Test papers with numbered display equations. | [#43](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/43) |
 | The go/no-go criterion of the benchmark. Runs `002` to `004` are not started. | [Benchmark status](000_1-BENCHMARKING-THE-FOUR/STATUS-2026-12-15.md) |

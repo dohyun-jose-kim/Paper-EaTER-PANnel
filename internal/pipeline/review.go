@@ -3,6 +3,7 @@ package pipeline
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -23,6 +24,23 @@ type Run struct {
 	RunID    string
 	Pages    []items.Page
 	Unscored []UnscoredPage `json:",omitempty"`
+	// Documents holds one entry per Markdown call. Such calls have no Pages.
+	Documents []Document `json:",omitempty"`
+}
+
+// Document is the result of one Markdown call. Text is set only when Status is
+// usable; Reason explains an invalid document.
+type Document struct {
+	CallID string
+	Status vote.CallStatus
+	Text   string `json:",omitempty"`
+	Digest string `json:",omitempty"` // SHA-256 of Text
+	Reason string `json:",omitempty"`
+	// Warnings are possible omissions found without a model. They never
+	// change Status or block an approval.
+	Warnings []string `json:",omitempty"`
+	// Evidence locates the page layouts that the check for omissions reads.
+	Evidence []scheduler.PageInput `json:"-"`
 }
 
 // UnscoredPage preserves observations from legacy plans with an unsupported per-kind count.
@@ -70,6 +88,10 @@ func ProjectRun(r scheduler.RunResults) (Run, error) {
 		var parsed map[int][]result.Candidate
 		switch cr.Outcome {
 		case cli.OutcomeUsable:
+			if c.Markdown() {
+				o.Status = vote.StatusUsable
+				break
+			}
 			parsed, err = result.Parse(c, []byte(cr.Payload))
 			o.Status = vote.StatusUsable
 			if err != nil {
@@ -82,6 +104,13 @@ func ProjectRun(r scheduler.RunResults) (Run, error) {
 		}
 		if cr.State == "interrupted" {
 			o.Status = vote.StatusExecutionUnknown
+		}
+		if c.Markdown() {
+			run.Pages = []items.Page{} // an empty list, not null, for JSON readers
+			d := document(c.ID, o.Status, cr.Payload)
+			d.Evidence = c.Evidence
+			run.Documents = append(run.Documents, d)
+			continue
 		}
 		for _, ref := range c.Evidence {
 			n := ref.Page
@@ -125,4 +154,21 @@ func ProjectRun(r scheduler.RunResults) (Run, error) {
 		run.Pages = append(run.Pages, cohorts...)
 	}
 	return run, nil
+}
+
+// document checks the retained Markdown again, so its text is shown only when
+// it follows the protocol and an invalid answer names its first problem.
+func document(id string, status vote.CallStatus, text string) Document {
+	d := Document{CallID: id, Status: status}
+	if status != vote.StatusUsable && status != vote.StatusInvalid {
+		return d
+	}
+	if err := result.Markdown(text); err != nil {
+		d.Status, d.Reason = vote.StatusInvalid, err.Error()
+	} else if status == vote.StatusInvalid {
+		d.Reason = "the answer was recorded as invalid when the call finished"
+	} else {
+		d.Text, d.Digest = text, fmt.Sprintf("%x", sha256.Sum256([]byte(text)))
+	}
+	return d
 }

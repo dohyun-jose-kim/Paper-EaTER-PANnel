@@ -14,16 +14,65 @@ Project version: `v1.2` (2026-12-13).
 PDF ─ Poppler ─ whole-paper call: all page images + text layer ─ Markdown (10 sections) ─ check / judge
 ```
 
+The judge at the end of this line runs in development only. The app stops at the Markdown and the LLM-free check for omitted text.
+
 - **Basis.** With this pipeline, `gpt-6.3-astra` transcribed two papers completely ([experiment record](../00_Bechmarking-History--putative/LLM-parser-decisions-and-experiments-history.md#5-model-and-effort-comparison-2026-12-18-to-2026-12-20)).
 - **Confirmed (user): no per-page test.** The comparison of page calls on a full paper will not be done. The split into an outline and page-group calls ([#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44), option 2) is not taken up.
-- **Not implemented.** The app still has its own pipeline in `internal/pipeline/`: page and whole-paper calls that return JSON elements for voting and review. No code changes with this record.
+- **Confirmed (user): remove the app's page call.** The app will offer whole-paper calls only. This supersedes the page, whole-paper or both choice in the [2026-12-12 decision](#call-methods-and-benchmark-records--2026-12-12). It also ends the page-call default `gpt-6.1-terra`, `medium`.
+- **Confirmed (user): no page selection.** A run always covers the whole paper. Processing or rerunning selected pages is removed. The user can run the whole paper again.
+- **Confirmed (user): one run per paper.** The 3 and 5 vote configurations are suspended. The app does not offer them and shows no control for them. Current design work does not consider them. They are not rejected permanently.
+- **Confirmed (user): protocol prompt and Markdown.** The app will use the prompt of the LLM-feed protocol and its Markdown output as the final form. The user's wording names the prompting; the agent reads it as prompt and output together.
+- **Confirmed (user): no judge and no loop in the app.** Both are the user's development tools. This does not cover the LLM-free check.
+- **Confirmed (user): the app checks for omitted text and only warns.** The check uses no LLM. It never rejects a result and never blocks an approval ([details](#check-for-omitted-text)).
+- **Confirmed (user): no CLI version restriction.** The app accepts every installed version of `codex`, `claude` and `agy`. A change of CLI version during a run still pauses the calls ([decision A](#user-profile-account--2026-12-13)).
 
-**Unresolved: how the app adopts the standard pipeline.**
+| Decision | App state on 2026-12-20 |
+|---|---|
+| Whole-paper calls only, no page selection, no page rerun | Implemented. Earlier runs with page calls stay readable. |
+| One run per paper | Implemented. The API rejects other counts. The vote code stays for earlier runs. |
+| Codex default `gpt-6.3-astra`, `medium` | Implemented |
+| No CLI version restriction | Implemented. No real call was made with the app. |
+| Protocol prompt and page images | Implemented with prompt p011. Codex gets all page images at 130 dpi and the text layer, as in the protocol runner. `claude` and `agy` read `paper.pdf`; `claude` was never run this way. |
+| Markdown result | Implemented. A result without one title and the ten sections in order is kept as invalid, with the reason. The suspended 3 and 5 votes and earlier runs keep the JSON format. |
+| Review with PDF and Markdown | Implemented. The Markdown is read-only (**LLM-Proposed** until item 1 below is decided). |
+| Confirm | Implemented. Yes approves the whole Markdown result of the latest run (**LLM-Proposed** until item 1 below is decided). Result files are not written yet. |
+| Check for omitted text | Implemented. It only warns. |
 
-1. Whether the app's page call is removed or stays as an option. The [2026-12-12 decision](#call-methods-and-benchmark-records--2026-12-12) lets the user select page, whole-paper or both.
-2. How the 1/3/5-call vote applies to Markdown results ([#19](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/19)).
-3. Whether the protocol Markdown is the app's final result file ([#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18)).
-4. Whether the judge runs in the app for each paper or only in experiments.
+All rows were checked with the fake CLI only. The app has made no real model call with this pipeline.
+
+### Screen consequences
+
+Every screen design must follow this list.
+
+| Screen | Must not show | Must show |
+|---|---|---|
+| Plan | Page calls, page selection, vote or repeat count, agreement between calls | One route choice, whole-paper scope, one call |
+| Review | Rerun of selected pages, judge result, vote counts | PDF on the left, result Markdown on the right, one toggle between preview and raw Markdown |
+| Dashboard and pipeline status | Call counts such as “3 of 5”, a judge or loop stage | Progress per paper |
+| Settings and presets | Call kinds, pages, repeats | One route |
+
+**Confirmed (user): Review shows the result.** With one run there is no vote to resolve. Review shows the source PDF on the left and the result Markdown on the right. A toggle switches the right side between a Markdown preview and the raw Markdown.
+
+**Confirmed (user): layout work belongs to `ui-design`.** The open layout work is collected in the [layout backlog](open-design.md#layout-backlog-for-ui-design).
+
+### Check for omitted text
+
+**Confirmed (user):** run it in the app and show warnings only. The measures and limits below are **LLM-Proposed**.
+
+| Measure | Warning |
+|---|---|
+| Share of the PDF's eight-word sequences that the Markdown contains, without numbers | Below 0.6. The warning names pages with a share below 0.3. |
+| Entries in section 08 against the last reference number in the PDF | Fewer entries |
+| Notes that replace paper text, such as `[Text omitted.]` | Any |
+
+- **Basis.** The check ran on the 68 stored results of six papers (2026-12-15 to 2026-12-20). All 7 incomplete or empty results gave a warning (share 0 to 0.32). None of the 61 complete results did (share 0.70 to 0.92).
+- **Difference from the Python script.** The script counts numbers. Printed line numbers in a preprint then lower the share of a complete result to 0.455.
+- **Limit.** The omission of a paragraph or of one page can stay below the limit. No warning does not prove a complete result.
+
+**Unresolved**
+
+1. Whether the user can edit the Markdown in Review, and what the user approves at the Confirm step.
+2. How the app stores the protocol Markdown beside its other result files ([#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18)).
 
 ## Whole-paper call default for Codex — 2026-12-20
 
@@ -44,9 +93,10 @@ PDF ─ Poppler ─ whole-paper call: all page images + text layer ─ Markdown 
 **Unresolved.** Whether the app shows the tags, and whether it warns about or blocks a `not-qualified` model. The tags are a record only.
 
 - **Basis.** With the same prompt, paper and CLI version, `gpt-6.3-astra` transcribed the whole paper. `gpt-6.1-terra` omitted most of it at `medium` and refused at `high`. `low` was equally complete on two papers and gave no saving over `medium`. See the [experiment record](../00_Bechmarking-History--putative/LLM-parser-decisions-and-experiments-history.md#5-model-and-effort-comparison-2026-12-18-to-2026-12-20).
-- **Unchanged.** Page calls keep `gpt-6.1-terra`, `medium`. That default was not evaluated again. The `claude` and `agy` defaults and the user's choice per call also stay.
+- **Page calls.** This decision did not change their default. A [later decision of the same day](#standard-parser-pipeline--2026-12-20) removes page calls from the app.
+- **Unchanged.** The `claude` and `agy` defaults and the user's choice per call also stay.
 - **Limits.** One paper for the model comparison, two for `low` and `medium`, one run per condition and paper, with the LLM-feed protocol prompt. The app's whole-paper prompt and schema were not tested.
-- **Not implemented.** `DefaultProfiles` in `internal/cli/run.go` holds one model per CLI. The app still fills a Codex whole-paper call with `gpt-6.1-terra`. A default per call kind needs a separate code change ([#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44)).
+- **Implemented.** The app has whole-paper calls only, so `DefaultProfiles` in `internal/cli/run.go` holds this default for Codex. The app does not show the model tags.
 
 ## LLM-feed protocol decisions that affect the product — 2026-12-17
 
@@ -194,7 +244,7 @@ The user completed the review and confirmation loop in the packaged macOS dev ap
 | Review and No | The user saw “No majority” on page 1, selected a candidate, prepared the change set and chose “No, return to review”. The user confirmed that the same candidate still showed “Selected”. |
 | Fresh preview and Yes | After preparing the preview again, the user supplied a screenshot of the active Confirm tab. It showed “Review complete” and “Approved and recorded” with change-set digest prefix `82f042969b8e0963`. The notice also stated that Apply was unavailable. The walk-through ended on Confirm. |
 
-**Design-language check.** The [checklist](design-language.md#review-checklist-reject-the-screen-if-any-item-is-present) was applied to the visible area of the supplied Confirm screenshot. It shows a white background, a text heading, an underlined active tab and a flat status notice. No decorative treatments, promotional copy or competing primary buttons are visible there. The header reads “1 pages”. A still image provides no evidence about motion. The other screens have user-reported functional observations only. The Result tab and native launcher panel were not visually inspected during C6. [Open findings](open-design.md#c6-follow-up-and-launcher-wording)
+**Design-language check.** The [checklist](design-language.md#review-checklist) was applied to the visible area of the supplied Confirm screenshot. It shows a white background, a text heading, an underlined active tab and a flat status notice. No decorative treatments, promotional copy or competing primary buttons are visible there. The header reads “1 pages”. A still image provides no evidence about motion. The other screens have user-reported functional observations only. The Result tab and native launcher panel were not visually inspected during C6. [Open findings](open-design.md#c6-follow-up-and-launcher-wording)
 
 #### Native launcher notices
 
@@ -212,6 +262,8 @@ The dev launcher implements both links. Chrome navigation and packaged fake exec
 The [December 12 checkpoint](open-design.md#user-decisions--2026-12-12) preceded the [recovery and encryption decisions](#user-decisions-on-open-items--2026-12-13) and the [frontend decisions](#frontend-and-launcher-decisions).
 
 ### Call methods and benchmark records — 2026-12-12
+
+**Superseded on 2026-12-20** for new runs: whole-paper calls only, one run. See the [standard parser pipeline](#standard-parser-pipeline--2026-12-20).
 
 - **Confirmed** — Each run has separate page and whole-paper cohorts for each covered page. Each cohort has 1, 3, or 5 planned voters.
 - **Confirmed** — The user selects page, whole-paper, or both. Each cohort generates its own review items. **LLM-Proposed** — Disclose the other method’s same-page result alongside each tally.

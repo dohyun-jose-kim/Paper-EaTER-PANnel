@@ -342,7 +342,7 @@ For each approved CLI call, keep login and token renewal in the CLI. Exclude pro
 - `POST /api/pauses/resolve {id, decision}`:
   - `continue` re-probes the CLI. If it matches the state the pause showed, that state becomes the accepted baseline for this run and CLI, and the calls are queued again. Call timings record the version the call ran under.
   - If the CLI changed again, the pause shows the new state and the request returns 409 `cli_changed_again`.
-  - If the CLI is logged out, or this build does not support its version (`cli.SupportedVersions`), Continue returns 409 with the reason; Cancel stays available.
+  - If the CLI is logged out, Continue returns 409 with the reason; Cancel stays available.
   - If the CLI returned to its approved state (for example after logging in again), Continue releases the calls without a new baseline.
   - `cancel` records the paused calls with outcome `cancelled`; they count as missing outputs.
 - Each decision is logged in the paper's review events as `cli-change-decision` (provenance only).
@@ -350,13 +350,13 @@ For each approved CLI call, keep login and token renewal in the CLI. Exclude pro
 
 Track the app-level call limit per CLI within the profile that approved the run. A hard limit holds new calls. A warning-only threshold reports usage and permits dispatch. An observed provider quota exhaustion has a separate hold reason. Report unavailable provider quota as unknown (EV-07). The [profile dispatch contract](#profile-dispatch-and-usage) specifies the proposed accounting boundary.
 
-Confirmed defaults ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)): CLI `codex`; pinned full model names and effort per CLI, recorded in provenance: `codex` `gpt-6.1-terra` with `medium` effort (whole-paper calls: `gpt-6.3-astra`, `medium`, [decided 2026-12-20](../design-status.md#whole-paper-call-default-for-codex--2026-12-20), not implemented), `claude` `claude-sonnet-5-5` with `medium` effort, and `agy` `gemini-4-neon-medium` (effort tier in the ID; its interaction with `--effort` needs EV-01); concurrency 1; no automatic wait limit or cancellation, with repeated user notifications; daily per-account accounting reset at local midnight. Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; until a limit is set, hold only on observed quota exhaustion. Remaining values below are proposals.
+Confirmed defaults ([decision](../design-status.md#platform-and-execution-defaults--2026-12-12)): CLI `codex`; pinned full model names and effort per CLI, recorded in provenance: `codex` `gpt-6.3-astra` with `medium` effort ([changed on 2026-12-20](../design-status.md#whole-paper-call-default-for-codex--2026-12-20)), `claude` `claude-sonnet-5-5` with `medium` effort, and `agy` `gemini-4-neon-medium` (effort tier in the ID; its interaction with `--effort` needs EV-01); concurrency 1; no automatic wait limit or cancellation, with repeated user notifications; daily per-account accounting reset at local midnight. Notification timing and the per-account call-limit value wait for the user's choice among EV-07 candidates; until a limit is set, hold only on observed quota exhaustion. Remaining values below are proposals.
 
 The profile below is **LLM-Proposed** except where a row says Confirmed. Account choice remains the user's per-plan decision. Numeric candidates do not establish measured limits or account entitlement.
 
 | Setting | LLM-Proposed initial candidate | Remaining evidence |
 |---|---|---|
-| Active model-call concurrency | Confirmed default: 1 globally, configurable independently from the approved 1/3/5 total. | Parallel throughput and account/resource effects remain EV-07. |
+| Active model-call concurrency | Confirmed default: 1 globally, configurable independently from the approved call total. | Parallel throughput and account/resource effects remain EV-07. |
 | Automatic model retries | 0; no automatic paid fallback. | Any future retry policy requires explicit scope and provenance; no extra call is inferred from a process error. |
 | Model-call deadline | Confirmed: no automatic deadline or cancellation. Notify the user repeatedly while a call runs long; the user decides whether to cancel. Notification timing waits for the user's choice among EV-07 candidates (observed page-call maximum 58.8 s). | Different calls/routes need measurement; lack of events is not proof of failure. |
 | Authorized graceful stop | Request interruption; allow 10 seconds, then TERM for 5 seconds before KILL if still running. Record escalation and uncertain remote state. | Verify each CLI/process-group behavior under EV-01. These durations are configurable candidates, not measured guarantees. |
@@ -417,15 +417,14 @@ The product UI is served at `/ui/`; `GET /` redirects there, and the launch URL 
 | GET /api/papers | Paper summaries, latest run and review counts. |
 | POST /api/papers | One multipart `file` part, up to 200 MiB for the entire request. Returns the digest-addressed paper. |
 | GET /api/papers/{id} | Summary, draft and approved runs, review snapshot URL. |
-| POST /api/plans | Paper, selected kinds with routes and repeats, optional 1-based pages. Returns the draft digest, call counts and matching benchmarks. |
+| POST /api/plans | Paper and one route. The plan covers the whole paper with one call ([2026-12-20 decision](../design-status.md#standard-parser-pipeline--2026-12-20)). Other counts return 400. Returns the draft digest, call count and matching benchmarks. |
 | POST /api/plans/{runId}/approve | Approve the displayed digest and enqueue once. A stale digest returns 409. |
 | GET /api/review?paper={id} | Run-scoped review facts, item states, saved responses and both versions. |
 | POST /api/review/responses | Save an item decision with a request ID and both base versions. Kinds are `select`, `edit`, `judgment`, `acknowledge-absence`, `approve-current`, `reject`, and `unresolved`. An unsure judgment leaves the item unresolved. |
-| POST /api/review/rerun | Paper, origin run, items and new kinds. Returns a separate draft limited to affected pages. |
 | POST /api/changeset/preview | Paper and run. Optional `override: true` enables fallback for unanswered items. Returns `previewId`, `digest`, `changes`, `unresolved` and `warnings`. |
 | POST /api/changeset/confirm | Preview ID, digest and explicit yes/no. Yes records approval for later Apply. No keeps the selections. A stale snapshot or a Yes with unresolved items and override off returns 409. Override Yes preserves every fallback, warning and unresolved item in the immutable approval. |
 
-Plans and reruns validate every profile before probing any account. Models match `^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$`. Effort accepts an empty string, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Unknown CLI names and invalid fields return 400.
+Plans validate every profile before probing any account. Models match `^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$`. Effort accepts an empty string, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Unknown CLI names and invalid fields return 400.
 
 The preview digest is SHA-256 over the compact Go JSON encoding of `{changes,unresolved,warnings}` in that field order. Confirmation independently rechecks the frozen run, base revision, selections and versions. The preview emits at most one change per element in a run, page, call kind and reading order. Each change lists all its item IDs in `items` and identifies the deciding item in `item`. A selection, edit, acknowledged absence (null proposal) or approval of current content takes precedence. Approval of current content produces no change. Conflicting explicit content decisions yield one unresolved entry with reason `conflicting responses`, including under override.
 

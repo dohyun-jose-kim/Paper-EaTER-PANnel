@@ -11,7 +11,6 @@ import type {
   PlanRequest,
   Preview,
   PreviewRequest,
-  RerunRequest,
   ResponseRequest,
   RouteOption,
   RunState,
@@ -42,7 +41,6 @@ export const approvePlan = (runId: string, displayedDigest: string) =>
 export const review = (paperId: string) => getJSON<WireSnapshot>("/api/review?paper=" + q(paperId));
 export const respond = (req: Omit<ResponseRequest, "requestId">) =>
   postJSON<SavedResponse>("/api/review/responses", { requestId: newRequestId(), ...req });
-export const rerun = (req: RerunRequest) => postJSON<DraftResponse>("/api/review/rerun", req);
 
 export const preview = (req: PreviewRequest) => postJSON<Preview>("/api/changeset/preview", req);
 export const confirm = (previewId: string, digest: string, decision: "yes" | "no") =>

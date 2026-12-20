@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { useEvents } from "../api/events";
 
+/**
+ * After a failed load, error is set and data keeps the last successful
+ * snapshot: error with data means stale data, error without data means that
+ * nothing was loaded. The error stays until a load succeeds.
+ */
 export type Resource<T> = { data?: T; error?: Error; loading: boolean; reload: () => void };
 
 /**

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getJSON, postJSON, setProfileScope } from "../api/client";
 import { useEvents } from "../api/events";
 
@@ -29,6 +29,15 @@ export function Profiles({ children }: { children: (selection: Selection) => Rea
     };
   }, [copy, editing, s?.profiles?.length]);
   const [busy, setBusy] = useState(false);
+  const picker = useRef<HTMLSelectElement>(null);
+  const created = useRef(false);
+  // Creating a profile removes the focused button. Move the focus to the
+  // picker, which names the new active profile, once it is enabled again.
+  useEffect(() => {
+    if (busy || !created.current) return;
+    created.current = false;
+    picker.current?.focus();
+  }, [busy]);
   const refresh = () =>
     getJSON<Selection>("/api/profiles").then(
       (next) => {
@@ -56,6 +65,7 @@ export function Profiles({ children }: { children: (selection: Selection) => Rea
       setProfileScope(next.scope);
       set(next);
       edit(false);
+      created.current = !id;
       setName("");
       setCopy("");
       location.hash = "#/";
@@ -69,23 +79,30 @@ export function Profiles({ children }: { children: (selection: Selection) => Rea
   if (!s.enabled) return <>{children(s)}</>;
   return (
     <>
-      <nav className="profile-nav" aria-label="User profile">
-        <label>
-          Profile{" "}
-          <select value={s.active} disabled={busy} onChange={(e) => void select(e.target.value)}>
-            {!s.active && <option value="">Choose a profile</option>}
-            {s.profiles.map((p) => (
-              <option value={p.id} key={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" onClick={() => edit(!editing)}>
-          {editing ? "Close setup" : "New profile"}
-        </button>
-        {error && <span role="alert">{error}</span>}
-      </nav>
+      {/* Without a profile, the form below is mandatory: there is nothing to choose or close. */}
+      {s.profiles.length > 0 && (
+        <nav className="profile-nav" aria-label="User profile">
+          <label>
+            Profile{" "}
+            <select ref={picker} value={s.active} disabled={busy} onChange={(e) => void select(e.target.value)}>
+              {!s.active && <option value="">Choose a profile</option>}
+              {s.profiles.map((p) => (
+                <option value={p.id} key={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={() => edit(!editing)}>
+            {editing ? "Close setup" : "New profile"}
+          </button>
+        </nav>
+      )}
+      {error && (
+        <p className="notice error" role="alert">
+          {error}
+        </p>
+      )}
       {(editing || !s.profiles.length) && (
         <section className="panel">
           <h2>Create profile</h2>

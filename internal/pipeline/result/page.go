@@ -1,4 +1,4 @@
-// Package result validates the frozen transcription format before admitting candidates.
+// Package result validates final answers against their output contract before admitting them.
 package result
 
 import (
@@ -64,4 +64,12 @@ func Parse(c scheduler.Call, b []byte) (map[int][]Candidate, error) {
 	}
 	return map[int][]Candidate{n: items}, nil
 }
-func Validate(c scheduler.Call, b json.RawMessage) bool { _, err := Parse(c, b); return err == nil }
+
+// Validate reports whether the final answer b follows the call's output contract.
+func Validate(c scheduler.Call, b json.RawMessage) bool {
+	if c.Markdown() {
+		return Markdown(string(b)) == nil
+	}
+	_, err := Parse(c, b)
+	return err == nil
+}

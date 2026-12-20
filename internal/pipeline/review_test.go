@@ -2,6 +2,7 @@ package pipeline_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/plan"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/result"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
 )
@@ -38,7 +40,7 @@ func requirePoppler(t *testing.T) {
 
 func TestFixturePipeline(t *testing.T) {
 	requirePoppler(t)
-	for name, modes := range map[string][]string{"arxiv-2612.13658v1.pdf": {"exact", "minority"}, "arxiv-2612.17307v1.pdf": {"near", "empty-page"}, "arxiv-2612.17337v1.pdf": {"empty-whole", "agree-whole"}} {
+	for name, modes := range map[string][]string{"arxiv-2612.13658v1.pdf": {"exact", "minority"}, "arxiv-2612.17307v1.pdf": {"near", "one-empty"}, "arxiv-2612.17337v1.pdf": {"single-empty", "single"}} {
 		t.Run(name, func(t *testing.T) {
 			pdf := filepath.Join("..", "..", "testdata", "fixtures", name)
 			if _, err := os.Stat(pdf); err != nil {
@@ -51,7 +53,7 @@ func TestFixturePipeline(t *testing.T) {
 
 func TestFakePipeline(t *testing.T) {
 	requirePoppler(t)
-	// LLM-Proposed: a two-page deterministic PDF also exercises the independent cohorts
+	// LLM-Proposed: a two-page deterministic PDF also exercises the cohorts
 	// and coverage behavior independently of the large offline fixture set.
 	pdf := filepath.Join(t.TempDir(), "sample.pdf")
 	var b strings.Builder
@@ -71,7 +73,7 @@ func TestFakePipeline(t *testing.T) {
 	if err := os.WriteFile(pdf, []byte(b.String()), 0600); err != nil {
 		t.Fatal(err)
 	}
-	exercise(t, pdf, []string{"exact", "minority", "near", "empty-page", "empty-whole", "agree-whole", "invalid"})
+	exercise(t, pdf, []string{"exact", "minority", "near", "one-empty", "single-empty", "single", "invalid"})
 }
 func exercise(t *testing.T, pdf string, modes []string) {
 	t.Helper()
@@ -102,11 +104,9 @@ esac
 	route := plan.Route{Profile: cli.DefaultProfiles[cli.Claude], Executable: bin, Account: cli.Snapshot{CLI: cli.Claude, Version: "v1", LoggedIn: true, AuthMethod: "test"}}
 	total := 0
 	for ix, mode := range modes {
-		cfg := plan.Config{Method: "page", RunID: mode, DPI: 20, PageRoutes: []plan.Route{route}, PageRepeats: 3}
-		if mode == "empty-whole" || mode == "agree-whole" {
-			cfg.Method = "both"
-			cfg.WholeRoutes = []plan.Route{route}
-			cfg.WholeRepeats = 1
+		cfg := plan.Config{RunID: mode, DPI: 20, Routes: []plan.Route{route}, Repeats: 3}
+		if mode == "single-empty" || mode == "single" {
+			cfg.Repeats = 1
 		}
 
 		d, err := plan.Build(t.Context(), root, pdf, cfg)
@@ -126,20 +126,26 @@ esac
 			if mode == "minority" && i%3 == 2 {
 				text = "B"
 			}
-			payload := map[string]any{"elements": []any{map[string]string{"type": "paragraph", "text": text}}}
+			if c.TaskKind != "whole-paper" || len(c.Evidence) != d.Plan.PageCount {
+				t.Fatal("call does not cover the whole paper")
+			}
+			var pages []map[string]any
+			for _, ref := range c.Evidence {
+				pages = append(pages, map[string]any{"page": ref.Page, "elements": []any{map[string]string{"type": "paragraph", "text": text}}})
+			}
+			payload := map[string]any{"title": "Test", "sections": []string{}, "page_count": len(pages), "figure_count": 0, "table_count": 0, "numbered_equation_count": 0, "pages": pages}
 			if mode == "invalid" && i%3 == 2 {
 				payload["unknown"] = true
 			}
-			if mode == "agree-whole" && c.TaskKind == "whole-paper" {
-				var pages []map[string]any
-				for _, ref := range c.Evidence {
-					pages = append(pages, map[string]any{"page": ref.Page, "elements": payload["elements"]})
-				}
-				payload = map[string]any{"title": "Test", "sections": []string{}, "page_count": len(pages), "figure_count": 0, "table_count": 0, "numbered_equation_count": 0, "pages": pages}
-			}
 			env := map[string]any{"structured_output": payload}
-			if mode == "empty-page" && i%3 == 2 || mode == "empty-whole" && c.TaskKind == "whole-paper" {
+			if mode == "one-empty" && i%3 == 2 || mode == "single-empty" {
 				env = map[string]any{"result": ""}
+			}
+			if c.Markdown() {
+				env = map[string]any{"result": ""}
+				if mode == "single" {
+					env["result"] = markdownDocument
+				}
 			}
 			b, err := json.Marshal(env)
 			if err != nil {
@@ -175,30 +181,28 @@ esac
 		if err != nil || len(snap.Runs) != ix+1 {
 			t.Fatalf("snapshot: %v, %d runs", err, len(snap.Runs))
 		}
-		pages := snap.Runs[ix].Pages
-		kinds := 1
-		if cfg.Method == "both" {
-			kinds = 2
+		if d.Plan.Calls[0].Markdown() {
+			want := vote.StatusUsable
+			if mode == "single-empty" {
+				want = vote.StatusAbsent
+			}
+			if run := snap.Runs[ix]; len(run.Pages) != 0 || len(run.Documents) != 1 || run.Documents[0].Status != want {
+				t.Fatalf("%s: %+v", mode, run)
+			}
+			continue
 		}
-		if len(pages) != kinds*d.Plan.PageCount {
+		pages := snap.Runs[ix].Pages
+		if len(pages) != d.Plan.PageCount {
 			t.Fatal("missing pages")
 		}
 		for _, p := range pages {
-			planned := cfg.PageRepeats
-			if p.CallKind == "whole-paper" {
-				planned = cfg.WholeRepeats
-			}
-			if cfg.Method == "both" && (p.Comparison == nil || p.Comparison.Status != "LLM-Proposed" || p.Comparison.CallKind == p.CallKind) {
-				t.Fatal("missing independent comparison")
-			}
+			planned := cfg.Repeats
 			want := map[string]int{}
 			switch mode {
-			case "empty-whole":
-				if p.CallKind == "whole-paper" {
-					want["coverage"] = 1
-					want["no-majority"] = 1
-				}
-			case "empty-page", "invalid":
+			case "single-empty":
+				want["coverage"] = 1
+				want["no-majority"] = 1
+			case "one-empty", "invalid":
 				want["coverage"] = 1
 			case "near":
 				want["near-match"] = 1
@@ -211,7 +215,7 @@ esac
 			if !reflect.DeepEqual(got, want) || p.Groups[0].Tally.Planned != planned {
 				t.Fatalf("%s page %d: got %v, want %v", mode, p.Number, got, want)
 			}
-			if mode == "agree-whole" && (p.Groups[0].Tally.Top.Votes != planned || p.Observations[planned-1].CallKind != p.CallKind) {
+			if mode == "single" && (p.Groups[0].Tally.Top.Votes != planned || p.Observations[planned-1].CallKind != p.CallKind) {
 				t.Fatal("missing whole-paper vote")
 			}
 			if mode == "minority" && len(p.Groups[0].Minority) != 1 {
@@ -220,6 +224,70 @@ esac
 		}
 		if ix == 0 {
 			checkAPI(t, s, root, d.Plan.PaperDigest)
+		}
+	}
+}
+
+// Runs approved before 2026-12-20 may hold page calls. They stay readable.
+func TestEarlierPageRunsStayReadable(t *testing.T) {
+	r := scheduler.RunResults{Plan: scheduler.Plan{RunID: "old", Method: "both", PageCount: 1}}
+	for i, c := range []struct{ kind, payload string }{
+		{"page", `{"elements":[{"type":"paragraph","text":"A"}]}`},
+		{"whole-paper", `{"title":"T","sections":[],"page_count":1,"figure_count":0,"table_count":0,"numbered_equation_count":0,"pages":[{"page":1,"elements":[{"type":"paragraph","text":"B"}]}]}`},
+	} {
+		r.Plan.Calls = append(r.Plan.Calls, scheduler.Call{ID: fmt.Sprint(i), TaskKind: c.kind, TaskRef: "1", Evidence: []scheduler.PageInput{{Page: 1}}})
+		r.Calls = append(r.Calls, scheduler.CallResult{Outcome: "usable", State: "usable", Payload: c.payload})
+	}
+	run, err := pipeline.ProjectRun(r)
+	if err != nil || len(run.Pages) != 2 {
+		t.Fatal(run, err)
+	}
+	for i, want := range []string{"A", "B"} {
+		p := run.Pages[i]
+		if p.Observations[0].Candidates[0].Text != want || p.Comparison == nil || p.Comparison.CallKind == p.CallKind {
+			t.Fatalf("%+v", p)
+		}
+	}
+}
+
+const markdownDocument = `# Title
+## 01. Bibliographic Metadata
+## 02. Abstract
+## 03. Figures & Tables
+## 04. Main Text
+## 05. Conclusion
+## 06. Resources
+## 07. Declarations
+## 08. References
+## 09. Supplementary Materials
+## 10. VERBATIM-NOISE`
+
+func TestProjectMarkdownRun(t *testing.T) {
+	missing := strings.Replace(markdownDocument, "## 08. References\n", "", 1)
+	for _, tc := range []struct {
+		state, outcome, payload string
+		status                  vote.CallStatus
+		reason                  string
+	}{
+		{"usable", "usable", markdownDocument, vote.StatusUsable, ""},
+		{"invalid", "invalid", missing, vote.StatusInvalid, `the section "## 08. References" is missing`},
+		{"absent", "absent", "", vote.StatusAbsent, ""},
+		{"running", "", "", vote.StatusRunning, ""},
+		{"interrupted", "usable", "", vote.StatusExecutionUnknown, ""},
+	} {
+		run, err := pipeline.ProjectRun(scheduler.RunResults{
+			Plan:  scheduler.Plan{RunID: "r", Method: "whole-paper", PageCount: 1, Calls: []scheduler.Call{{ID: "c", TaskKind: "whole-paper", SchemaVersion: scheduler.MarkdownSchema, Evidence: []scheduler.PageInput{{Page: 1}}}}},
+			Calls: []scheduler.CallResult{{State: tc.state, Outcome: tc.outcome, Payload: tc.payload}},
+		})
+		if err != nil || run.Pages == nil || len(run.Pages) != 0 || len(run.Documents) != 1 {
+			t.Fatalf("%s: %+v %v", tc.state, run, err)
+		}
+		want := pipeline.Document{CallID: "c", Status: tc.status, Reason: tc.reason, Evidence: []scheduler.PageInput{{Page: 1}}}
+		if tc.status == vote.StatusUsable {
+			want.Text, want.Digest = tc.payload, fmt.Sprintf("%x", sha256.Sum256([]byte(tc.payload)))
+		}
+		if !reflect.DeepEqual(run.Documents[0], want) {
+			t.Fatalf("%s: %+v", tc.state, run.Documents[0])
 		}
 	}
 }

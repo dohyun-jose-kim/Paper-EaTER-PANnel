@@ -1,14 +1,16 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import * as ep from "../api/endpoints";
 import type { PaperRecord } from "../api/types";
 import { go, href, shortId, useResource } from "../lib/hooks";
+import { SelectionStopped, stopSelection } from "./Batch";
 
 /** paperState derives one display state from the latest run and review counts. */
-export function paperState(p: Pick<PaperRecord, "latestRun" | "reviewCounts">): { key: string; text: string } {
+export function paperState(p: Pick<PaperRecord, "latestRun" | "documentStatus" | "reviewCounts">): { key: string; text: string } {
   const run = p.latestRun;
   const open = p.reviewCounts?.unresolved ?? 0;
   if (!run) return { key: "imported", text: "Imported" };
   if (run.state === "draft") return { key: "planned", text: "Plan not approved" };
+  if (run.state === "finished" && p.documentStatus && p.documentStatus !== "usable") return { key: "failed", text: "No usable result" };
   if (run.state === "finished")
     return open ? { key: "review", text: `Review waiting ${open}` } : { key: "reviewed", text: "Review complete" };
   if (run.state === "interrupted") return { key: "failed", text: "Run interrupted" };
@@ -78,10 +80,14 @@ export function Library() {
 export function Import() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const send = async (file: File | undefined) => {
-    if (!file) return;
+  const [stopped, setStopped] = useState<ReturnType<typeof stopSelection>>();
+  const send = async (files: File[]) => {
+    if (!files.length) return;
+    const stop = stopSelection(files);
+    setStopped(stop);
     setError("");
+    if (stop) return;
+    const file = files[0];
     setBusy(`Importing ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`);
     try {
       const p = await ep.importPaper(file);
@@ -103,13 +109,23 @@ export function Import() {
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          void send(e.dataTransfer.files[0]);
+          void send(Array.from(e.dataTransfer.files));
         }}
       >
         <h2>Drop a PDF here</h2>
         <p>The app copies the file into its workspace. The original file is not changed.</p>
-        <input ref={input} type="file" accept="application/pdf,.pdf" disabled={!!busy} onChange={(e) => void send(e.target.files?.[0])} />
+        <input
+          type="file"
+          accept="application/pdf,.pdf"
+          disabled={!!busy}
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = ""; // the same selection can be chosen again
+            void send(files);
+          }}
+        />
       </div>
+      {stopped && <SelectionStopped reason={stopped} />}
       {busy && <p className="notice">{busy}</p>}
       {error && <p className="notice error">{error}</p>}
     </>

@@ -21,7 +21,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -51,7 +50,7 @@ func testLoop(t *testing.T, routes map[cli.Name]scheduler.Route) *loopTest {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { fs.Close() })
-	s := &Server{root: fs, origin: "http://127.0.0.1:9999", addr: "127.0.0.1:9999", token: "secret", cfg: Config{Root: root, Loop: &Loop{sched, routes, t.TempDir()}, Retain: 200, Benchmark: func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, nil) }}}
+	s := &Server{root: fs, origin: "http://127.0.0.1:9999", addr: "127.0.0.1:9999", token: "secret", cfg: Config{Root: root, Loop: &Loop{Scheduler: sched, Routes: routes, TempDir: t.TempDir()}, Retain: 200, Benchmark: func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, nil) }}}
 	mux := http.NewServeMux()
 	s.loopRoutes(mux)
 	s.noticeRoutes(mux)
@@ -102,7 +101,7 @@ func (h *loopTest) file(name string, body []byte, code int) PaperRecord {
 }
 func TestLoopBoundary(t *testing.T) {
 	h := testLoop(t, nil)
-	for _, path := range []string{"/api/papers", "/api/plans", "/api/plans/example/approve", "/api/review/responses", "/api/review/rerun", "/api/changeset/preview", "/api/changeset/confirm", "/api/pauses/resolve"} {
+	for _, path := range []string{"/api/papers", "/api/plans", "/api/plans/example/approve", "/api/review/responses", "/api/changeset/preview", "/api/changeset/confirm", "/api/pauses/resolve"} {
 		for _, tc := range []struct {
 			key, value string
 			code       int
@@ -154,6 +153,7 @@ func TestLoopIntegration(t *testing.T) {
 		t.Fatal(e)
 	}
 	held := make(chan struct{})
+	reached := sync.OnceFunc(func() { close(held) })
 	release := make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
 	defer unblock()
@@ -161,7 +161,7 @@ func TestLoopIntegration(t *testing.T) {
 	verify := agy.Verify
 	agy.Verify = func(ctx context.Context, c scheduler.Call) error {
 		if c.TaskKind == "whole-paper" {
-			close(held)
+			reached()
 			select {
 			case <-release:
 			case <-ctx.Done():
@@ -174,7 +174,7 @@ func TestLoopIntegration(t *testing.T) {
 	for name, route := range routes {
 		validate := route.Validate
 		route.Validate = func(call scheduler.Call, b json.RawMessage) bool {
-			if call.Profile.Model == "missing-output" && (call.TaskRef == "1" || call.Profile.CLI != cli.Codex) {
+			if call.Profile.Model == "no-output" || call.Profile.Model == "missing-output" && call.Profile.CLI != cli.Codex {
 				return false
 			}
 			return validate(call, b)
@@ -194,11 +194,14 @@ func TestLoopIntegration(t *testing.T) {
 	if len(list) != 1 {
 		t.Fatal(list)
 	}
-	choices := MethodChoice{Repeats: 1}
+	in := PlanRequest{Paper: p.Digest}
 	for _, c := range []cli.Name{cli.Claude, cli.Codex, cli.Agy} {
-		choices.Routes = append(choices.Routes, RouteChoice{cli.DefaultProfiles[c]})
+		in.Routes = append(in.Routes, RouteChoice{cli.DefaultProfiles[c]})
 	}
-	in := PlanRequest{p.Digest, map[string]MethodChoice{"whole-paper": choices}, []int{1, 2, 3}}
+	// Three votes are suspended for users; the vote code still has to work.
+	h.command("/api/plans", in, 400, nil)
+	h.command("/api/plans", PlanRequest{Paper: p.Digest, Routes: in.Routes[:1], Repeats: 3}, 400, nil)
+	h.s.cfg.Loop.Voters = []int{1, 3, 5}
 	var draft DraftResponse
 	h.command("/api/plans", in, 200, &draft)
 	sched := h.s.cfg.Loop.Scheduler
@@ -242,7 +245,7 @@ func TestLoopIntegration(t *testing.T) {
 		return v
 	}
 	snap := review()
-	if len(snap.Runs) != 1 || len(snap.Runs[0].Pages) != 3 || len(snap.ItemStates) != 4 {
+	if len(snap.Runs) != 1 || len(snap.Runs[0].Pages) != p.Pages || len(snap.ItemStates) != 4 {
 		t.Fatalf("unexpected review obligations: %v", snap.ItemStates)
 	}
 	var incomplete Conflict
@@ -337,69 +340,54 @@ func TestLoopIntegration(t *testing.T) {
 	if e != nil || hist.decisions[final.PreviewID].Decision != "yes" {
 		t.Fatal(hist, e)
 	}
-	var rerun DraftResponse
-	h.command("/api/review/rerun", RerunRequest{p.Digest, draft.RunID, []string{near}, map[string]MethodChoice{"page": choices}}, 200, &rerun)
-	if rerun.RunID == draft.RunID || rerun.CallCount != 3 || sched.Snapshot().Planned != 3 {
-		t.Fatal(rerun)
-	}
-	b, e := h.s.root.ReadFile(filepath.Join(p.Digest, "runs", rerun.RunID, "plan.json"))
-	var frozen scheduler.Plan
-	if e != nil || json.Unmarshal(b, &frozen) != nil || frozen.OriginRun != draft.RunID || !slices.Equal(frozen.OriginItems, []string{near}) {
-		t.Fatal("origin missing", e)
-	}
-	for _, c := range frozen.Calls {
-		if len(c.Evidence) != 1 || c.Evidence[0].Page != 2 {
-			t.Fatal(c.Evidence)
+	// A failed cohort (1/3 or 0/3 usable) never receives an automatic fallback,
+	// even under override (Confirmed failure boundary).
+	done := 3
+	for model, reason := range map[string]string{"missing-output": overrideReasons[vote.ReasonFailedOutcome], "no-output": overrideReasons[vote.ReasonNoUsableCandidate]} {
+		for i := range in.Routes {
+			in.Routes[i].Model = model
 		}
-	}
-	h.command("/api/plans/"+rerun.RunID+"/approve", ApproveRequest{rerun.Digest}, 200, nil)
-	until = time.Now().Add(20 * time.Second)
-	for sched.Snapshot().Done != 6 {
-		if time.Now().After(until) {
-			t.Fatal(sched.Snapshot())
+		var failed DraftResponse
+		h.command("/api/plans", in, 200, &failed)
+		b, e := h.s.root.ReadFile(filepath.Join(p.Digest, "runs", failed.RunID, "plan.json"))
+		var frozen scheduler.Plan
+		if e != nil || json.Unmarshal(b, &frozen) != nil || len(frozen.Calls) != 3 {
+			t.Fatal("plan missing", e)
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if runs := review().Runs; len(runs) != 2 || len(runs[1].Pages) != 1 || runs[1].Pages[0].Groups[0].Tally.Planned != 3 {
-		t.Fatalf("incorrect rerun scope")
+		for _, c := range frozen.Calls {
+			if c.TaskKind != "whole-paper" || len(c.Evidence) != p.Pages {
+				t.Fatal("call does not cover the whole paper", c.TaskKind, len(c.Evidence))
+			}
+		}
+		h.command("/api/plans/"+failed.RunID+"/approve", ApproveRequest{failed.Digest}, 200, nil)
+		done += 3
+		until = time.Now().Add(30 * time.Second)
+		for sched.Snapshot().Done < done {
+			if time.Now().After(until) {
+				t.Fatal(sched.Snapshot())
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		var failedPreview PreviewResponse
+		h.command("/api/changeset/preview", PreviewRequest{Paper: p.Digest, Run: failed.RunID, Override: true}, 200, &failedPreview)
+		if len(failedPreview.Changes) != 0 || len(failedPreview.Unresolved) < p.Pages {
+			t.Fatal(model, len(failedPreview.Changes), len(failedPreview.Unresolved))
+		}
+		for _, u := range failedPreview.Unresolved {
+			if u.Reason != reason {
+				t.Fatal(model, u)
+			}
+		}
+		h.command("/api/changeset/confirm", ConfirmRequest{failedPreview.PreviewRef, "yes"}, 200, nil)
+		recorded, err := h.s.history(p.Digest)
+		if err != nil || !reflect.DeepEqual(recorded.decisions[failedPreview.PreviewID].PreviewContent, &failedPreview.PreviewContent) {
+			t.Fatal("failed cohort decision changed", err)
+		}
 	}
 	var detail PaperDetail
 	h.send(h.request("GET", "/api/papers/"+p.Digest, "", nil), 200, &detail)
-	if len(detail.Runs) != 2 {
+	if len(detail.Runs) != 3 {
 		t.Fatal(detail)
-	}
-
-	// Keep one candidate on page two and none on page one.
-	for i := range choices.Routes {
-		choices.Routes[i].Model = "missing-output"
-	}
-	var failed DraftResponse
-	h.command("/api/plans", PlanRequest{p.Digest, map[string]MethodChoice{"page": choices}, []int{1, 2}}, 200, &failed)
-	h.command("/api/plans/"+failed.RunID+"/approve", ApproveRequest{failed.Digest}, 200, nil)
-	until = time.Now().Add(30 * time.Second)
-	for sched.Snapshot().Done < 12 {
-		if time.Now().After(until) {
-			t.Fatal(sched.Snapshot())
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	var failedPreview PreviewResponse
-	h.command("/api/changeset/preview", PreviewRequest{Paper: p.Digest, Run: failed.RunID, Override: true}, 200, &failedPreview)
-	// Confirmed failure boundary: a failed cohort (1/3 or 0/3 usable) never
-	// receives an automatic fallback, even under override.
-	if len(failedPreview.Changes) != 0 || len(failedPreview.Unresolved) != 2 {
-		t.Fatal(failedPreview)
-	}
-	for _, u := range failedPreview.Unresolved {
-		want := map[int]string{1: overrideReasons[vote.ReasonNoUsableCandidate], 2: overrideReasons[vote.ReasonFailedOutcome]}[u.Page]
-		if u.Reason != want {
-			t.Fatal(u)
-		}
-	}
-	h.command("/api/changeset/confirm", ConfirmRequest{failedPreview.PreviewRef, "yes"}, 200, nil)
-	recorded, err := h.s.history(p.Digest)
-	if err != nil || !reflect.DeepEqual(recorded.decisions[failedPreview.PreviewID].PreviewContent, &failedPreview.PreviewContent) {
-		t.Fatal("failed cohort decision changed", err)
 	}
 }
 
@@ -427,7 +415,8 @@ func TestChangePauseLoop(t *testing.T) {
 	}
 	h := testLoop(t, routes)
 	p := h.file("paper.pdf", pdf, 200)
-	in := PlanRequest{p.Digest, map[string]MethodChoice{"page": {[]RouteChoice{{cli.DefaultProfiles[cli.Claude]}}, 3}}, []int{1}}
+	h.s.cfg.Loop.Voters = []int{3}
+	in := PlanRequest{Paper: p.Digest, Routes: []RouteChoice{{cli.DefaultProfiles[cli.Claude]}}, Repeats: 3}
 	var draft DraftResponse
 	h.command("/api/plans", in, 200, &draft)
 	if e := os.WriteFile(filepath.Join(dir, "fakecli.version"), []byte("fakecli/v1 rev2"), 0600); e != nil {
@@ -495,13 +484,8 @@ func TestRejectProfileBeforeProbe(t *testing.T) {
 			case "cli":
 				p.CLI = cli.Name(bad)
 			}
-			kinds := map[string]MethodChoice{"page": {Repeats: 1, Routes: []RouteChoice{{valid}, {valid}, {p}}}}
 			var c Conflict
-			h.command("/api/plans", PlanRequest{Paper: strings.Repeat("a", 64), Kinds: kinds}, 400, &c)
-			if c.Error != p.Validate().Error() {
-				t.Fatal(c)
-			}
-			h.command("/api/review/rerun", RerunRequest{Kinds: kinds}, 400, &c)
+			h.command("/api/plans", PlanRequest{Paper: strings.Repeat("a", 64), Routes: []RouteChoice{{valid}, {valid}, {p}}}, 400, &c)
 			if c.Error != p.Validate().Error() {
 				t.Fatal(c)
 			}
@@ -571,7 +555,7 @@ func TestUnexpectedErrorLog(t *testing.T) {
 	}
 }
 
-func TestSupportedRouteVersions(t *testing.T) {
+func TestRoutesAcceptAnyInstalledVersion(t *testing.T) {
 	dir := t.TempDir()
 	for name := range cli.DefaultProfiles {
 		if err := os.WriteFile(filepath.Join(dir, string(name)), []byte("fixture"), 0700); err != nil {
@@ -584,13 +568,16 @@ func TestSupportedRouteVersions(t *testing.T) {
 		t.Fatal(err, routes)
 	}
 	for name, route := range routes {
-		call := scheduler.Call{Profile: cli.DefaultProfiles[name], Account: cli.Snapshot{Version: string(name) + " " + cli.SupportedVersions[name]}}
-		if err := route.Verify(t.Context(), call); err != nil {
-			t.Fatal(err)
+		call := scheduler.Call{Profile: cli.DefaultProfiles[name]}
+		for _, version := range []string{"0.0.1", "99.0.0", ""} {
+			call.Account.Version = string(name) + " " + version
+			if err := route.Verify(t.Context(), call); err != nil {
+				t.Fatal(name, version, err)
+			}
 		}
-		call.Account.Version += "0"
+		call.Profile.CLI = "other"
 		if route.Verify(t.Context(), call) == nil {
-			t.Fatal("unsupported version accepted", name)
+			t.Fatal("call of another CLI accepted", name)
 		}
 	}
 }

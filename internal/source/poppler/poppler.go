@@ -264,6 +264,17 @@ func (l Layout) Text() string {
 	return sb.String()
 }
 
+// PlainText returns the default pdftotext output of one page. It differs from
+// Layout.Text in line breaks, blank lines and the closing form feed.
+func PlainText(ctx context.Context, pdf string, page int) (string, error) {
+	p := strconv.Itoa(page)
+	out, err := exec.CommandContext(ctx, "pdftotext", "-cropbox", "-enc", "UTF-8", "-f", p, "-l", p, pdf, "-").Output()
+	if err != nil {
+		return "", fmt.Errorf("pdftotext: %w", err)
+	}
+	return strings.ToValidUTF8(string(out), string(utf8.RuneError)), nil
+}
+
 // Render writes a PNG of the displayed page (CropBox after rotation) at dpi and
 // returns its path.
 func Render(ctx context.Context, pdf string, page, dpi int, outDir string) (string, error) {

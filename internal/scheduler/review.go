@@ -110,7 +110,8 @@ func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults
 			if j.wall != nil {
 				cr.Timing = &cli.CallTiming{CallID: c.ID, RunID: p.RunID, CLI: c.Profile.CLI, Model: c.Profile.Model, TaskKind: c.TaskKind, Outcome: cr.Outcome, WallMS: *j.wall, UsageRaw: json.RawMessage(j.usage), UsageSource: j.source}
 			}
-			if cr.Outcome == cli.OutcomeUsable && cr.State != "interrupted" {
+			// An invalid Markdown answer is read too, to name its first problem.
+			if (cr.Outcome == cli.OutcomeUsable || cr.Outcome == cli.OutcomeInvalid && c.Markdown()) && cr.State != "interrupted" {
 				var saved struct {
 					Observation struct{ Timing cli.CallTiming }
 					Payload     string

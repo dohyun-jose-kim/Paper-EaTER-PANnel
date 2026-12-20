@@ -16,6 +16,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/align"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/items"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
 )
 
@@ -138,10 +139,15 @@ func (s *Server) snapshot(ctx context.Context, p string) (ReviewSnapshot, error)
 }
 func (s *Server) project(ctx context.Context, p string, h history, majoritySources map[string]bool) (ReviewSnapshot, error) {
 	snap, e := pipeline.Review(ctx, s.cfg.Loop.Scheduler, p)
-	out := ReviewSnapshot{Snapshot: snap, Responses: h.responses, ItemStates: map[string]string{}}
 	if e != nil {
-		return out, e
+		return ReviewSnapshot{}, e
 	}
+	return applyHistory(snap, h, majoritySources), nil
+}
+
+// applyHistory joins the recorded responses and approvals to a paper's runs.
+func applyHistory(snap pipeline.Snapshot, h history, majoritySources map[string]bool) ReviewSnapshot {
+	out := ReviewSnapshot{Snapshot: snap, Responses: h.responses, ItemStates: map[string]string{}}
 	// LLM-Proposed: count immutable run admissions, completed calls (once across
 	// whole-paper pages), and human judgments for the paper eligibility watermark.
 	out.ResponseVersion = len(h.requests)
@@ -149,6 +155,20 @@ func (s *Server) project(ctx context.Context, p string, h history, majoritySourc
 	for ri := range out.Runs {
 		run := &out.Runs[ri]
 		seen := map[string]bool{}
+		for _, d := range run.Documents {
+			if d.Status != vote.StatusRunning {
+				seen[d.CallID] = true
+			}
+			if d.Status != vote.StatusUsable {
+				continue
+			}
+			// A newer run replaces an open Markdown result. Approvals stay on record.
+			if h.approved(d) {
+				out.ItemStates[d.CallID] = "resolved"
+			} else if ri == len(out.Runs)-1 {
+				out.ItemStates[d.CallID] = "unresolved"
+			}
+		}
 		for i := range run.Pages {
 			pg := &run.Pages[i]
 			applyJudgments(pg, h, majoritySources)
@@ -179,7 +199,14 @@ func (s *Server) project(ctx context.Context, p string, h history, majoritySourc
 		}
 		out.EligibilityVersion += len(seen)
 	}
-	return out, nil
+	return out
+}
+
+// approved reports whether the user answered Yes for exactly this Markdown text.
+func (h history) approved(d pipeline.Document) bool {
+	return slices.ContainsFunc(h.accepted, func(c ChangeDecision) bool {
+		return c.PreviewContent != nil && c.Document != nil && *c.Document == DocumentChange{d.CallID, d.Digest}
+	})
 }
 func resolved(in ResponseRequest) bool {
 	return in.Kind != "unresolved" && in.Kind != "reject" && in.Judgment != "unsure"
@@ -311,8 +338,28 @@ func (s *Server) refreshWaiting(paper string) {
 		}
 	}
 	s.cfg.Loop.Scheduler.SetOpenItems(paper, open)
+	for id, wait := range waitingCalls(snap) {
+		if wait {
+			e = s.cfg.Loop.Scheduler.ReviewWaiting(ctx, id)
+		} else {
+			e = s.cfg.Loop.Scheduler.ReviewResolved(ctx, id)
+		}
+		if e != nil {
+			log.Printf("refresh review waiting: %v", e)
+			return
+		}
+	}
+}
+
+// waitingCalls reports, for each call with a result, whether it has open review items.
+func waitingCalls(snap ReviewSnapshot) map[string]bool {
 	pending := map[string]bool{}
 	for _, run := range snap.Runs {
+		for _, d := range run.Documents {
+			if d.Status != vote.StatusRunning {
+				pending[d.CallID] = snap.ItemStates[d.CallID] == "unresolved"
+			}
+		}
 		for _, pg := range run.Pages {
 			unfinished := slices.ContainsFunc(pg.Observations, func(o align.Observation) bool { return !o.Status.Terminal() })
 			for _, o := range pg.Observations {
@@ -341,47 +388,7 @@ func (s *Server) refreshWaiting(paper string) {
 			}
 		}
 	}
-	for id, wait := range pending {
-		if wait {
-			e = s.cfg.Loop.Scheduler.ReviewWaiting(ctx, id)
-		} else {
-			e = s.cfg.Loop.Scheduler.ReviewResolved(ctx, id)
-		}
-		if e != nil {
-			log.Printf("refresh review waiting: %v", e)
-			return
-		}
-	}
-}
-func (s *Server) rerun(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var in RerunRequest
-	if e := decode(r, &in); e != nil {
-		return nil, e
-	}
-	if e := validateProfiles(in.Kinds); e != nil {
-		return nil, e
-	}
-	if !digestID(in.Paper) || len(in.Items) == 0 {
-		return nil, invalid("paper and items required")
-	}
-	unlock := s.cfg.Loop.Scheduler.LockPaper(in.Paper)
-	defer unlock()
-	snap, e := s.snapshot(r.Context(), in.Paper)
-	if e != nil {
-		return nil, e
-	}
-	var pages []int
-	for _, id := range in.Items {
-		p, _, ok := findItem(snap, in.Run, id)
-		if !ok {
-			return nil, invalid("unknown rerun item")
-		}
-		if !slices.Contains(pages, p.Number) {
-			pages = append(pages, p.Number)
-		}
-	}
-	slices.Sort(pages)
-	return s.build(r.Context(), PlanRequest{in.Paper, in.Kinds, pages}, in.Run, in.Items)
+	return pending
 }
 
 // LLM-Proposed: the first revision uses the retained source digest as its base.
@@ -435,11 +442,14 @@ func (s *Server) freeze(ctx context.Context, in PreviewRequest) (frozenPreview, 
 	} else if !errors.Is(e, os.ErrNotExist) {
 		return out, e
 	}
-	for _, run := range snap.Runs {
+	for i, run := range snap.Runs {
 		if run.RunID != in.Run {
 			continue
 		}
 		out.Scope = run
+		if len(run.Documents) > 0 {
+			return out, out.describeDocument(run.Documents, i == len(snap.Runs)-1)
+		}
 		for _, pg := range run.Unscored {
 			out.Unresolved = append(out.Unresolved, Unresolved{fmt.Sprintf("unscored:%d:%s", pg.Number, pg.CallKind), pg.Number, pg.Reason})
 		}
@@ -527,6 +537,7 @@ func (s *Server) confirm(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if saved, ok := h.decisions[in.PreviewID]; ok {
 		if saved.ConfirmRequest == in {
+			s.refreshWaiting(p)
 			return saved.ConfirmRequest, nil
 		}
 		return nil, stale(p)
@@ -556,6 +567,7 @@ func (s *Server) confirm(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if e = s.appendRecord(p, "changeset", d); e != nil {
 		return nil, e
 	}
+	s.refreshWaiting(p)
 	s.notify("changeset", p, prev.Run)
 	return d.ConfirmRequest, nil
 }

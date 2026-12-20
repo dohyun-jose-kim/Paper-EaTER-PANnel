@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -21,7 +22,8 @@ func main() {
 		log.Fatal("missing command")
 	}
 	// Marker files beside the executable emulate a CLI change for tests:
-	// fakecli.version replaces the reported version, fakecli.logout logs out.
+	// fakecli.version replaces the reported version, fakecli.logout logs out,
+	// fakecli.badmarkdown omits section 08 from the answer of a Markdown call.
 	exe, err := os.Executable()
 	if err != nil {
 		log.Fatal(err)
@@ -83,68 +85,69 @@ func main() {
 				slot++
 			}
 		}
-		var payload any
-		var pages []any
-		for _, ref := range c.Evidence {
-			var text []byte
-			if c.TaskKind == "page" {
-				text, err = os.ReadFile("page.txt")
-			} else {
-				text, err = os.ReadFile("paper.txt")
-				if err == nil {
-					_, part, ok := strings.Cut(string(text), fmt.Sprintf("\n=== page %d ===\n", ref.Page))
-					if !ok {
-						log.Fatal("missing page")
-					}
-					part, _, _ = strings.Cut(part, "\n=== page ")
-					text = []byte(part)
-				}
-			}
-			if err != nil {
-				log.Fatal(err)
-			}
-			value := scenario(ref.Page, slot, string(text))
-			elements := []any{}
-			if ref.Page != 3 || slot != 2 {
-				elements = append(elements, map[string]string{"type": "paragraph", "text": value})
-			} else if c.TaskKind == "page" {
-				return
-			}
-			payload = map[string]any{"elements": elements}
-			pages = append(pages, map[string]any{"page": ref.Page, "elements": elements})
-		}
-		if c.TaskKind == "whole-paper" {
-			payload = map[string]any{"pages": pages, "page_count": len(pages), "title": "Fixture", "sections": []string{}, "figure_count": 0, "table_count": 0, "numbered_equation_count": 0}
-		}
-		data, err := json.Marshal(payload)
-		if err != nil {
-			log.Fatal(err)
-		}
 		// A shared binary also accepts the provider frozen in the approved call.
 		if name == "fakecli" {
 			name = string(c.Profile.CLI)
 		}
-		switch name {
-		case "claude":
-			err = json.NewEncoder(os.Stdout).Encode(map[string]any{"structured_output": payload})
-		case "agy":
-			err = json.NewEncoder(os.Stdout).Encode(map[string]string{"response": string(data)})
-		case "codex":
-			i := slices.Index(args, "-o")
-			if i < 0 || i+1 >= len(args) {
-				log.Fatal("missing output path")
+		if c.Markdown() {
+			if _, err := io.Copy(io.Discard, os.Stdin); err != nil {
+				log.Fatal(err)
 			}
-			err = os.WriteFile(args[i+1], data, 0600)
-			fmt.Println(`{"type":"turn.completed"}`)
-		default:
-			log.Fatal("expected claude, codex or agy basename")
+			_, bad := marker("badmarkdown")
+			text := markdown(p.PageCount, !bad)
+			answer(name, args, []byte(text), map[string]string{"result": text})
+			return
 		}
+		text, err := os.ReadFile("paper.txt")
 		if err != nil {
 			log.Fatal(err)
 		}
+		var pages []any
+		for _, ref := range c.Evidence {
+			_, part, ok := strings.Cut(string(text), fmt.Sprintf("\n=== page %d ===\n", ref.Page))
+			if !ok {
+				log.Fatal("missing page")
+			}
+			part, _, _ = strings.Cut(part, "\n=== page ")
+			value := scenario(ref.Page, slot, part)
+			elements := []any{}
+			if ref.Page != 3 || slot != 2 {
+				elements = append(elements, map[string]string{"type": "paragraph", "text": value})
+			}
+			pages = append(pages, map[string]any{"page": ref.Page, "elements": elements})
+		}
+		payload := map[string]any{"pages": pages, "page_count": len(pages), "title": "Fixture", "sections": []string{}, "figure_count": 0, "table_count": 0, "numbered_equation_count": 0}
+		data, err := json.Marshal(payload)
+		if err != nil {
+			log.Fatal(err)
+		}
+		answer(name, args, data, map[string]any{"structured_output": payload})
 		return
 	}
 	log.Fatal("unknown call")
+}
+
+// answer writes the final answer in the wire format of the named CLI.
+func answer(name string, args []string, data []byte, claude any) {
+	var err error
+	switch name {
+	case "claude":
+		err = json.NewEncoder(os.Stdout).Encode(claude)
+	case "agy":
+		err = json.NewEncoder(os.Stdout).Encode(map[string]string{"response": string(data)})
+	case "codex":
+		i := slices.Index(args, "-o")
+		if i < 0 || i+1 >= len(args) {
+			log.Fatal("missing output path")
+		}
+		err = os.WriteFile(args[i+1], data, 0600)
+		fmt.Println(`{"type":"turn.completed"}`)
+	default:
+		log.Fatal("expected claude, codex or agy basename")
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
 }
 
 // LLM-Proposed: bounded source snippets, three distinct readings on page one,

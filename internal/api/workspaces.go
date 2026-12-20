@@ -142,7 +142,7 @@ func (s *Server) checkCommandOwner(ctx context.Context, pattern string, r *http.
 			return err
 		}
 		entry = id
-	case "POST /api/plans", "POST /api/review/responses", "POST /api/review/rerun", "POST /api/changeset/preview", "POST /api/changeset/confirm":
+	case "POST /api/plans", "POST /api/review/responses", "POST /api/changeset/preview", "POST /api/changeset/confirm":
 		b, err := io.ReadAll(r.Body)
 		if err != nil {
 			return err

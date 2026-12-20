@@ -37,8 +37,7 @@ func TestContract(t *testing.T) {
 	run := paper + "-" + strings.Repeat("b", 32)
 	digest := strings.Repeat("c", 64)
 	preview := PreviewRef{paper + "-" + strings.Repeat("d", 32), strings.Repeat("e", 64)}
-	choices := MethodChoice{[]RouteChoice{{cli.DefaultProfiles[cli.Claude]}}, 3}
-	plan := PlanRequest{paper, map[string]MethodChoice{"page": choices}, []int{1}}
+	plan := PlanRequest{Paper: paper, Routes: []RouteChoice{{cli.DefaultProfiles[cli.Claude]}}}
 	state := RunState{run, "finished", digest}
 	record := PaperRecord{Digest: paper, Filename: "paper.pdf", Title: "paper", Pages: 3, LatestRun: &state, ReviewCounts: map[string]int{"resolved": 1, "unresolved": 0}}
 	result := scheduler.RunResults{Plan: scheduler.Plan{Method: "page", RunID: run, PaperDigest: paper, PageCount: 3}}
@@ -55,12 +54,9 @@ func TestContract(t *testing.T) {
 	selectReq := ResponseRequest{RequestID: "choice-1", Paper: paper, Run: run, Item: item, Kind: "select", Candidate: cohort.Pages[0].Observations[0].Candidates[0].ID, BaseResponseVersion: &base.ResponseVersion, BaseEligibilityVersion: &base.EligibilityVersion}
 	saved := SavedResponse{"choice-1", Versions{1, 4}}
 	review := ReviewSnapshot{pipeline.Snapshot{Paper: paper, Runs: []pipeline.Run{cohort}}, saved.Versions, map[string]ResponseRequest{item: selectReq}, map[string]string{item: "resolved"}}
-	draft := DraftResponse{run, digest, 3, []RouteCount{{"page", cli.DefaultProfiles[cli.Claude], 3, "claude fakecli/v1"}}, []PlanBenchmark{}}
-	sample := benchmark.Record{Key: benchmark.Key{Kind: "page", CLI: cli.Claude, Model: cli.DefaultProfiles[cli.Claude].Model}, Calls: 3, Outcomes: map[string]float64{"usable": 1}, P50: 30, P90: 42, Max: 42, UsageSource: "none", Cohorts: 1}
+	draft := DraftResponse{run, digest, 1, []RouteCount{{"whole-paper", cli.DefaultProfiles[cli.Claude], 1, "claude fakecli/v1"}}, []PlanBenchmark{}}
+	sample := benchmark.Record{Key: benchmark.Key{Kind: "whole-paper", CLI: cli.Claude, Model: cli.DefaultProfiles[cli.Claude].Model}, Calls: 3, Outcomes: map[string]float64{"usable": 1}, P50: 30, P90: 42, Max: 42, UsageSource: "none", Cohorts: 1}
 	draft.Benchmark = []PlanBenchmark{{Kind: sample.Kind, CLI: sample.CLI, Model: sample.Model, CallCount: 3, OutcomeRates: sample.Outcomes, WallMSP50: 30, WallMSP90: 42, WallMSMax: 42, UsageSource: "none", CompletedPageCohorts: 1}}
-	rerun := draft
-	rerun.RunID = paper + "-" + strings.Repeat("f", 32)
-	rerun.Digest = strings.Repeat("f", 64)
 	imported := record
 	imported.LatestRun = nil
 	imported.ReviewCounts = map[string]int{"resolved": 0, "unresolved": 0}
@@ -85,7 +81,6 @@ func TestContract(t *testing.T) {
 		"review":           example{"GET", reviewRef(paper), nil, 200, review},
 		"benchmark":        example{"GET", "/api/benchmark", nil, 200, []benchmark.Record{sample}},
 		"response":         example{"POST", "/api/review/responses", selectReq, 200, saved},
-		"rerun":            example{"POST", "/api/review/rerun", RerunRequest{paper, run, []string{item}, plan.Kinds}, 200, rerun},
 		"preview":          example{"POST", "/api/changeset/preview", v.PreviewRequest, 200, PreviewResponse{preview, v.PreviewContent}},
 		"confirm-conflict": example{"POST", "/api/changeset/confirm", ConfirmRequest{preview, "yes"}, 409, stale},
 		"pauses":           example{"GET", "/api/pauses", nil, 200, []ChangePause{pause}},

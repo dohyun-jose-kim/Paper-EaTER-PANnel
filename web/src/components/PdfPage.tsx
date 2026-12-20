@@ -50,9 +50,12 @@ function loadDoc(path: string): Promise<PdfDoc> {
   return d;
 }
 
-export function PdfPage({ path, page, boxes }: { path: string; page: number; boxes: Box[] }) {
+/** With reveal, a new boxes array scrolls its first outline into view. */
+export function PdfPage({ path, page, boxes, reveal }: { path: string; page: number; boxes: Box[]; reveal?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [scale, setScale] = useState(0);
+  const outline = useRef<HTMLElement>(null);
+  // The page on the canvas, in PDF points. Page sizes can differ within one PDF.
+  const [shown, setShown] = useState<{ page: number; width: number; height: number }>();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -70,7 +73,7 @@ export function PdfPage({ path, page, boxes }: { path: string; page: number; box
         c.height = vp.height;
         const r = p.render({ canvas: c, canvasContext: c.getContext("2d"), viewport: vp });
         task = r;
-        return r.promise.then(() => live && setScale(s));
+        return r.promise.then(() => live && setShown({ page, width: vp.width / s, height: vp.height / s }));
       })
       .catch((e: Error) => live && e?.name !== "RenderingCancelledException" && setError("Could not render page " + page + "."));
     return () => {
@@ -79,25 +82,26 @@ export function PdfPage({ path, page, boxes }: { path: string; page: number; box
     };
   }, [path, page]);
 
+  useEffect(() => {
+    if (reveal) outline.current?.scrollIntoView({ block: "nearest" });
+  }, [reveal, boxes, shown]);
+
   return (
     <div className="sheet">
       <canvas ref={canvas} aria-label={`Source PDF, page ${page}`} />
-      {scale > 0 &&
-        canvas.current &&
-        boxes.map((b, i) => {
-          const c = canvas.current!;
-          return (
-            <i
-              key={i}
-              style={{
-                left: `${((b.XMin * scale) / c.width) * 100}%`,
-                top: `${((b.YMin * scale) / c.height) * 100}%`,
-                width: `${(((b.XMax - b.XMin) * scale) / c.width) * 100}%`,
-                height: `${(((b.YMax - b.YMin) * scale) / c.height) * 100}%`,
-              }}
-            />
-          );
-        })}
+      {shown?.page === page &&
+        boxes.map((b, i) => (
+          <i
+            key={i}
+            ref={i === 0 ? outline : undefined}
+            style={{
+              left: `${(b.XMin / shown.width) * 100}%`,
+              top: `${(b.YMin / shown.height) * 100}%`,
+              width: `${((b.XMax - b.XMin) / shown.width) * 100}%`,
+              height: `${((b.YMax - b.YMin) / shown.height) * 100}%`,
+            }}
+          />
+        ))}
       {error && <p className="notice error">{error}</p>}
     </div>
   );

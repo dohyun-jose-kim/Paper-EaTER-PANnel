@@ -27,7 +27,10 @@ export type ReviewModel = {
   runs: string[];
   items: ItemView[];
   unscored: { runId: string; page: number; callKind: string; reason: string }[];
+  documents: DocumentView[]; // in run order, oldest first
 };
+/** One Markdown result. approved: the user answered Yes for it at the Confirm step. */
+export type DocumentView = { runId: string; callId: string; status: string; text?: string; digest?: string; reason?: string; warnings: string[]; approved: boolean };
 
 function candidatesOf(group: WireGroup | undefined, byId: Map<string, WireCandidate>): CandidateView[] {
   if (!group) return [];
@@ -49,10 +52,22 @@ export function toReviewModel(s: WireSnapshot): ReviewModel {
     runs: [],
     items: [],
     unscored: [],
+    documents: [],
   };
   for (const run of s.Runs ?? []) {
     model.runs.push(run.RunID);
     for (const u of run.Unscored ?? []) model.unscored.push({ runId: run.RunID, page: u.Number, callKind: u.CallKind, reason: u.Reason });
+    for (const d of run.Documents ?? [])
+      model.documents.push({
+        runId: run.RunID,
+        callId: d.CallID,
+        status: d.Status,
+        text: d.Text,
+        digest: d.Digest,
+        reason: d.Reason,
+        warnings: d.Warnings ?? [],
+        approved: states[d.CallID] === "resolved",
+      });
     for (const page of run.Pages ?? []) {
       const byId = new Map<string, WireCandidate>();
       for (const o of page.Observations) for (const c of o.Candidates ?? []) byId.set(c.ID, c);

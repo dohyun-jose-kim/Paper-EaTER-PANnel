@@ -67,12 +67,37 @@ export function Catalog() {
   );
 }
 
+type Stopped = "batch" | "unsupported";
+/** stopSelection checks one whole picker or drop selection before any upload.
+ *  The "batch" case is temporary: remove it once batch input is verified as stable (#34). */
+export function stopSelection(files: File[]): Stopped | undefined {
+  const pdfs = files.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name)).length;
+  if (pdfs > 1) return "batch";
+  if (pdfs < files.length) return "unsupported";
+}
+export function SelectionStopped({ reason }: { reason: Stopped }) {
+  if (reason === "unsupported")
+    return (
+      <p className="notice error" role="alert">
+        Only a single PDF file can be imported. No file from this selection was imported.
+      </p>
+    );
+  return (
+    <p className="notice attention" role="alert">
+      we are currently working on batch input stability issue.
+      <br />
+      thank you for your patience.
+    </p>
+  );
+}
+
 export function BatchImport() {
   const options = useResource(catalog, [], ["paper"]);
   const [batch, setBatch] = useState<Batch>();
   const [decisions, decide] = useState<Decision[]>([]);
   const [busy, working] = useState(false);
   const [error, setError] = useState("");
+  const [stopped, setStopped] = useState<Stopped>();
   const [abandoned, setAbandoned] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const key = useRef("");
@@ -124,12 +149,15 @@ export function BatchImport() {
       removeEventListener("hashchange", keepReview, true);
     };
   }, [batch]);
-  async function open(files: FileList | null) {
-    if (!files?.length) return;
-    const form = new FormData();
-    Array.from(files).forEach((f) => form.append("file", f, f.name));
-    working(true);
+  async function open(files: File[]) {
+    if (!files.length) return;
+    const stop = stopSelection(files);
+    setStopped(stop);
     setError("");
+    if (stop) return;
+    const form = new FormData();
+    files.forEach((f) => form.append("file", f, f.name));
+    working(true);
     try {
       const b = await parse<Batch>(await api("/api/batch/open", { method: "POST", body: form }));
       active.current = b.id;
@@ -196,9 +224,20 @@ export function BatchImport() {
         ) : (
           <label>
             Select one or more PDFs{" "}
-            <input type="file" accept=".pdf,application/pdf" multiple disabled={busy} onChange={(e) => void open(e.target.files)} />
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              multiple
+              disabled={busy}
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                e.target.value = ""; // the same selection can be chosen again
+                void open(files);
+              }}
+            />
           </label>
         ))}
+      {stopped && <SelectionStopped reason={stopped} />}
       {batch && (
         <>
           <p>Review every file before registration. Closing this review discards its selections.</p>

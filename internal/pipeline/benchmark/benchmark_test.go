@@ -48,3 +48,19 @@ func TestAggregate(t *testing.T) {
 		t.Fatal(rows, err)
 	}
 }
+
+// A Markdown call has timings but no page cohorts, so its rates stay null.
+func TestAggregateMarkdown(t *testing.T) {
+	call := scheduler.Call{ID: "0", TaskKind: "whole-paper", SchemaVersion: scheduler.MarkdownSchema, Profile: cli.Profile{CLI: cli.Codex, Model: "a"}, Evidence: []scheduler.PageInput{{Page: 1}}}
+	run := scheduler.RunResults{
+		Plan:  scheduler.Plan{RunID: "r", PaperDigest: "paper", PageCount: 1, Calls: []scheduler.Call{call}},
+		Calls: []scheduler.CallResult{{Outcome: "invalid", Payload: "# T", Timing: &cli.CallTiming{Outcome: "invalid", WallMS: 7, UsageSource: "reported", UsageRaw: json.RawMessage(`{"input_tokens":4}`)}}},
+	}
+	rows, err := Aggregate([]scheduler.RunResults{run}, Reference{"paper": {1: {{Kind: "paragraph", Text: "a"}}}})
+	if err != nil || len(rows) != 1 {
+		t.Fatal(rows, err)
+	}
+	if r := rows[0]; r.Calls != 1 || r.Outcomes["invalid"] != 1 || r.P50 != 7 || r.Tokens["input_tokens"] != 4 || r.Cohorts != 0 || r.Scored != 0 || r.Agreement != nil || r.Accuracy != nil {
+		t.Fatalf("%+v", r)
+	}
+}

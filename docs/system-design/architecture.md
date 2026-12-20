@@ -13,7 +13,7 @@ The [V2.3 frontend baseline](../diagrams/app-data-flow-v2.3.html) and [review wo
 | Area | Existing user decision retained |
 |---|---|
 | Environment | Local macOS app with a native Dashboard, menu bar panel and Chrome Dashboard. Use English UI text and one application instance. Concurrent papers and CLI processes are allowed. |
-| Execution and scope | Approve 1/3/5 voters per selected method and covered page with per-call CLI/model settings. Users select page/element scope or review an app proposal. Requested and effective scope must be visible. Edited portions are included by default for comparison, with per-run exclusion available; preserve the edited current result. |
+| Execution and scope | **Changed by the [2026-12-20 decision](../design-status.md#standard-parser-pipeline--2026-12-20): one whole-paper call, no page or element scope, no 3 or 5 votes.** Earlier text: Approve 1/3/5 voters per selected method and covered page with per-call CLI/model settings. Users select page/element scope or review an app proposal. Requested and effective scope must be visible. Edited portions are included by default for comparison, with per-run exclusion available; preserve the edited current result. |
 | Evidence | Preserve source language, structure, scientific content, figures, captions, relationships, and prior outputs until manual deletion. Reuse PDF text where suitable; conditional OCR remains a technical choice. |
 | Review | Generate items programmatically; accumulate individual human responses. Rejection leaves an item unresolved. An unchanged result can be approved. Selection or conversation alone does not Apply. |
 | Inspection | Disclose minority candidates under a strict majority. Minority status alone creates no review item. Every near-match still requires user judgment. The additional safeguard in [#17](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/17) remains unselected. Normal review requires each figure's identity, completeness, and caption association to be inspected; explicit override preserves the unreviewed status. |
@@ -68,16 +68,20 @@ Bibliographic content, naming metadata, source mapping, provenance, and narrativ
 
 ```text
 PDF → Import → Source evidence → Plan builder → [user approves] → Scheduler
-    → Result validation → Alignment → Vote → Review items → API snapshot
+    → Result validation → Markdown document → Check for omitted text → API snapshot
 ```
+
+A plan with one call is a Markdown call. Its result is one document, without alignment, vote or review items. The suspended 3 and 5 votes and earlier runs use the JSON format and the steps Alignment, Vote and Review items of the table below.
 
 | Step | Owner and record |
 |---|---|
 | Import | `pipeline/importer` retains the PDF by SHA-256 and records Poppler page geometry. |
-| Source evidence | `source/evidence` retains each page's layout, text, and PNG by paper, page, Poppler version and DPI (proposed default 150). |
-| Plan and approval | `pipeline/plan` stages each call's exact input files and freezes route, prompt, schema and evidence digests. The user selects page, whole-paper, or both and explicitly sizes each selected method at 1, 3, or 5 calls per cohort (Confirmed). The user approves the displayed plan digest. |
+| Source evidence | `source/evidence` retains each page's layout, text, and PNG by paper, page, Poppler version and DPI (130 for a Markdown call, as the protocol prompt states; proposed default 150 otherwise). |
+| Plan and approval | `pipeline/plan` stages each call's exact input files and freezes route, prompt, schema and evidence digests. A plan holds one whole-paper call on one selected route ([2026-12-20 decision](../design-status.md#standard-parser-pipeline--2026-12-20)). Earlier plans may hold page calls and 3 or 5 votes. The user approves the displayed plan digest. |
+| Prompt | `pipeline/protocol` holds copies of the p011 prompt files and builds the prompt. Codex gets all page images and the text layer on stdin. `claude` and `agy` read `paper.pdf`. |
 | Dispatch | `scheduler` checks the approval and staged inputs and retains the observed outcome and payload. |
-| Validation | `pipeline/result` validates each complete payload. The proposed whole-paper schema extends the EV-02 outline with numbered page transcriptions. |
+| Validation | `pipeline/result` validates each complete payload. A Markdown result needs one title and the ten protocol sections in order; otherwise it is kept as invalid with the reason. The proposed whole-paper schema extends the EV-02 outline with numbered page transcriptions. |
+| Check for omitted text | `pipeline/completeness` compares a Markdown result with the page layouts and returns warnings only ([decision](../design-status.md#check-for-omitted-text)). |
 | Alignment | `review/align` compares reading order and kind before applying the H-01 exact projection and near-match metric. |
 | Vote | `review/vote` assesses each ordinal separately by run, page, and call kind (Confirmed). A whole-paper call contributes once to its own cohort on each covered page. |
 | Review items | `review/items` exposes missing coverage, unresolved majorities, and near-match pairs. Each cohort retains its own items and discloses minority candidates. When both methods ran, the snapshot includes the other method’s same-page groups alongside each tally. Review at `/ui/#/paper/<id>/review` offers comparison. See [#28](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/28) for missing text and incorrect denominators. |

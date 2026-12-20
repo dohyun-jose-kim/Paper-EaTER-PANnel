@@ -18,20 +18,12 @@ type AvailableRoute struct {
 type RouteChoice struct {
 	cli.Profile
 }
-type MethodChoice struct {
-	Routes  []RouteChoice `json:"routes"`
-	Repeats int           `json:"repeats"`
-}
+
+// PlanRequest always covers the whole paper. Repeats is calls per route; 0 means 1.
 type PlanRequest struct {
-	Paper string                  `json:"paper"`
-	Kinds map[string]MethodChoice `json:"kinds"`
-	Pages []int                   `json:"pages,omitempty"`
-}
-type RerunRequest struct {
-	Paper string                  `json:"paper"`
-	Run   string                  `json:"run"`
-	Items []string                `json:"items"`
-	Kinds map[string]MethodChoice `json:"kinds"`
+	Paper   string        `json:"paper"`
+	Routes  []RouteChoice `json:"routes"`
+	Repeats int           `json:"repeats,omitempty"`
 }
 type DraftResponse struct {
 	RunID     string          `json:"runId"`
@@ -85,7 +77,10 @@ type PaperRecord struct {
 	Title        string              `json:"title"`
 	Pages        int                 `json:"pages"`
 	LatestRun    *RunState           `json:"latestRun"`
-	ReviewCounts map[string]int      `json:"reviewCounts"`
+	// DocumentStatus is the status of the latest run's Markdown result.
+	// It is empty when that run has no Markdown call.
+	DocumentStatus string         `json:"documentStatus,omitempty"`
+	ReviewCounts   map[string]int `json:"reviewCounts"`
 }
 type PaperDetail struct {
 	PaperRecord
@@ -144,10 +139,17 @@ type Unresolved struct {
 	Page   int    `json:"page"`
 	Reason string `json:"reason"`
 }
+
+// DocumentChange proposes one whole Markdown result for approval.
+type DocumentChange struct {
+	CallID string `json:"callId"`
+	Digest string `json:"digest"` // SHA-256 of the Markdown text
+}
 type PreviewContent struct {
 	Bibliography *workspace.Metadata `json:"bibliography,omitempty"`
 	Changes      []Change            `json:"changes"`
 	Unresolved   []Unresolved        `json:"unresolved"`
+	Document     *DocumentChange     `json:"document,omitempty"`
 	Warnings     []string            `json:"warnings"`
 }
 type PreviewResponse struct {

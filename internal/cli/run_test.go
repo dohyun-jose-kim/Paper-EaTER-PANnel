@@ -9,11 +9,13 @@ import (
 	"time"
 )
 
-// fakeCLI installs a shell script named claude first on PATH.
+// fakeCLI installs a shell script named claude and codex first on PATH.
 func fakeCLI(t *testing.T, body string) string {
 	t.Helper()
 	bin := t.TempDir()
-	os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n"+body+"\n"), 0o755)
+	for _, name := range []Name{Claude, Codex} {
+		os.WriteFile(filepath.Join(bin, string(name)), []byte("#!/bin/sh\n"+body+"\n"), 0o755)
+	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 	work := filepath.Join(t.TempDir(), "work")
 	os.MkdirAll(work, 0o755)
@@ -28,6 +30,30 @@ func TestRunCapturesExitAndFiles(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(r.Args, " "), "--model claude-sonnet-5-5") {
 		t.Fatalf("args %v", r.Args)
+	}
+}
+
+func TestCodexPromptOnStdin(t *testing.T) {
+	prompt := strings.Repeat("text layer ", 200_000) // above the macOS argument limit
+	work := fakeCLI(t, `cat > prompt.txt`)
+	r := Run(context.Background(), DefaultProfiles[Codex], Request{ID: "a", Prompt: prompt, Schema: []byte("null"), Dir: work})
+	got, err := os.ReadFile(filepath.Join(work, "prompt.txt"))
+	if err != nil || string(got) != prompt || r.ExitCode != 0 || r.SpawnErr != "" {
+		t.Fatalf("%v, %d of %d bytes, %+v", err, len(got), len(prompt), r)
+	}
+	if args := strings.Join(r.Args, " "); !strings.HasSuffix(args, " -- -") || strings.Contains(args, "--output-schema") {
+		t.Fatalf("args %v", r.Args)
+	}
+	// A child that never reads stdin must neither hang nor fail the call.
+	work = fakeCLI(t, `exit 0`)
+	r = Run(context.Background(), DefaultProfiles[Codex], Request{ID: "b", Prompt: prompt, Dir: work})
+	if r.ExitCode != 0 || r.PipeHeld || r.Duration > 2*time.Second {
+		t.Fatalf("unread stdin: %+v", r)
+	}
+	work = fakeCLI(t, `exec sleep 60`)
+	r = Run(context.Background(), DefaultProfiles[Codex], Request{ID: "c", Prompt: prompt, Dir: work, CancelAt: 300 * time.Millisecond})
+	if r.Signal == "" || r.Duration > 2*time.Second {
+		t.Fatalf("cancel with unread stdin: %+v", r)
 	}
 }
 

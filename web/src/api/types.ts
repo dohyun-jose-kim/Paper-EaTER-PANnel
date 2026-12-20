@@ -59,7 +59,9 @@ export type WirePage = {
   Items: WireItem[];
   Comparison?: { CallKind: string; Status: string; Groups: WireGroup[] };
 };
-export type WireRun = { RunID: string; Pages: WirePage[]; Unscored?: { Number: number; CallKind: string; Reason: string }[] };
+/** One whole Markdown result. Text is present only when Status is "usable". */
+export type WireDocument = { CallID: string; Status: string; Text?: string; Digest?: string; Reason?: string; Warnings?: string[] };
+export type WireRun = { RunID: string; Pages: WirePage[] | null; Documents?: WireDocument[]; Unscored?: { Number: number; CallKind: string; Reason: string }[] };
 export type ResponseKind = "select" | "edit" | "judgment" | "acknowledge-absence" | "approve-current" | "unresolved" | "reject";
 export type Judgment = "same" | "different" | "unsure";
 export type ResponseRequest = {
@@ -100,6 +102,7 @@ export type PaperRecord = {
   title: string;
   pages: number;
   latestRun: RunState | null;
+  documentStatus?: string; // latest run's Markdown result: usable | invalid | absent | running | execution_unknown
   reviewCounts: { resolved: number; unresolved: number };
 };
 export type PaperDetail = PaperRecord & { runs: RunState[]; review: string };
@@ -120,9 +123,8 @@ export type ChangePause = {
   detectedAt: string;
   calls: number;
 };
-export type MethodChoice = { routes: RouteChoice[]; repeats: number };
-export type PlanRequest = { paper: string; kinds: Partial<Record<CallKind, MethodChoice>>; pages?: number[] };
-export type RerunRequest = { paper: string; run: string; items: string[]; kinds: Partial<Record<CallKind, MethodChoice>> };
+// A plan covers the whole paper with one call (Confirmed 2026-12-20).
+export type PlanRequest = { paper: string; routes: [RouteChoice] };
 export type PlanBenchmark = {
   kind: string;
   cli: string;
@@ -174,6 +176,7 @@ export type Preview = {
   digest: string;
   changes?: Change[];
   unresolved?: { item: string; page: number; reason: string }[];
+  document?: { callId: string; digest: string };
   warnings?: string[];
 };
 export type ConfirmResult = { previewId: string; digest: string; decision: "yes" | "no" };

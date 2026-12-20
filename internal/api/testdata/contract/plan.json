@@ -3,40 +3,32 @@
   "path": "/api/plans",
   "request": {
     "paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "kinds": {
-      "page": {
-        "routes": [
-          {
-            "cli": "claude",
-            "model": "claude-sonnet-5-5",
-            "effort": "medium"
-          }
-        ],
-        "repeats": 3
+    "routes": [
+      {
+        "cli": "claude",
+        "model": "claude-sonnet-5-5",
+        "effort": "medium"
       }
-    },
-    "pages": [
-      1
     ]
   },
   "status": 200,
   "response": {
     "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-    "callCount": 3,
+    "callCount": 1,
     "calls": [
       {
-        "kind": "page",
+        "kind": "whole-paper",
         "cli": "claude",
         "model": "claude-sonnet-5-5",
         "effort": "medium",
-        "count": 3,
+        "count": 1,
         "accountVersion": "claude fakecli/v1"
       }
     ],
     "benchmark": [
       {
-        "kind": "page",
+        "kind": "whole-paper",
         "cli": "claude",
         "model": "claude-sonnet-5-5",
         "callCount": 3,

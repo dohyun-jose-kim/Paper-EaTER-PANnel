@@ -32,10 +32,7 @@ func profileDraft(t *testing.T, e *e2e) string {
 	e.click("button", "Register batch")
 	e.wait("private paper", `location.hash.includes("/paper/") && !!document.querySelector("h1")`)
 	id := strings.Split(js[string](e, `location.hash`), "/")[2]
-	if err := chromedp.Do(e.ctx, chromedp.SendKeys("input[aria-label='Pages to process']", "1")); err != nil {
-		t.Fatal(err)
-	}
-	if n := e.plan(); n != 3 {
+	if n := e.plan(); n != 1 {
 		t.Fatal(n)
 	}
 	return id
@@ -44,7 +41,7 @@ func TestProfileBatchAndRunInChrome(t *testing.T) {
 	e := newProfileE2E(t, true)
 	id := profileDraft(t, e)
 	oldScope := js[string](e, `fetch("/api/profiles",{headers:{"X-App-Token":sessionStorage.getItem("token")}}).then(r=>r.json()).then(p=>p.scope)`)
-	e.click("button", "Approve and run")
+	e.voted(id)
 	e.click("button", "New profile")
 	if err := chromedp.Do(e.ctx, chromedp.SendKeys("section.panel input", "Fixture two")); err != nil {
 		t.Fatal(err)
@@ -71,22 +68,29 @@ func TestProfileBatchAndRunInChrome(t *testing.T) {
 	e.wait("owner review", `location.hash.endsWith("/review") && document.querySelector(".queue-item")!==null`)
 	// A second approved run pauses while the first run still has review items.
 	e.goTo("#/paper/" + id + "/plan")
-	e.wait("plan input", `!!document.querySelector("input[aria-label='Pages to process']")`)
-	if err := chromedp.Do(e.ctx, chromedp.SendKeys("input[aria-label='Pages to process']", "1")); err != nil {
-		t.Fatal(err)
-	}
 	e.plan()
 	if err := os.WriteFile(filepath.Join(e.bin, "fakecli.version"), []byte("fakecli/v1 rev2"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	e.click("button", "Approve and run")
 	e.wait("two clickable notices", `!!document.querySelector('a[href="#/attention/pauses"]') && !!document.querySelector('a[href="#/attention/reviews"]')`)
-	e.click("a", "3 calls paused")
+	e.click("a", "1 call paused")
 	e.wait("pause destination", `location.hash.endsWith("/plan") && !!document.querySelector('[data-testid="pause-strip"]')`)
 	js[bool](e, `(document.querySelector('a[href="#/attention/reviews"]').click(),true)`)
-	e.wait("review destination", `location.hash.endsWith("/review") && !!document.querySelector(".queue-item")`)
+	// The newest run has no Markdown yet; the items of the earlier run stay reachable.
+	e.wait("review destination", `location.hash.endsWith("/review") && document.body.innerText.includes("No result yet")`)
+	e.click("button", "Open the review items of earlier runs")
+	e.wait("earlier items", `!!document.querySelector(".queue-item")`)
 	e.click(`[data-testid="pause-strip"] button`, "Cancel these calls")
 	e.wait("pause dismissed", `!document.querySelector('[data-testid="pause-strip"]')`)
+	// A response that is based on the state before the cancellation is refused.
+	e.settled(4)
+	e.goTo("#/")
+	e.wait("cancelled run", `document.body.innerText.includes("No usable result")`)
+	e.goTo("#/paper/" + id + "/review")
+	e.wait("other results", `[...document.querySelectorAll("button")].some(b => b.textContent === "Open the review items of earlier runs")`)
+	e.click("button", "Open the review items of earlier runs")
+	e.wait("earlier items", `!!document.querySelector(".queue-item")`)
 	e.answer()
 	js[bool](e, `(()=>{const s=document.querySelector(".profile-nav select");s.value=[...s.options].find(x=>x.text==="Fixture two").value;s.dispatchEvent(new Event("change",{bubbles:true}));return true})()`)
 	e.wait("private responses stay with owner", `location.hash==="#/" && !![...document.querySelectorAll(".status")].find(x=>x.textContent==="Imported")`)

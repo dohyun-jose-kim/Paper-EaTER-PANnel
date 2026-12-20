@@ -248,6 +248,36 @@ func TestTiming(t *testing.T) {
 		})
 	}
 }
+
+// The answer of a Markdown call is text: it needs no JSON check, but the
+// route's validator still decides, and an invalid answer stays readable.
+func TestMarkdownOutcome(t *testing.T) {
+	for _, tc := range []struct{ name, body, outcome, payload string }{
+		{"usable", `echo '{"result":"# Title\\n","structured_output":{"ok":true}}'`, "usable", "# Title"},
+		{"invalid", `echo '{"result":"no title"}'`, "invalid", "no title"},
+		{"not JSON", `echo 'Error: overloaded'`, "invalid", "Error: overloaded"},
+		{"empty", `echo '{"result":""}'`, "absent", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setup(t, tc.body, 1, 1, 1)
+			route := f.cfg.Routes[cli.Claude]
+			route.Validate = func(_ Call, b json.RawMessage) bool { return strings.HasPrefix(string(b), "# ") }
+			f.cfg.Routes[cli.Claude] = route
+			f.plan.PaperDigest, f.plan.PageCount = "paper", 1
+			f.plan.Calls[0].SchemaVersion = MarkdownSchema
+			f.record(t, true)
+			f.enqueue(t)
+			f.done(t, 1)
+			runs, err := f.BenchmarkResults(t.Context())
+			if err != nil || len(runs) != 1 {
+				t.Fatal(runs, err)
+			}
+			if c := runs[0].Calls[0]; c.Outcome != tc.outcome || c.Payload != tc.payload {
+				t.Fatalf("%+v", c)
+			}
+		})
+	}
+}
 func TestLimitsAndShutdown(t *testing.T) {
 	for _, tc := range []struct {
 		name              string

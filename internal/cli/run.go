@@ -24,14 +24,13 @@ type Profile struct {
 	Effort string `json:"effort,omitempty"` // empty: CLI or model-ID default
 }
 
-// DefaultProfiles are the Confirmed defaults (design-status, 2026-12-12).
+// DefaultProfiles are the Confirmed defaults (design-status, 2026-12-12;
+// Codex changed on 2026-12-20).
 var DefaultProfiles = map[Name]Profile{
-	Codex:  {Codex, "gpt-6.1-terra", "medium"},
+	Codex:  {Codex, "gpt-6.3-astra", "medium"},
 	Claude: {Claude, "claude-sonnet-5-5", "medium"},
 	Agy:    {Agy, "gemini-4-neon-medium", ""}, // effort tier is part of the model ID
 }
-
-var SupportedVersions = map[Name]string{Codex: "0.177.3", Claude: "2.1.327", Agy: "1.5.30"}
 
 var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$`)
 
@@ -52,7 +51,7 @@ func (p Profile) Validate() error {
 type Request struct {
 	ID        string
 	Prompt    string
-	Schema    []byte   // JSON Schema for the final answer; optional
+	Schema    []byte   // JSON Schema for the final answer; empty or JSON null: none
 	Images    []string // file names inside Dir
 	Dir       string   // staging directory; the CLI's working directory
 	CancelAt  time.Duration
@@ -82,7 +81,8 @@ type Result struct {
 	PipeHeld      bool          `json:"pipeHeld,omitempty"` // a descendant kept stdout open after exit
 }
 
-// Args builds the command line for a profile and request.
+// Args builds the command line for a profile and request. Codex reads the
+// prompt from stdin, because a text layer can exceed the argument size limit.
 func Args(p Profile, r Request, schemaPath, lastMsgPath string) []string {
 	switch p.CLI {
 	case Claude:
@@ -110,7 +110,7 @@ func Args(p Profile, r Request, schemaPath, lastMsgPath string) []string {
 		for _, im := range r.Images {
 			a = append(a, "-i", filepath.Join(r.Dir, im))
 		}
-		return append(a, "--", r.Prompt)
+		return append(a, "--", "-")
 	case Agy:
 		a := []string{"-p", r.Prompt, "--model", p.Model, "--output-format", "json", "--sandbox", "--mode", "plan"}
 		if p.Effort != "" {
@@ -176,6 +176,10 @@ func RunManaged(ctx context.Context, p Profile, r Request, launch Launch) Result
 		res.Start = time.Now().UTC()
 		return res
 	}
+	// A frozen call without a schema decodes as the JSON value null.
+	if string(r.Schema) == "null" {
+		r.Schema = nil
+	}
 	var schemaPath, lastPath string
 	meta := filepath.Join(filepath.Dir(r.Dir), "meta-"+r.ID)
 	if launch.Start != nil {
@@ -206,7 +210,11 @@ func RunManaged(ctx context.Context, p Profile, r Request, launch Launch) Result
 	}
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = r.Dir
-	cmd.Stdin = nil
+	if p.CLI == Codex {
+		// A child that exits without reading breaks the pipe, which Wait ignores;
+		// WaitDelay bounds a descendant that keeps the pipe open.
+		cmd.Stdin = strings.NewReader(r.Prompt)
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// A grandchild that outlives the CLI can hold stdout open; bound the wait
 	// for pipe EOF after the CLI exits. The group is killed below anyway.

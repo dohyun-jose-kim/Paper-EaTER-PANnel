@@ -13,6 +13,10 @@ Status: the **direction** is Confirmed by the user (2026-12-12): mix the arXiv l
 
 **Design checks.** Compare the same content across screens and at different widths. Check long titles, queue responses, benchmark columns, zoom and keyboard focus. Preserve the PDF aspect ratio and the alignment of source outlines. Use text in addition to any color or motion cue. See [#25](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/25), [#26](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/26), [#27](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/27), [#36](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/36), [#37](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/37), [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39), [#42](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/42).
 
+## Content limits for every screen
+
+**Confirmed (user), 2026-12-20.** Check each design against the [screen consequences](design-status.md#screen-consequences) before comparing layouts. They list what a screen must not show.
+
 ## Why
 
 A generic generated interface comes from choices that nobody made: default fonts, default palettes, decorative cards and stock phrases. Requests such as "less AI-like" do not fix this. Fixed, checkable rules do. This file holds those rules.

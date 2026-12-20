@@ -20,8 +20,10 @@ import (
 )
 
 // Only the route's final answer is a candidate. Events and usage envelopes
-// can exist even when the provider returned no final answer.
-func payload(name cli.Name, r cli.Result) []byte {
+// can exist even when the provider returned no final answer. A Markdown call
+// has no schema, so its answer is always the text field of the envelope.
+func payload(c Call, r cli.Result) []byte {
+	name := c.Profile.CLI
 	if name == cli.Codex {
 		return bytes.TrimSpace(r.LastMessage)
 	}
@@ -33,7 +35,7 @@ func payload(name cli.Name, r cli.Result) []byte {
 	if err := json.Unmarshal(r.Stdout, &envelope); err != nil {
 		return bytes.TrimSpace(r.Stdout)
 	}
-	if len(envelope.Structured) > 0 && string(envelope.Structured) != "null" {
+	if !c.Markdown() && len(envelope.Structured) > 0 && string(envelope.Structured) != "null" {
 		return envelope.Structured
 	}
 	if name == cli.Claude {
@@ -68,11 +70,11 @@ func (s *Scheduler) outcome(a *attempt, r cli.Result) string {
 	case r.SpawnErr != "":
 		return cli.OutcomeSpawnFailed
 	}
-	p := payload(a.call.Profile.CLI, r)
+	p := payload(a.call, r)
 	if len(p) == 0 {
 		return cli.OutcomeAbsent
 	}
-	if !json.Valid(p) || !s.cfg.Routes[a.call.Profile.CLI].Validate(a.call, p) {
+	if (!a.call.Markdown() && !json.Valid(p)) || !s.cfg.Routes[a.call.Profile.CLI].Validate(a.call, p) {
 		return cli.OutcomeInvalid
 	}
 	return cli.OutcomeUsable
@@ -152,7 +154,7 @@ func (s *Scheduler) saveObservation(a *attempt, r cli.Result, observation json.R
 	rec := struct {
 		Observation json.RawMessage `json:"observation"`
 		Payload     string          `json:"payload"`
-	}{observation, string(payload(a.call.Profile.CLI, r))}
+	}{observation, string(payload(a.call, r))}
 	err = json.NewEncoder(f).Encode(rec)
 	if err == nil {
 		err = f.Sync()

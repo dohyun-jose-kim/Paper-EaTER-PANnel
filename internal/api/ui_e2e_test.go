@@ -20,6 +20,7 @@ import (
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/sqlite"
@@ -78,7 +79,7 @@ func newProfileE2E(t *testing.T, enabled bool) *e2e {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { sched.Close() })
-	s, err := Start(Config{Root: root, Workspace: ws, Loop: &Loop{Scheduler: sched, Routes: routes, TempDir: t.TempDir()}, Lifecycle: lifecycle.New(sched, nil)})
+	s, err := Start(Config{Root: root, Workspace: ws, Loop: &Loop{Scheduler: sched, Routes: routes, TempDir: t.TempDir(), Voters: []int{1, 3}}, Lifecycle: lifecycle.New(sched, nil)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +138,7 @@ func (e *e2e) wait(what, expr string) {
 	ctx, cancel := context.WithTimeout(e.ctx, 30*time.Second)
 	defer cancel()
 	if _, err := chromedp.Run(ctx, chromedp.Poll[bool](expr)); err != nil {
-		body := js[string](e, `document.body.innerText.slice(0, 1500)`)
+		body := js[string](e, `document.body.innerText.slice(0, 4000)`)
 		e.t.Fatalf("waiting for %s: %v\npage: %s", what, err, body)
 	}
 }
@@ -180,32 +181,40 @@ func (e *e2e) settled(planned int) {
 	}
 }
 
-// plan configures page calls on claude with three repeats and builds the draft.
+// plan chooses the claude route and builds the draft of one whole-paper call.
 func (e *e2e) plan() int {
 	e.t.Helper()
-	e.wait("plan form", `[...document.querySelectorAll("label")].some(l => l.textContent.includes("Page calls"))`)
-	js[bool](e, `(() => {
-  const box = [...document.querySelectorAll("label")].find(l => l.textContent.includes("Page calls")).querySelector("input");
-  if (!box.checked) box.click();
-  return true;
-})()`)
 	e.wait("route table", `[...document.querySelectorAll("label")].some(l => l.textContent.trim() === "claude")`)
 	js[bool](e, `(() => {
-  const box = [...document.querySelectorAll("label")].find(l => l.textContent.trim() === "claude").querySelector("input");
-  if (!box.checked) box.click();
-  const s = document.querySelector("fieldset select");
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "3");
-  s.dispatchEvent(new Event("change", {bubbles: true}));
+  const option = [...document.querySelectorAll("label")].find(l => l.textContent.trim() === "claude").querySelector("input");
+  if (!option.checked) option.click();
   return true;
 })()`)
-	e.wait("three voters", `document.body.innerText.includes("= 3 voters")`)
 	e.click("button", "Build plan")
 	e.wait("draft", `[...document.querySelectorAll("button")].some(b => b.textContent.startsWith("Approve and run"))`)
 	var n int
-	if _, err := fmt.Sscanf(js[string](e, `[...document.querySelectorAll("button")].find(b => b.textContent.startsWith("Approve and run")).textContent`), "Approve and run %d calls", &n); err != nil {
+	if _, err := fmt.Sscanf(js[string](e, `[...document.querySelectorAll("button")].find(b => b.textContent.startsWith("Approve and run")).textContent`), "Approve and run %d call", &n); err != nil {
 		e.t.Fatal(err)
 	}
 	return n
+}
+
+// voted runs three calls through the API. Users cannot choose them while 3 and 5
+// votes are suspended, but the review code still has to handle such runs.
+func (e *e2e) voted(paper string) {
+	e.t.Helper()
+	code := js[int](e, fmt.Sprintf(`(async () => {
+  const headers = {"X-App-Token": sessionStorage.getItem("token"), "Content-Type": "application/json"};
+  if (%t) headers["X-Profile-Scope"] = (await (await fetch("/api/profiles", {headers})).json()).scope;
+  const post = (path, body) => fetch(path, {method:"POST", headers, body:JSON.stringify(body)});
+  const built = await post("/api/plans", {paper:%q, routes:[{cli:"claude", model:%q, effort:"medium"}], repeats:3});
+  if (!built.ok) return built.status;
+  const draft = await built.json();
+  return (await post("/api/plans/" + draft.runId + "/approve", {displayedDigest: draft.digest})).status;
+})()`, e.s.cfg.Workspace != nil, paper, cli.DefaultProfiles[cli.Claude].Model))
+	if code != 200 {
+		e.t.Fatalf("three-vote run: %d", code)
+	}
 }
 
 // answer responds to every open review item: Same for a near match (first),
@@ -213,7 +222,8 @@ func (e *e2e) plan() int {
 func (e *e2e) answer() map[string]int {
 	e.t.Helper()
 	kinds := map[string]int{}
-	for range 20 {
+	// A missing whole-paper output leaves two items on every page.
+	for range 100 {
 		state := js[string](e, `(() => {
   const items = [...document.querySelectorAll(".queue-item")].filter(b => !b.dataset.resolved);
   // Near matches first, so a same judgment can form the page-2 majority.
@@ -327,7 +337,42 @@ func TestUILoop(t *testing.T) {
 	e.wait("strip gone", `!document.querySelector('[data-testid="pause-strip"]')`)
 	e.settled(planned)
 
-	// 3. Review: the queue holds the three scenario items; the PDF page renders.
+	// The plan offers no page calls, page selection or vote count.
+	e.goTo("#/paper/" + paper + "/plan")
+	e.wait("route table", `!!document.querySelector('input[type=radio][name=route]')`)
+	for _, gone := range []string{"Page calls", "Pages to process", "Repeats per route", "voters"} {
+		if strings.Contains(js[string](e, `document.querySelector("main")?.innerHTML ?? document.body.innerHTML`), gone) {
+			t.Fatalf("plan still shows %q", gone)
+		}
+	}
+
+	// A route change during a delayed build drops the earlier draft (#31).
+	js[bool](e, `(() => {
+  const real = window.fetch;
+  window.fetch = async (input, init) => {
+    const r = await real(input, init);
+    if (String(input).endsWith("/api/plans")) { await new Promise(done => { window.__release = done; }); window.fetch = real; }
+    return r;
+  };
+  [...document.querySelectorAll("input[name=route]")].find(i => !i.disabled).click();
+  return true;
+})()`)
+	e.click("button", "Build plan")
+	e.wait("held build", `!!window.__release`)
+	js[bool](e, `(([...document.querySelectorAll("input[name=route]")].filter(i => !i.disabled && !i.checked)[0]).click(), true)`)
+	js[bool](e, `(window.__release(), true)`)
+	e.wait("build finished", `[...document.querySelectorAll("button")].some(b => b.textContent === "Build plan" && !b.disabled)`)
+	if js[bool](e, `[...document.querySelectorAll("button")].some(b => b.textContent.startsWith("Approve and run"))`) {
+		t.Fatal("a draft of the earlier route can be approved")
+	}
+	if p := e.sched.Snapshot(); p.Planned != planned || p.Done != planned {
+		t.Fatalf("building a plan started a call: %+v", p)
+	}
+
+	// 3. Review: a three-vote run gives the queue its three scenario items.
+	e.voted(paper)
+	e.settled(planned + 3)
+	// The queue holds the three scenario items; the PDF page renders.
 	e.goTo("#/paper/" + paper + "/review")
 	e.wait("review queue", `document.querySelectorAll(".queue-item").length > 0`)
 	e.wait("pdf page", `(() => { const c = document.querySelector(".sheet canvas"); return !!c && c.width > 0; })()`)
@@ -387,7 +432,8 @@ func TestUILoop(t *testing.T) {
 	e.wait("preview", `document.body.innerText.includes("Approve this change set?")`)
 	snap := e.review(paper)
 	var split string
-	for _, pg := range snap.Runs[0].Pages {
+	voted := snap.Runs[1]
+	for _, pg := range voted.Pages {
 		for _, it := range pg.Items {
 			if it.Kind == "no-majority" {
 				split = it.ID
@@ -395,7 +441,7 @@ func TestUILoop(t *testing.T) {
 		}
 	}
 	rv, ev := snap.ResponseVersion, snap.EligibilityVersion
-	if code := e.post("/api/review/responses", ResponseRequest{RequestID: "e2e-late", Paper: paper, Run: snap.Runs[0].RunID, Item: split, Kind: "approve-current", BaseResponseVersion: &rv, BaseEligibilityVersion: &ev}); code != 200 {
+	if code := e.post("/api/review/responses", ResponseRequest{RequestID: "e2e-late", Paper: paper, Run: voted.RunID, Item: split, Kind: "approve-current", BaseResponseVersion: &rv, BaseEligibilityVersion: &ev}); code != 200 {
 		t.Fatalf("late response: %d", code)
 	}
 	e.click("button", "Yes, approve")
@@ -405,47 +451,28 @@ func TestUILoop(t *testing.T) {
 	e.click("button", "Yes, approve")
 	e.wait("approved", `document.body.innerText.includes("Approved and recorded")`)
 
-	// 8. Rerun page 1 as a separate cohort.
+	// 8. The review offers no rerun of selected pages.
 	e.goTo("#/paper/" + paper + "/review")
 	e.wait("review queue", `document.querySelectorAll(".queue-item").length > 0`)
 	js[bool](e, `([...document.querySelectorAll(".queue-item")].find(b => b.textContent.includes("No majority")).click(), true)`)
-	e.click(".review-grid button", "Rerun this page")
-	e.wait("rerun plan", `document.body.innerText.includes("Rerun plan")`)
-	rerun := e.plan()
-	if rerun != 3 {
-		t.Fatalf("rerun of one page planned %d calls", rerun)
-	}
-	e.click("button", "Approve and run")
-	e.settled(planned + rerun)
-	snap = e.review(paper)
-	if len(snap.Runs) != 2 || len(snap.Runs[1].Pages) != 1 || snap.Runs[1].Pages[0].Number != 1 {
-		t.Fatalf("rerun cohort: %d runs", len(snap.Runs))
+	if strings.Contains(e.text(), "Rerun") {
+		t.Fatal("review still offers a rerun")
 	}
 
-	// 9. Cancel after a CLI change records the calls as missing outputs;
-	// the override preview leaves those items for the user.
-	e.goTo("#/paper/" + paper + "/review")
-	e.wait("review queue", `document.querySelectorAll(".queue-item").length > 0`)
-	js[bool](e, `([...document.querySelectorAll(".queue-item")].find(b => b.textContent.includes("No majority")).click(), true)`)
-	e.click(".review-grid button", "Rerun this page")
-	e.wait("rerun plan", `document.body.innerText.includes("Rerun plan")`)
-	e.plan()
+	// 9. Cancel after a CLI change records the call as a missing output, so
+	// there is nothing to approve.
+	e.goTo("#/paper/" + paper + "/plan")
+	cancelled := e.plan()
 	e.marker("fakecli/v1 rev3")
 	e.click("button", "Approve and run")
 	e.wait("pause strip", `!!document.querySelector('[data-testid="pause-strip"]')`)
 	e.click(`[data-testid="pause-strip"] button`, "Cancel these calls")
 	e.wait("strip gone", `!document.querySelector('[data-testid="pause-strip"]')`)
-	e.settled(planned + 2*rerun)
-	latest := e.review(paper).Runs[2].RunID
+	e.settled(planned + 3 + cancelled)
 	e.goTo("#/paper/" + paper + "/confirm")
-	e.wait("confirm for the cancelled run", fmt.Sprintf(`document.body.innerText.includes("for run %s")`, latest[len(latest)-8:]))
-	if js[bool](e, `!!document.querySelector("section.panel label input[type=checkbox]")`) {
-		js[bool](e, `(document.querySelector("section.panel label input[type=checkbox]").click(), true)`)
-	}
-	e.click("button", "Prepare change set")
-	e.wait("preview", `document.body.innerText.includes("Approve this change set?")`)
-	if txt := e.text(); !strings.Contains(txt, "no usable candidate") || strings.Contains(txt, "Override: query 1") {
-		t.Fatalf("cancelled cohort under override: %s", txt)
+	e.wait("no result to confirm", `document.body.innerText.includes("This run has no usable Markdown result")`)
+	if js[bool](e, `[...document.querySelectorAll("button")].some(b => b.textContent.startsWith("Prepare change set"))`) {
+		t.Fatal("a cancelled run can be approved")
 	}
 
 	// 10. No CSP violation or uncaught exception during the flow.

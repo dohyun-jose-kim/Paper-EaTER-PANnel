@@ -67,14 +67,14 @@ func InstalledRoutes(fake string) (map[cli.Name]scheduler.Route, error) {
 			pinned = fp.SHA256
 		}
 		routes[name] = scheduler.Route{PinnedSHA256: pinned, Executable: path, Validate: result.Validate, Verify: func(ctx context.Context, c scheduler.Call) error {
-			// Recheck the version-specific launch profile at claim time. The scheduler
-			// independently checks account continuity and the executable hash.
-			want := cli.SupportedVersions[name]
-			if fake != "" {
-				want = "fakecli/v1"
+			// Confirmed 2026-12-20: installed CLIs have no version restriction. The
+			// scheduler independently checks account continuity and the executable
+			// hash. A fake route must still identify itself as the project fake.
+			if c.Profile.CLI != name {
+				return errors.New("route belongs to another CLI")
 			}
-			if c.Profile.CLI != name || !slices.Contains(strings.Fields(c.Account.Version), want) {
-				return errors.New("unsupported route version")
+			if fake != "" && !slices.Contains(strings.Fields(c.Account.Version), "fakecli/v1") {
+				return errors.New("expected the fake CLI")
 			}
 			return nil
 		}}

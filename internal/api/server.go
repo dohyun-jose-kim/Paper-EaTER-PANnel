@@ -58,6 +58,7 @@ type Config struct {
 // Server is a running loopback server.
 type Server struct {
 	profile       profileState
+	omitted       omissionCache
 	metadataMu    sync.RWMutex
 	noticeMu      sync.Mutex
 	noticeVersion int64

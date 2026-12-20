@@ -34,6 +34,9 @@ type Loop struct {
 	Scheduler *scheduler.Scheduler
 	Routes    map[cli.Name]scheduler.Route
 	TempDir   string
+	// Voters lists the allowed calls per run. Empty means one call: the 3 and 5
+	// vote configurations are suspended (Confirmed 2026-12-20).
+	Voters []int
 }
 type commandError struct {
 	code int
@@ -59,7 +62,6 @@ func (s *Server) loopRoutes(m *http.ServeMux) {
 		"POST /api/plans/{runId}/approve": s.approve,
 		"GET /api/review":                 s.loopReview,
 		"POST /api/review/responses":      s.respond,
-		"POST /api/review/rerun":          s.rerun,
 		"POST /api/changeset/preview":     s.preview,
 		"POST /api/changeset/confirm":     s.confirm,
 		"GET /api/pauses":                 s.listPauses,
@@ -354,6 +356,10 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 		if e != nil {
 			return d, e
 		}
+		// Approved runs follow the order of their approvals, as in the review snapshot.
+		if a, e := root.Stat(filepath.Join(filepath.Dir(path), "approval.json")); e == nil {
+			info = a
+		}
 		list = append(list, dated{stateOf(dir.Name(), paperfs.Digest(b), results), info.ModTime()})
 	}
 	sort.SliceStable(list, func(i, j int) bool { return list[i].t.Before(list[j].t) })
@@ -362,6 +368,11 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 	}
 	if len(d.Runs) > 0 {
 		d.LatestRun = &d.Runs[len(d.Runs)-1]
+		for _, run := range snap.Runs {
+			if run.RunID == d.LatestRun.RunID && len(run.Documents) > 0 {
+				d.DocumentStatus = string(run.Documents[0].Status)
+			}
+		}
 	}
 	return d, nil
 }
@@ -402,15 +413,11 @@ func (s *Server) listRoutes(_ http.ResponseWriter, _ *http.Request) (any, error)
 	return out, nil
 }
 
-func validateProfiles(kinds map[string]MethodChoice) error {
-	for _, method := range kinds {
-		for _, route := range method.Routes {
-			if err := route.Profile.Validate(); err != nil {
-				return invalid(err.Error())
-			}
-		}
+func (s *Server) voters() []int {
+	if len(s.cfg.Loop.Voters) == 0 {
+		return []int{1}
 	}
-	return nil
+	return s.cfg.Loop.Voters
 }
 
 func (s *Server) createPlan(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -418,12 +425,20 @@ func (s *Server) createPlan(_ http.ResponseWriter, r *http.Request) (any, error)
 	if e := decode(r, &in); e != nil {
 		return nil, e
 	}
-	if e := validateProfiles(in.Kinds); e != nil {
-		return nil, e
+	for _, route := range in.Routes {
+		if e := route.Profile.Validate(); e != nil {
+			return nil, invalid(e.Error())
+		}
 	}
-	return s.build(r.Context(), in, "", nil)
+	if in.Repeats == 0 {
+		in.Repeats = 1
+	}
+	if in.Repeats < 0 || in.Repeats > 5 || len(in.Routes) > 5 || !slices.Contains(s.voters(), len(in.Routes)*in.Repeats) {
+		return nil, invalid("choose one route and one run")
+	}
+	return s.build(r.Context(), in)
 }
-func (s *Server) build(ctx context.Context, in PlanRequest, origin string, items []string) (any, error) {
+func (s *Server) build(ctx context.Context, in PlanRequest) (any, error) {
 	if _, e := s.paper(in.Paper); e != nil {
 		return nil, e
 	}
@@ -431,55 +446,28 @@ func (s *Server) build(ctx context.Context, in PlanRequest, origin string, items
 	if e != nil {
 		return nil, e
 	}
-	cfg := plan.Config{ExpectedPaper: entry.Source, RunID: in.Paper + "-" + randHex(16), Pages: in.Pages, OriginRun: origin, OriginItems: items}
+	cfg := plan.Config{ExpectedPaper: entry.Source, RunID: in.Paper + "-" + randHex(16), Repeats: in.Repeats}
 	if s.cfg.Workspace != nil {
 		cfg.PrivateRoot, cfg.EntryDirectory, cfg.LibraryEntry, cfg.OwnerProfile = base, entry.Directory(), entry.ID, entry.Profile
 	}
-	if len(in.Kinds) == 0 {
-		return nil, invalid("choose a method")
-	}
-	for kind, m := range in.Kinds {
-		if kind != "page" && kind != "whole-paper" {
-			return nil, invalid("unknown method")
+	for _, choice := range in.Routes {
+		route, ok := s.cfg.Loop.Routes[choice.CLI]
+		if !ok {
+			return nil, invalid("route unavailable")
 		}
-		if len(m.Routes) == 0 && m.Repeats == 0 {
-			continue
-		}
-		if m.Repeats < 1 || m.Repeats > 5 || len(m.Routes) > 5 || !slices.Contains([]int{1, 3, 5}, len(m.Routes)*m.Repeats) {
-			return nil, invalid("choose 1, 3 or 5 voters per selected method")
-		}
-		var routes []plan.Route
-		for _, choice := range m.Routes {
-			route, ok := s.cfg.Loop.Routes[choice.CLI]
-			if !ok {
-				return nil, invalid("route unavailable")
-			}
-			account, e := cli.Take(ctx, func(ctx context.Context, _ string, args ...string) ([]byte, error) {
-				if route.PinnedSHA256 != "" {
-					fp, e := paperfs.FingerprintFile(route.Executable)
-					if e != nil || fp.SHA256 != route.PinnedSHA256 {
-						return nil, errors.New("fake executable changed")
-					}
+		account, e := cli.Take(ctx, func(ctx context.Context, _ string, args ...string) ([]byte, error) {
+			if route.PinnedSHA256 != "" {
+				fp, e := paperfs.FingerprintFile(route.Executable)
+				if e != nil || fp.SHA256 != route.PinnedSHA256 {
+					return nil, errors.New("fake executable changed")
 				}
-				return cli.ExecRunner(ctx, route.Executable, args...)
-			}, cfg.RunID, choice.CLI)
-			if e != nil {
-				return nil, invalid("account probe failed")
 			}
-			routes = append(routes, plan.Route{Profile: choice.Profile, Executable: route.Executable, Account: account})
+			return cli.ExecRunner(ctx, route.Executable, args...)
+		}, cfg.RunID, choice.CLI)
+		if e != nil {
+			return nil, invalid("account probe failed")
 		}
-		if kind == "page" {
-			cfg.PageRoutes, cfg.PageRepeats = routes, m.Repeats
-		} else {
-			cfg.WholeRoutes, cfg.WholeRepeats = routes, m.Repeats
-		}
-		cfg.Method = kind
-	}
-	if cfg.Method == "" {
-		return nil, invalid("choose a method")
-	}
-	if len(cfg.PageRoutes) > 0 && len(cfg.WholeRoutes) > 0 {
-		cfg.Method = "both"
+		cfg.Routes = append(cfg.Routes, plan.Route{Profile: choice.Profile, Executable: route.Executable, Account: account})
 	}
 	b, e := s.workspaceBenchmarks(ctx)
 	if e != nil {
@@ -488,7 +476,7 @@ func (s *Server) build(ctx context.Context, in PlanRequest, origin string, items
 	d, e := plan.Build(ctx, s.cfg.Root, filepath.Join(s.cfg.Root, entry.Source, "source.pdf"), cfg)
 	if e != nil {
 		log.Printf("plan build for %s: %v", in.Paper, e)
-		return nil, invalid("could not freeze selected scope and routes")
+		return nil, invalid("could not freeze the paper and route")
 	}
 	out := DraftResponse{RunID: cfg.RunID, Digest: d.Digest, CallCount: len(d.Plan.Calls), Benchmark: []PlanBenchmark{}}
 	indices := map[RouteCount]int{}
@@ -564,6 +552,7 @@ func (s *Server) approve(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if e = s.cfg.Loop.Scheduler.Enqueue(r.Context(), path, a); e != nil {
 		return nil, e
 	}
+	s.refreshWaiting(p) // the new run replaces an open Markdown result
 	s.notify("plan", p, id)
 	s.notify("run", p, id)
 	s.notify("review", p, id)
@@ -577,7 +566,16 @@ func (s *Server) loopReview(_ http.ResponseWriter, r *http.Request) (any, error)
 	}
 	unlock := s.cfg.Loop.Scheduler.LockPaper(p)
 	defer unlock()
-	return s.snapshot(r.Context(), p)
+	out, err := s.snapshot(r.Context(), p)
+	if err != nil {
+		return nil, err
+	}
+	entry, _, err := s.location(p)
+	if err != nil {
+		return nil, err
+	}
+	s.warnOmissions(entry.Source, out.Runs)
+	return out, nil
 }
 
 func (s *Server) listPauses(_ http.ResponseWriter, r *http.Request) (any, error) {

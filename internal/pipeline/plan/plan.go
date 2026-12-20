@@ -7,13 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/importer"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/protocol"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/transcript"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
@@ -22,6 +21,9 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
 )
 
+// wholePaper is the only call kind of a new plan. Earlier runs may hold page calls.
+const wholePaper = "whole-paper"
+
 // Route carries the operator's selected profile and account evidence for RunID.
 type Route struct {
 	Profile    cli.Profile
@@ -29,18 +31,15 @@ type Route struct {
 	Account    cli.Snapshot
 }
 
-// Method and the repeats for each selected kind must be explicit.
+// Every call covers the whole paper (Confirmed 2026-12-20). Routes and repeats
+// must be explicit; the API limits them while 3 and 5 votes are suspended.
 type Config struct {
 	PrivateRoot, EntryDirectory, LibraryEntry, OwnerProfile string
 	ExpectedPaper                                           string
-	Pages                                                   []int
-	OriginRun                                               string
-	OriginItems                                             []string
-	Method                                                  string
 	RunID                                                   string
-	DPI                                                     int
-	PageRoutes, WholeRoutes                                 []Route
-	PageRepeats, WholeRepeats                               int
+	DPI                                                     int // JSON calls only; the protocol prompt fixes the DPI of a Markdown call
+	Routes                                                  []Route
+	Repeats                                                 int
 }
 type Draft struct {
 	Path, Digest string
@@ -55,14 +54,12 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 	if filepath.Base(cfg.RunID) != cfg.RunID || !filepath.IsLocal(cfg.RunID) || cfg.RunID == "." {
 		return draft, fmt.Errorf("invalid run ID")
 	}
-	if err := cfg.validateMethod(); err != nil {
+	if err := cfg.validateCounts(); err != nil {
 		return draft, err
 	}
-	for _, routes := range [][]Route{cfg.PageRoutes, cfg.WholeRoutes} {
-		for _, route := range routes {
-			if err := route.Profile.Validate(); err != nil {
-				return draft, err
-			}
+	for _, route := range cfg.Routes {
+		if err := route.Profile.Validate(); err != nil {
+			return draft, err
 		}
 	}
 	p, err := importer.Import(ctx, root, source)
@@ -77,17 +74,7 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 		return draft, err
 	}
 	dir := filepath.Join(root, p.Digest)
-	selected := map[int]bool{}
-	for _, n := range cfg.Pages {
-		if n < 1 || n > len(p.Pages) || selected[n] {
-			return draft, fmt.Errorf("invalid or duplicate page")
-		}
-		selected[n] = true
-	}
-	if cfg.Pages != nil && len(selected) == 0 {
-		return draft, fmt.Errorf("empty page scope")
-	}
-	plan := scheduler.Plan{OwnerProfile: cfg.OwnerProfile, LibraryEntry: cfg.LibraryEntry, OriginRun: cfg.OriginRun, OriginItems: cfg.OriginItems, Method: cfg.Method, RunID: cfg.RunID, PaperDigest: p.Digest, PageCount: len(p.Pages)}
+	plan := scheduler.Plan{OwnerProfile: cfg.OwnerProfile, LibraryEntry: cfg.LibraryEntry, Method: wholePaper, RunID: cfg.RunID, PaperDigest: p.Digest, PageCount: len(p.Pages)}
 	workRoot, entryDir := root, p.Digest
 	if cfg.PrivateRoot != "" {
 		workRoot, entryDir = cfg.PrivateRoot, cfg.EntryDirectory
@@ -100,12 +87,18 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 		return draft, err
 	}
 	defer os.RemoveAll(stage)
-	var refs []scheduler.PageInput
+	// One call answers in the protocol's Markdown. The suspended 3 and 5 votes
+	// keep the JSON contract, because the vote code compares JSON candidates.
+	markdown := len(cfg.Routes)*cfg.Repeats == 1
+	attach := markdown && cfg.Routes[0].Profile.CLI == cli.Codex
+	if markdown {
+		cfg.DPI = protocol.DPI
+	}
+	var task scheduler.Call // the fields that all calls share
+	inputs := map[string][]byte{}
+	var pages []string
 	var all strings.Builder
 	for _, page := range p.Pages {
-		if len(selected) > 0 && !selected[page.Number] {
-			continue
-		}
 		ev, err := evidence.Prepare(ctx, dir, page, version, cfg.DPI)
 		if err != nil {
 			return draft, err
@@ -122,45 +115,41 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 			files[name] = b
 		}
 		ref := scheduler.PageInput{EvidenceDir: ev.Directory, Page: page.Number, ImageDigest: ev.ImageDigest, TextDigest: ev.TextDigest}
-		refs = append(refs, ref)
-		fmt.Fprintf(&all, "\n=== page %d ===\n%s", page.Number, files["page.txt"])
-		err = addCalls(stage, run, &plan, cfg.PageRoutes, cfg.PageRepeats, "page", strconv.Itoa(page.Number), files, []scheduler.PageInput{ref})
-		if err != nil {
-			return draft, err
-		}
-	}
-	if len(cfg.WholeRoutes) > 0 {
-		pdf, err := os.ReadFile(filepath.Join(dir, "source.pdf"))
-		if err != nil {
-			return draft, err
-		}
-		if paperfs.Digest(pdf) != p.Digest {
-			return draft, fmt.Errorf("source changed")
-		}
-		// LLM-Proposed: materialize only the selected PDF pages and retain their original numbering.
-		if len(refs) < len(p.Pages) {
-			var parts []string
-			for _, ref := range refs {
-				n := strconv.Itoa(ref.Page)
-				pattern := filepath.Join(stage, "source-%d.pdf")
-				if err := exec.CommandContext(ctx, "pdfseparate", "-f", n, "-l", n, filepath.Join(dir, "source.pdf"), pattern).Run(); err != nil {
-					return draft, err
-				}
-				parts = append(parts, filepath.Join(stage, "source-"+n+".pdf"))
-			}
-			joined := filepath.Join(stage, "subset.pdf")
-			if err := exec.CommandContext(ctx, "pdfunite", append(parts, joined)...).Run(); err != nil {
-				return draft, err
-			}
-			pdf, err = os.ReadFile(joined)
+		task.Evidence = append(task.Evidence, ref)
+		if attach {
+			name := fmt.Sprintf("page-%03d.png", page.Number)
+			inputs[name] = files["page.png"]
+			task.Images = append(task.Images, name)
+			// The runner's text layer is plain pdftotext output, not page.txt.
+			text, err := poppler.PlainText(ctx, filepath.Join(dir, "source.pdf"), page.Number)
 			if err != nil {
 				return draft, err
 			}
+			pages = append(pages, text)
 		}
-		err = addCalls(stage, run, &plan, cfg.WholeRoutes, cfg.WholeRepeats, "whole-paper", p.Digest, map[string][]byte{"paper.pdf": pdf, "paper.txt": []byte(all.String())}, refs)
-		if err != nil {
-			return draft, err
+		fmt.Fprintf(&all, "\n=== page %d ===\n%s", page.Number, files["page.txt"])
+	}
+	pdf, err := os.ReadFile(filepath.Join(dir, "source.pdf"))
+	if err != nil {
+		return draft, err
+	}
+	if paperfs.Digest(pdf) != p.Digest {
+		return draft, fmt.Errorf("source changed")
+	}
+	if markdown {
+		task.Prompt = protocol.Prompt(cfg.Routes[0].Profile.CLI, pages)
+		task.PromptVersion, task.SchemaVersion = protocol.PromptVersion, scheduler.MarkdownSchema
+		if !attach {
+			inputs[protocol.PDFName] = pdf
 		}
+	} else {
+		task.Prompt, task.Schema = transcript.WholePrompt, json.RawMessage(transcript.WholeSchema)
+		task.SchemaVersion = "ev02-page-transcriptions/v2"
+		task.PromptVersion = task.SchemaVersion
+		inputs["paper.pdf"], inputs["paper.txt"] = pdf, []byte(all.String())
+	}
+	if err := addCalls(stage, run, &plan, cfg, task, inputs); err != nil {
+		return draft, err
 	}
 	b, err := json.Marshal(plan)
 	if err != nil {
@@ -182,23 +171,14 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 	}
 	return Draft{path, paperfs.Digest(b), plan}, paperfs.SyncDir(filepath.Dir(target))
 }
-func (cfg Config) validateMethod() error {
-	if cfg.Method != "both" && cfg.Method != "page" && cfg.Method != "whole-paper" {
-		return fmt.Errorf("select page, whole-paper or both")
-	}
-	check := func(kind string, routes []Route, repeats int) bool {
-		if cfg.Method != kind && cfg.Method != "both" {
-			return len(routes) == 0 && repeats == 0
-		}
-		return len(routes) > 0 && len(routes) <= 5 && repeats >= 1 && repeats <= 5 && vote.ValidCount(len(routes)*repeats)
-	}
-	if !check("page", cfg.PageRoutes, cfg.PageRepeats) || !check("whole-paper", cfg.WholeRoutes, cfg.WholeRepeats) {
-		return fmt.Errorf("select 1, 3 or 5 calls for each chosen method")
+func (cfg Config) validateCounts() error {
+	if len(cfg.Routes) == 0 || len(cfg.Routes) > 5 || cfg.Repeats < 1 || cfg.Repeats > 5 || !vote.ValidCount(len(cfg.Routes)*cfg.Repeats) {
+		return fmt.Errorf("select 1, 3 or 5 whole-paper calls")
 	}
 	return nil
 }
-func addCalls(root, run string, p *scheduler.Plan, routes []Route, repeats int, kind, ref string, files map[string][]byte, evidence []scheduler.PageInput) error {
-	for _, r := range routes {
+func addCalls(root, run string, p *scheduler.Plan, cfg Config, task scheduler.Call, files map[string][]byte) error {
+	for _, r := range cfg.Routes {
 		if r.Profile.Effort == "" {
 			r.Profile.Effort = cli.DefaultProfiles[r.Profile.CLI].Effort
 		}
@@ -214,23 +194,12 @@ func addCalls(root, run string, p *scheduler.Plan, routes []Route, repeats int, 
 		if err != nil {
 			return err
 		}
-		for range repeats {
+		for range cfg.Repeats {
 			id := fmt.Sprintf("%s-%06d", p.RunID, len(p.Calls)+1)
-			c := scheduler.Call{ID: id, Dir: filepath.Join(run, "calls", id, "work"), TaskKind: kind, TaskRef: ref, Profile: r.Profile, Account: r.Account, Executable: path, ExecutableSHA256: fp.SHA256, Inputs: map[string]string{}, Evidence: evidence}
-			if kind == "page" {
-				c.Prompt = transcript.PagePrompt(r.Profile.CLI, string(files["page.txt"]))
-				c.Schema = json.RawMessage(transcript.PageSchema)
-				c.Images = []string{"page.png"}
-				c.SchemaVersion = "ev02-page/v1"
-			} else {
-				c.Prompt = transcript.WholePrompt
-				if len(evidence) < p.PageCount {
-					c.Prompt += " Use the original page numbers in paper.txt for the corresponding PDF pages, in order."
-				}
-				c.Schema = json.RawMessage(transcript.WholeSchema)
-				c.SchemaVersion = "ev02-page-transcriptions/v2"
-			}
-			c.PromptVersion = c.SchemaVersion
+			c := task
+			c.ID, c.Dir, c.TaskKind, c.TaskRef = id, filepath.Join(run, "calls", id, "work"), wholePaper, p.PaperDigest
+			c.Profile, c.Account, c.Executable, c.ExecutableSHA256 = r.Profile, r.Account, path, fp.SHA256
+			c.Inputs = map[string]string{}
 			for name, b := range files {
 				if err := paperfs.WriteImmutable(filepath.Join(root, c.Dir, name), b); err != nil {
 					return err

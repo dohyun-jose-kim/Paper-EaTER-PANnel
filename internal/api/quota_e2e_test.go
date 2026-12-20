@@ -12,12 +12,12 @@ import (
 
 func TestFakeQuotaAndRecovery(t *testing.T) {
 	e := newProfileE2E(t, true)
-	profileDraft(t, e)
+	id := profileDraft(t, e)
 	marker := filepath.Join(e.bin, "fakecli.quota")
 	if err := os.WriteFile(marker, []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	e.click("button", "Approve and run")
+	e.voted(id)
 	store := e.s.cfg.Workspace
 	profiles, err := store.Profiles(t.Context())
 	if err != nil {
