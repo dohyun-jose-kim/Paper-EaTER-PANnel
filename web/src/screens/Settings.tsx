@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getJSON, postJSON } from "../api/client";
-import { useResource } from "../lib/hooks";
+import { shortCall, useResource } from "../lib/hooks";
 import type { Selection } from "./Profiles";
 import { AppSettings } from "./AppSettings";
 
@@ -133,7 +133,7 @@ export function Settings({ selection }: { selection: Selection }) {
                     <p>Provider quota hold on this machine CLI.</p>
                     {u.pending.map((id) => (
                       <button key={id} disabled={busy} onClick={() => void attempt(u, id)}>
-                        Authorize one recovery attempt · {id.slice(-10)}
+                        Authorize one recovery attempt · call {shortCall(id)}
                       </button>
                     ))}
                   </>

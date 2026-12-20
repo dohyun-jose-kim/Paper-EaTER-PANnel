@@ -67,7 +67,12 @@ func (s *Store) Metadata(ctx context.Context, paper, profile string) (Metadata, 
 	return m, tx.Commit()
 }
 func (s *Store) Catalog(ctx context.Context, profile string) ([]Candidate, error) {
-	rows, err := s.DB.Reader().QueryContext(ctx, "SELECT id,source FROM catalog ORDER BY id")
+	tx, err := s.DB.Reader().BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.QueryContext(ctx, "SELECT id,source FROM catalog ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -84,12 +89,12 @@ func (s *Store) Catalog(ctx context.Context, profile string) ([]Candidate, error
 		return nil, err
 	}
 	for i := range out {
-		out[i].Metadata, err = s.Metadata(ctx, out[i].ID, profile)
+		out[i].Metadata, err = metadata(ctx, tx, out[i].ID, profile)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return out, nil
+	return out, tx.Commit()
 }
 
 type Correction struct {

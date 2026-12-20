@@ -62,7 +62,11 @@ func Review(ctx context.Context, s *scheduler.Scheduler, paper string) (Snapshot
 	if err != nil {
 		return Snapshot{}, err
 	}
+	return ReviewResults(paper, runs)
+}
 
+// ReviewResults projects results that the caller has already read.
+func ReviewResults(paper string, runs []scheduler.RunResults) (Snapshot, error) {
 	snap := Snapshot{Paper: paper, Runs: []Run{}}
 	for _, r := range runs {
 		run, err := ProjectRun(r)

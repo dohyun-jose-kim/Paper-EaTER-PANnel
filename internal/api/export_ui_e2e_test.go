@@ -44,6 +44,10 @@ func TestUINameAndExport(t *testing.T) {
 	if b, err := os.ReadFile(files[0]); err != nil || !strings.Contains(string(b), "## 08. References") {
 		t.Fatalf("exported Markdown: %v", err)
 	}
+	// The approval records the DOI, so a later PDF of this paper gets a hint.
+	if got, err := e.s.cfg.Workspace.Similar(t.Context(), "", "", "", "10.0000/example.0001", ""); err != nil || len(got) != 1 || got[0].Reason != "doi" {
+		t.Fatalf("similar papers %v: %v", got, err)
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.problems) > 0 {

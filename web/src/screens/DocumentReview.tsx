@@ -5,7 +5,7 @@ import type { DocumentView, ReviewModel } from "../api/review";
 import type { Box, PaperDetail } from "../api/types";
 import { Markdown } from "../components/Markdown";
 import { PdfPage } from "../components/PdfPage";
-import { href, type Resource } from "../lib/hooks";
+import { href, shortRun, type Resource } from "../lib/hooks";
 import { ReviewLoadError } from "./Review";
 
 // The view chosen for the open paper. It outlives a visit to another tab.
@@ -43,7 +43,7 @@ export function DocumentReview({ paper, review, documents }: Props) {
             <select value={doc.callId} onChange={(e) => setCallId(e.target.value)}>
               {[...documents].reverse().map((d) => (
                 <option key={d.callId} value={d.callId}>
-                  Run {d.runId.slice(-8)} · {statusText[d.status] ?? d.status}
+                  Run {shortRun(d.runId)} · {statusText[d.status] ?? d.status}
                   {d === newest ? " · newest" : ""}
                 </option>
               ))}
@@ -51,7 +51,7 @@ export function DocumentReview({ paper, review, documents }: Props) {
           </label>
         ) : (
           <p className="meta">
-            Run <span className="mono">{doc.runId.slice(-8)}</span>
+            Run <span className="mono">{shortRun(doc.runId)}</span>
           </p>
         )}
         {doc.status === "usable" && <Approval paper={paper} approved={doc.approved} newest={doc === newest} />}

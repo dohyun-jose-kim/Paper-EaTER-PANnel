@@ -212,9 +212,12 @@ type PreviewContent struct {
 	Name         *NameProposal       `json:"name,omitempty"`
 	Warnings     []string            `json:"warnings"`
 }
+
+// PreviewResponse adds hints that are not part of the approved content.
 type PreviewResponse struct {
 	PreviewRef
 	PreviewContent
+	Similar []workspace.Similar `json:"similar,omitempty"`
 }
 type ConfirmRequest struct {
 	PreviewRef

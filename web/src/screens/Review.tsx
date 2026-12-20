@@ -8,7 +8,7 @@ import * as ep from "../api/endpoints";
 import { kindLabel, responseLabel, type CandidateView, type ItemView, type ReviewModel } from "../api/review";
 import type { Judgment, PaperDetail, ResponseKind } from "../api/types";
 import { PdfPage } from "../components/PdfPage";
-import type { Resource } from "../lib/hooks";
+import { shortCall, shortRun, type Resource } from "../lib/hooks";
 import { DocumentReview } from "./DocumentReview";
 
 /** ReviewLoadError reports a failed review load and lets the user retry it. */
@@ -167,7 +167,7 @@ function VoteReview({ paper, review }: Props) {
           <div className="section-head">
             <h2>Source page</h2>
             <small>
-              Page <span className="mono">{item.page}</span> · {item.callKind} cohort · run <span className="mono">{item.runId.slice(0, 8)}</span>
+              Page <span className="mono">{item.page}</span> · {item.callKind} cohort · run <span className="mono">{shortRun(item.runId)}</span>
             </small>
           </div>
           <PdfPage path={`${paper.digest}/source.pdf`} page={item.page} boxes={boxes} />
@@ -239,7 +239,7 @@ function ItemPanel(props: { item: ItemView; blocked: boolean; saving: boolean; o
       {item.kind === "coverage" && (
         <>
           <p>
-            Call <span className="mono">{item.callId?.slice(0, 12)}</span> returned no usable output for this page.
+            Call <span className="mono">{item.callId && shortCall(item.callId)}</span> returned no usable output for this page.
           </p>
           <div className="actions">
             <button type="button" disabled={blocked} onClick={() => onRespond("acknowledge-absence")}>

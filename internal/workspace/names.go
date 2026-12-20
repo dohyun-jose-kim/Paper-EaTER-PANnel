@@ -111,9 +111,7 @@ func (s *Store) LatestNames(ctx context.Context) (map[string]string, error) {
 	rows, err := s.DB.Reader().QueryContext(ctx, `
 SELECT p.entry, p.display_name
 FROM paper_names p
-JOIN library_entries e ON e.id = p.entry
-WHERE e.linked = 1
-  AND p.seq = (SELECT MAX(seq) FROM paper_names WHERE entry = p.entry)`)
+WHERE p.seq = (SELECT MAX(seq) FROM paper_names WHERE entry = p.entry)`)
 	if err != nil {
 		return nil, err
 	}

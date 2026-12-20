@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/naming"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/importer"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
@@ -22,6 +23,8 @@ type inputRow struct {
 	Digest  string `json:"digest"`
 	Title   string `json:"title"`
 	Journal string `json:"journal"`
+	// Similar lists catalog papers that can be the same paper.
+	Similar []workspace.Similar `json:"similar,omitempty"`
 }
 type importBatch struct {
 	ID         string     `json:"id"`
@@ -64,6 +67,16 @@ func readBibliography(ctx context.Context, pdf string) (string, string) {
 		}
 	}
 	return title, journal
+}
+
+// readFirstDOI returns the first DOI on page 1, or "". It can be the DOI of
+// another paper, so use it only for a hint.
+func readFirstDOI(ctx context.Context, pdf string) string {
+	out, err := exec.CommandContext(ctx, "pdftotext", "-f", "1", "-l", "1", "-enc", "UTF-8", pdf, "-").Output()
+	if err != nil {
+		return ""
+	}
+	return naming.FindDOI(string(out))
 }
 func (s *Server) openBatch(_ http.ResponseWriter, r *http.Request) (any, error) {
 	s.profile.batchMu.Lock()
@@ -114,7 +127,15 @@ func (s *Server) openBatch(_ http.ResponseWriter, r *http.Request) (any, error) 
 		}
 		title, journal := readBibliography(r.Context(), path)
 		b.files[id] = workspace.Source{Digest: rec.Digest, Filename: name, Pages: len(rec.Pages), Title: title, Journal: journal}
-		b.Rows = append(b.Rows, inputRow{id, name, rec.Digest, title, journal})
+		known := title
+		if known == "" {
+			known = strings.TrimSuffix(name, filepath.Ext(name))
+		}
+		similar, err := s.cfg.Workspace.Similar(r.Context(), b.owner, "", rec.Digest, readFirstDOI(r.Context(), path), known)
+		if err != nil {
+			return nil, err
+		}
+		b.Rows = append(b.Rows, inputRow{id, name, rec.Digest, title, journal, similar})
 	}
 	if len(b.Rows) == 0 {
 		return nil, invalid("select at least one PDF")

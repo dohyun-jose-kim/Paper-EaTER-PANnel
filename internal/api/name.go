@@ -94,9 +94,6 @@ func (s *Server) proposeName(ctx context.Context, entry workspace.Entry, markdow
 		originalTitle = short.OriginalTitle
 	}
 	stem, changes := naming.Build(fields)
-	if changes == nil {
-		changes = []naming.Change{}
-	}
 	latestNames, err := s.cfg.Workspace.LatestNames(ctx)
 	if err != nil {
 		return NameProposal{}, err
@@ -107,9 +104,19 @@ func (s *Server) proposeName(ctx context.Context, entry workspace.Entry, markdow
 			taken[naming.Key(name)] = true
 		}
 	}
-	displayName, availErr := naming.Available(stem, func(cand string) bool {
-		return taken[naming.Key(cand)]
-	})
+	isTaken := func(cand string) bool { return taken[naming.Key(cand)] }
+	// A name that another paper has needs room for -v<n>.
+	if shortenErr == nil && isTaken(stem) {
+		again, err := naming.ShortenVersioned(fields, exportsDir)
+		if err == nil && again.Changed {
+			fields, originalTitle = again.Fields, again.OriginalTitle
+			stem, changes = naming.Build(fields)
+		}
+	}
+	if changes == nil {
+		changes = []naming.Change{}
+	}
+	displayName, availErr := naming.Available(stem, isTaken)
 	if availErr != nil {
 		displayName = stem
 	}

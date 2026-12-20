@@ -57,7 +57,7 @@ export function Library() {
               <tr key={p.digest}>
                 <td>
                   <span className="mono meta">
-                    {shortId(p.digest)} · {p.filename}
+                    PDF {shortId(p.sourceDigest || p.digest)} · {p.filename}
                   </span>
                   <a className="title-link" href={href({ screen: "paper", id: p.digest, tab: st.key === "review" || st.key === "reviewed" ? "review" : "plan" })}>
                     {p.title || p.filename}

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, getJSON, newRequestId, parse, postJSON } from "../api/client";
 import { useEvents } from "../api/events";
-import { go, setBatchReviewOpen, useResource } from "../lib/hooks";
+import { go, setBatchReviewOpen, shortId, useResource } from "../lib/hooks";
 
-import type { Bibliography } from "../api/types";
+import type { Bibliography, Similar } from "../api/types";
 
 type Candidate = Bibliography & { id: string; source: string };
-type Row = { id: string; name: string; digest: string; title: string; journal: string };
+type Row = { id: string; name: string; digest: string; title: string; journal: string; similar?: Similar[] };
 type Batch = { id: string; rows: Row[] };
 type Decision = { row: string; action: string; target: string; role: string; rejected?: string[] };
 const blank = (row: string): Decision => ({ row, action: "", target: "", role: "" });
 const catalog = () => getJSON<Candidate[]>("/api/catalog");
-const label = (p: Candidate) => [p.title.value, p.journal.value || "Unknown journal", p.id.slice(0, 8)].join(" · ");
+const label = (p: Candidate) => [p.title.value, p.journal.value || "Unknown journal", "PDF " + shortId(p.source)].join(" · ");
 export function Catalog() {
   const options = useResource(catalog, [], ["paper"]);
   const [query, search] = useState("");
@@ -64,6 +64,23 @@ export function Catalog() {
       )}
       {(error || options.error) && <p role="alert">{error || options.error?.message}</p>}
     </details>
+  );
+}
+
+/** SimilarPapers names papers that can be the same paper. It only informs. */
+export function SimilarPapers({ papers }: { papers?: Similar[] }) {
+  if (!papers?.length) return null;
+  return (
+    <div className="notice attention">
+      <p>This can be a paper that is already in the catalog. A preprint and its published version stay separate papers.</p>
+      <ul>
+        {papers.map((p) => (
+          <li key={p.id}>
+            Same {p.reason === "doi" ? "DOI" : "title"} · {label(p)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -257,6 +274,7 @@ export function BatchImport() {
                   .map((p) => (
                     <p key={p.id}>Matching original · {label(p)}</p>
                   ))}
+                <SimilarPapers papers={r.similar} />
                 {!!options.data?.length && (
                   <details>
                     <summary>Compare catalog candidates</summary>
@@ -289,6 +307,10 @@ export function BatchImport() {
                 </label>
                 {d.action === "link" && (
                   <>
+                    <p className="meta">
+                      Linked files share one title and journal. Use a link for a supplement or another copy of the same version. Register a
+                      preprint and its published version as separate papers.
+                    </p>
                     <label>
                       Paper{" "}
                       <select

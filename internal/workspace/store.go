@@ -52,6 +52,9 @@ CREATE TABLE IF NOT EXISTS catalog(id TEXT PRIMARY KEY,source TEXT NOT NULL REFE
 CREATE TABLE IF NOT EXISTS library_entries(id TEXT PRIMARY KEY,profile TEXT NOT NULL REFERENCES user_profiles(id),paper TEXT NOT NULL REFERENCES catalog(id),source TEXT NOT NULL REFERENCES sources(digest),role TEXT NOT NULL,linked INTEGER NOT NULL DEFAULT 1,legacy INTEGER NOT NULL DEFAULT 0,UNIQUE(profile,paper,source));
 CREATE INDEX IF NOT EXISTS library_owner ON library_entries(profile,linked);
 CREATE TABLE IF NOT EXISTS bibliography(seq INTEGER PRIMARY KEY,revision TEXT NOT NULL UNIQUE,paper TEXT NOT NULL REFERENCES catalog(id),field TEXT NOT NULL,scope TEXT NOT NULL,value TEXT NOT NULL,origin TEXT NOT NULL DEFAULT 'User correction');
+CREATE INDEX IF NOT EXISTS bibliography_field ON bibliography(paper,field,seq);
+CREATE TABLE IF NOT EXISTS source_dois(source TEXT PRIMARY KEY REFERENCES sources(digest),doi TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS source_dois_doi ON source_dois(doi);
 CREATE TABLE IF NOT EXISTS profile_filenames(profile TEXT NOT NULL,source TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(profile,source));
 CREATE TABLE IF NOT EXISTS batch_decisions(profile TEXT NOT NULL,batch TEXT NOT NULL,row_id TEXT NOT NULL,source TEXT NOT NULL,decision TEXT NOT NULL,PRIMARY KEY(profile,batch,row_id));
 CREATE TABLE IF NOT EXISTS registrations(profile TEXT NOT NULL,request TEXT NOT NULL,payload TEXT NOT NULL,receipt TEXT NOT NULL,PRIMARY KEY(profile,request));
@@ -161,7 +164,7 @@ func validKey(v string) bool {
 		return false
 	}
 	_, err := hex.DecodeString(v)
-	return err == nil
+	return err == nil && v == strings.ToLower(v)
 }
 func (s *Store) Entries(ctx context.Context, profile string, includeUnlinked bool) ([]Entry, error) {
 	rows, err := s.DB.Reader().QueryContext(ctx, "SELECT id,profile,paper,source,role,linked,legacy FROM library_entries WHERE (profile=? OR ?='') AND (linked=1 OR ?) ORDER BY rowid", profile, profile, includeUnlinked)

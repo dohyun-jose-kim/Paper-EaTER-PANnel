@@ -14,8 +14,9 @@ import (
 // RunResults reads the approved plan and observed results at one operational
 // watermark. LLM-Proposed: derive review records on read from immutable evidence.
 type RunResults struct {
-	Plan  Plan
-	Calls []CallResult
+	Plan       Plan
+	PlanDigest string
+	Calls      []CallResult
 }
 type CallResult struct {
 	State, Outcome, Payload string
@@ -42,10 +43,14 @@ func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults
 		}
 		dir, source = entry.Directory(), entry.Source
 	}
+	where, args := "", []any(nil)
+	if paper != "" {
+		where, args = "WHERE p.plan_path>=? AND p.plan_path<?", []any{dir + "/", dir + "0"} // "0" follows "/"
+	}
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT p.plan_path,p.approval_path,p.plan_digest,p.approval_digest,
  j.call_id,j.state,j.observation,t.wall_ms,coalesce(t.usage_source,'none'),coalesce(t.usage_raw,'') FROM approved_plans p JOIN jobs j ON j.run_id=p.run_id
  LEFT JOIN call_timings t ON t.call_id=j.call_id AND t.run_id=p.run_id
- WHERE (?='' OR substr(p.plan_path,1,?)=?) ORDER BY p.rowid,j.rowid`, paper, len(dir)+1, dir+"/")
+ `+where+` ORDER BY p.rowid,j.rowid`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +87,7 @@ func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults
 	}
 	var runs []RunResults
 	for _, r := range recs {
-		p, _, err := s.read(r)
+		p, r, err := s.read(r)
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +97,7 @@ func (s *Scheduler) readResults(ctx context.Context, paper string) ([]RunResults
 		if (paper != "" && p.PaperDigest != source) || p.PageCount <= 0 {
 			return nil, fmt.Errorf("invalid approved paper identity")
 		}
-		run := RunResults{Plan: p}
+		run := RunResults{Plan: p, PlanDigest: r.planDigest}
 		for _, c := range p.Calls {
 			j, ok := jobs[c.ID]
 			if !ok {

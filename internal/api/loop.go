@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/importer"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/plan"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
@@ -168,7 +169,7 @@ func digestID(p string) bool {
 func owner(id string) (string, error) {
 	p, suffix, ok := strings.Cut(id, "-")
 	b, err := hex.DecodeString(suffix)
-	if !ok || !digestID(p) || err != nil || len(b) != 16 {
+	if !ok || !digestID(p) || err != nil || len(b) != 16 || suffix != strings.ToLower(suffix) {
 		return "", invalid("invalid record ID")
 	}
 	return p, nil
@@ -295,10 +296,19 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 	}
 	unlock := s.cfg.Loop.Scheduler.LockPaper(p)
 	defer unlock()
-	snap, e := s.snapshot(ctx, p)
+	results, e := s.cfg.Loop.Scheduler.Results(ctx, p)
 	if e != nil {
 		return d, e
 	}
+	h, e := s.history(p)
+	if e != nil {
+		return d, e
+	}
+	raw, e := pipeline.ReviewResults(p, results)
+	if e != nil {
+		return d, e
+	}
+	snap := applyHistory(raw, h, nil)
 	if rec.Filename == "" {
 		rec.Filename = "source.pdf"
 	}
@@ -345,9 +355,9 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 		t     time.Time
 	}
 	var list []dated
-	results, e := s.cfg.Loop.Scheduler.Results(ctx, p)
-	if e != nil {
-		return d, e
+	approved := map[string]string{}
+	for _, r := range results {
+		approved[r.Plan.RunID] = r.PlanDigest
 	}
 	for _, dir := range dirs {
 		if !dir.IsDir() {
@@ -358,15 +368,20 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 		if e != nil {
 			return d, e
 		}
-		b, e := root.ReadFile(path)
-		if e != nil {
-			return d, e
+		// The results already hold the checked digest of an approved plan.
+		digest, ok := approved[dir.Name()]
+		if !ok {
+			b, e := root.ReadFile(path)
+			if e != nil {
+				return d, e
+			}
+			digest = paperfs.Digest(b)
 		}
 		// Approved runs follow the order of their approvals, as in the review snapshot.
 		if a, e := root.Stat(filepath.Join(filepath.Dir(path), "approval.json")); e == nil {
 			info = a
 		}
-		list = append(list, dated{stateOf(dir.Name(), paperfs.Digest(b), results), info.ModTime()})
+		list = append(list, dated{stateOf(dir.Name(), digest, results), info.ModTime()})
 	}
 	sort.SliceStable(list, func(i, j int) bool { return list[i].t.Before(list[j].t) })
 	for _, v := range list {

@@ -27,6 +27,7 @@ var Migrations = []Migration{
 	{3, "scheduler", schemaV3},
 	{4, "change_pauses", schemaV4},
 	{5, "workspace_sessions", "ALTER TABLE app_sessions ADD COLUMN generation INTEGER NOT NULL DEFAULT 0"},
+	{6, "library_indexes", "CREATE INDEX approved_plans_path ON approved_plans(plan_path); CREATE INDEX jobs_run ON jobs(run_id);"},
 }
 
 // schemaV4 records CLI changes detected at claim time and the user's

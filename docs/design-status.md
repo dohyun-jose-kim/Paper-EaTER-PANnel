@@ -111,7 +111,7 @@ State of the branch `front-n-back`. The checks of 2026-12-20 used the fake CLI. 
 - The proposed short name is the word before the first colon of the title, otherwise the family name of the first author. The proposed other details are the first keyword, then `preprint` or `review` when that applies.
 - An edited name must be checked again before Yes. The check shows the complete name and each conversion.
 - An empty year, journal or title blocks Yes. `unknown-year` and `unknown-journal` are accepted.
-- Two papers in the library never share an approved name, also across profiles. The second one gets `-v2`.
+- Two papers never share an approved name, also across profiles and when one is unlinked. The second one gets `-v2`.
 - A later rename changes no folder, also no earlier export.
 - When the export folder exists with other content, the app proposes the next free name with `-v<n>`. The Result tab shows the exact folder before the export. The same revision with the same name is not exported twice.
 - The exported `provenance.json` also holds the result and name revisions, the image list, the warnings and the model route. It holds no local path, account or profile name.
@@ -159,11 +159,40 @@ The user authorized one run: the Nature Genetics pangenome review, `gpt-6.3-astr
 
 **Notifications need no signing identity on this Mac.** The app was signed ad hoc. This corrects the assumption in the [launcher prototype results](#quit-route-and-spine-panel--2026-12-12). The app stopped while the macOS permission question was open, and every later request was refused. That the stop caused the refusal is inferred. The user can allow the app in System Settings.
 
-**Small screen defects, not fixed**
-- The same run has two short names: the list of runs shows the first 12 characters of its digest, and Review and Confirm show the last 8.
-- Confirm shows `Unknown journal` from the PDF metadata directly above the journal that the name editor took from the Markdown.
+**Small screen defects**
+- The same run had two short names. Fixed in the [identifier review](#identifier-review--2026-12-21).
+- Not fixed: Confirm shows `Unknown journal` from the PDF metadata directly above the journal that the name editor took from the Markdown.
 
 **Not covered:** other papers, `claude` and `agy`, several papers at once, a failed or long real call, trash and restore with real results.
+
+## Identifier review — 2026-12-21
+
+`gemini-4-neon-high` reviewed the identifiers at the user's request. The findings below were checked against the code, and the user approved the changes. The formats of the IDs did not change.
+
+**Confirmed (user): a preprint and its published version are separate papers.** The app never merges them. It shows a hint when another catalog paper has the same DOI or the same title. The hint never blocks a step.
+
+| Problem | Change |
+|---|---|
+| A paper could not be put back from the trash after another paper got a name, because both used the same order number | A restored row gets a new order number |
+| The paper list scanned whole tables for each paper and read each result twice | Indexes for approved plans, calls, bibliography and trash. Each result is read once |
+| An unlinked paper lost its claim on its approved name. After linking it again, two papers could have the same name | Names of unlinked papers stay taken |
+| An export did not name its run, call and approval | The exported `provenance.json` holds the run, call and approval IDs, the override flag, and the digest of the prompt |
+| Screens showed different short forms of the same ID | One short form per ID type, with the label `PDF` for a source digest |
+| `-v2` did not fit on a name near the length limit | The title is shortened further |
+| A damaged record of a migrated paper was reported to every profile | Only its owner sees it |
+| An ID in capitals was accepted | Refused |
+
+**LLM-Proposed**
+- An approval records the DOI of the Markdown result for its source PDF, in the table `source_dois`. At import, the app compares the first DOI on page 1, which can belong to another paper.
+- The title comparison ignores case, spaces and punctuation. It skips titles with fewer than 10 letters and digits. It uses the shared catalog and the approved names of the current profile only.
+
+**Measured.** One request for the list with one real paper took 15.4 ms before and 2.3 ms after, with database tables of the size for 10,000 papers. From these values the list needs about 2 s for 1,000 papers and 23 s for 10,000; before, about 5 s and 150 s. These totals are calculated, not measured.
+
+**Known limits**
+- The list still reads the files of every paper. A library of thousands of papers needs a stored summary or pages.
+- After a rename the app does not find earlier exports. The files stay.
+- A paper that is unlinked while its page is open can still be approved. Its name is then stored only after it is linked again.
+- A crash directly after a result is written, followed by the deletion of its run, can lead to a reused revision number.
 
 ## Whole-paper call default for Codex — 2026-12-20
 

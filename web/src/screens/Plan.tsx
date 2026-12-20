@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { profileScope, getJSON, postJSON, ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import type { DraftResponse, PaperDetail, PlanBenchmark, Profile, RouteOption } from "../api/types";
-import { percent, seconds, useResource } from "../lib/hooks";
+import { percent, seconds, shortId, shortRun, useResource } from "../lib/hooks";
 
 type Preset = { route: Profile };
 
@@ -99,7 +99,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
           <>
             <h2>Run in progress</h2>
             <p>
-              Run <span className="mono">{running.runId.slice(-8)}</span> is {running.state}. Progress is shown in the header.
+              Run <span className="mono">{shortRun(running.runId)}</span> is {running.state}. Progress is shown in the header.
             </p>
             <hr />
           </>
@@ -214,7 +214,7 @@ function Draft({ draft, pages }: { draft: DraftResponse; pages: number }) {
         </tbody>
       </table>
       <p className="meta">
-        Plan digest <span className="mono">{draft.digest.slice(0, 16)}</span>
+        Plan digest <span className="mono">{shortId(draft.digest)}</span>
       </p>
       <h3>Benchmark records</h3>
       <p className="muted">Records come from earlier runs in this workspace with the same call kind, CLI and model.</p>

@@ -527,3 +527,78 @@ func fmtItems(p Plan) string {
 	}
 	return b.String()
 }
+
+// Another paper can take the order number of a trashed name.
+func TestPutBackAfterAnotherNameWasApproved(t *testing.T) {
+	f := newFixture(t)
+	const q = "INSERT INTO paper_names(entry,revision,year,journal,short_name,title,other_details,display_name,approved_at) VALUES(?,?,'{}','{}','{}','{}','{}',?,'2026-12-20T00:00:00Z')"
+	f.exec(q, f.entry, "r1", "old")
+	f.exec(q, f.entry, "r2", "new")
+	item, err := f.move("paper", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var other string
+	if err := f.s.DB.Reader().QueryRow("SELECT id FROM library_entries WHERE profile=?", f.other).Scan(&other); err != nil {
+		t.Fatal(err)
+	}
+	f.exec(q, other, "r3", "other")
+	f.exec(q, other, "r4", "other 2")
+	if err := f.tr.PutBack(t.Context(), f.profile, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	names, err := f.s.LatestNames(t.Context())
+	if err != nil || names[f.entry] != "new" || names[other] != "other 2" {
+		t.Fatalf("names %v, %v", names, err)
+	}
+	// An unlinked paper keeps its name.
+	if err := f.s.Unlink(t.Context(), f.profile, f.entry); err != nil {
+		t.Fatal(err)
+	}
+	if names, err := f.s.LatestNames(t.Context()); err != nil || names[f.entry] != "new" {
+		t.Fatalf("names after unlink %v, %v", names, err)
+	}
+}
+
+func TestRunOwnerOfLegacyPath(t *testing.T) {
+	entry, profile := ID(), ID()
+	owners := map[string]string{entry: profile}
+	if got := runOwner(entry+"/runs/r/plan.json", owners); got != profile {
+		t.Fatalf("legacy owner %q", got)
+	}
+	if got := runOwner("profiles/"+profile+"/papers/"+entry+"/runs/r/plan.json", nil); got != profile {
+		t.Fatalf("owner %q", got)
+	}
+}
+
+func TestSimilarPapers(t *testing.T) {
+	f := newFixture(t)
+	ctx := t.Context()
+	var paper string
+	if err := f.s.DB.Reader().QueryRow("SELECT paper FROM library_entries WHERE id=?", f.entry).Scan(&paper); err != nil {
+		t.Fatal(err)
+	}
+	f.exec("INSERT INTO bibliography(revision,paper,field,scope,value,origin) VALUES('t',?,'title','','Pangenome graphs: a review','PDF metadata')", paper)
+	if err := f.s.SetDOI(ctx, f.source, "10.1038/abc"); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, exceptPaper, exceptSource, doi, title, want string }{
+		{"doi", "", "", "10.1038/abc", "", "doi"},
+		{"title", "", "", "10.1101/xyz", "PANGENOME  graphs - a Review", "title"},
+		{"short title", "", "", "", "A review", ""},
+		{"same paper", paper, "", "10.1038/abc", "", ""},
+		{"same bytes", "", f.source, "10.1038/abc", "", ""},
+	} {
+		got, err := f.s.Similar(ctx, f.profile, c.exceptPaper, c.exceptSource, c.doi, c.title)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reason := ""
+		if len(got) == 1 && got[0].ID == paper {
+			reason = got[0].Reason
+		}
+		if reason != c.want || len(got) > 1 {
+			t.Errorf("%s: %v, want %q", c.name, got, c.want)
+		}
+	}
+}

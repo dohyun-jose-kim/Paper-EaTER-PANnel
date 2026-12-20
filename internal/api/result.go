@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/naming"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/result"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
@@ -347,6 +348,11 @@ func (s *Server) apply(ctx context.Context, p, previewID string) error {
 			return err
 		}
 		if err = step("pointer"); err != nil {
+			return err
+		}
+	}
+	if s.cfg.Workspace != nil {
+		if err = s.cfg.Workspace.SetDOI(ctx, pl.source, naming.DOI(pl.doc.Text)); err != nil {
 			return err
 		}
 	}

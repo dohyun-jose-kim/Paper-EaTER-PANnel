@@ -122,7 +122,9 @@ func (t *Trash) Check(ctx context.Context) (map[string]int, []Mismatch, error) {
 	}
 	approved := map[string]bool{}
 	sources := map[string][]string{} // digest -> profiles that use it
+	owners := map[string]string{}    // entry -> profile
 	for _, e := range entries {
+		owners[e.ID] = e.Profile
 		sources[e.Source] = append(sources[e.Source], e.Profile)
 	}
 	// Sources.
@@ -158,7 +160,7 @@ func (t *Trash) Check(ctx context.Context) (map[string]int, []Mismatch, error) {
 		for _, p := range plans {
 			counts["runs"]++
 			approved[p.run] = true
-			owner := runOwner(p.plan)
+			owner := runOwner(p.plan, owners)
 			root := t.Store.Root
 			if !strings.HasPrefix(p.plan, "profiles/") {
 				root = t.Papers
@@ -249,13 +251,14 @@ func mapKeys[K comparable, V any](m map[K]V) func(func(K) bool) {
 	}
 }
 
-// runOwner reads the profile from a workspace plan path. Legacy paths have none.
-func runOwner(plan string) string {
+// runOwner reads the profile from a workspace plan path. A legacy path starts
+// with the entry ID instead.
+func runOwner(plan string, owners map[string]string) string {
 	parts := strings.Split(plan, "/")
 	if len(parts) > 2 && parts[0] == "profiles" && validKey(parts[1]) {
 		return parts[1]
 	}
-	return ""
+	return owners[parts[0]]
 }
 
 func (t *Trash) sourceProblems(digest string) []string {

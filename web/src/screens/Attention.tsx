@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getJSON, postJSON } from "../api/client";
-import { go, useResource } from "../lib/hooks";
+import { go, shortId, useResource } from "../lib/hooks";
 import type { Selection } from "./Profiles";
 type Target = { profile: string; paper?: string; count: number };
 export function Attention({ s, kind }: { s: Selection; kind: string }) {
@@ -41,7 +41,7 @@ export function Attention({ s, kind }: { s: Selection; kind: string }) {
       {items?.map((t, i) => (
         <p key={i}>
           <button onClick={() => void open(t)}>
-            {s.profiles.find((p) => p.id === t.profile)?.name} · {t.paper?.slice(0, 12)} · {t.count} {kind === "reviews" ? "items" : "calls"}
+            {s.profiles.find((p) => p.id === t.profile)?.name} · {t.paper && "Paper " + shortId(t.paper)} · {t.count} {kind === "reviews" ? "items" : "calls"}
           </button>
         </p>
       ))}

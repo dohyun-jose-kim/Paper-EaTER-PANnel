@@ -13,11 +13,13 @@ import (
 	"slices"
 	"time"
 
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/naming"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/align"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/items"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/review/vote"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
 )
 
 type entryRef struct {
@@ -536,7 +538,30 @@ func (s *Server) preview(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if e == nil {
 		s.notify("changeset", in.Paper, in.Run)
 	}
-	return PreviewResponse{ref, v.PreviewContent}, e
+	if e != nil {
+		return nil, e
+	}
+	similar, e := s.similarPapers(r.Context(), in.Paper, v)
+	return PreviewResponse{ref, v.PreviewContent, similar}, e
+}
+
+// similarPapers looks for other papers with the DOI or the title of the
+// Markdown result. It only informs the user.
+func (s *Server) similarPapers(ctx context.Context, p string, v frozenPreview) ([]workspace.Similar, error) {
+	if s.cfg.Workspace == nil || v.Document == nil {
+		return nil, nil
+	}
+	i := slices.IndexFunc(v.Scope.Documents, func(d pipeline.Document) bool { return d.CallID == v.Document.CallID })
+	if i < 0 {
+		return nil, nil
+	}
+	entry, _, e := s.location(p)
+	if e != nil {
+		return nil, e
+	}
+	text := v.Scope.Documents[i].Text
+	fields, _ := naming.FromMarkdown(text, nil)
+	return s.cfg.Workspace.Similar(ctx, entry.Profile, entry.Paper, "", naming.DOI(text), fields.Title.Value)
 }
 func (s *Server) confirm(_ http.ResponseWriter, r *http.Request) (any, error) {
 	s.metadataMu.RLock()

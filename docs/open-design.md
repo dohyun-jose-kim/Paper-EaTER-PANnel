@@ -39,7 +39,9 @@ Collected on 2026-12-20 so that no layout work is lost. The issues keep the deta
 | No issue yet | Review | Final layout of the PDF and Markdown panes: widths, scrolling, narrow windows. The first version comes from `front-n-back` with existing styles |
 | No issue yet | Confirm, Result, Trash, Settings | Layout of the name editor, the export, the trash and the app settings. The first versions use existing styles |
 | No issue yet | Plan | Layout after the removal of the call-kind, page and repeat controls |
-| No issue yet | Review, Confirm | One short name for a run on all screens. One source for the journal on Confirm ([2026-12-21](design-status.md#first-real-run--2026-12-21)) |
+| No issue yet | Confirm | One source for the journal ([2026-12-21](design-status.md#first-real-run--2026-12-21)) |
+| No issue yet | Import, Confirm | Layout of the hint for a possible same paper. The first version uses existing styles |
+| No issue yet | Library | Pages or a stored summary for thousands of papers ([measurement](design-status.md#identifier-review--2026-12-21)) |
 
 ## Next-session handoff — 2026-12-13
 

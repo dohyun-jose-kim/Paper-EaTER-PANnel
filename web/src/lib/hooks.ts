@@ -69,7 +69,17 @@ export const go = (r: Route) => {
   location.hash = href(r);
 };
 
+// Short forms of identifiers. Use these on every screen, so that one thing
+// always shows the same short form.
+/** A paper, PDF, Markdown or change set: the first 12 characters. */
 export const shortId = (digest: string) => digest.slice(0, 12);
+/** A run: the last 8 characters. A run ID starts with the ID of its paper. */
+export const shortRun = (runId: string) => runId.slice(-8);
+/** A call: its short run and its number in that run. */
+export const shortCall = (callId: string) => {
+  const cut = callId.lastIndexOf("-");
+  return cut < 0 ? shortId(callId) : `${shortRun(callId.slice(0, cut))}-${Number(callId.slice(cut + 1)) || callId.slice(cut + 1)}`;
+};
 export const seconds = (ms: number) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
 export const percent = (v: number | null | undefined) => (v == null ? "—" : Math.round(v * 100) + "%");
 export function clock(totalS: number) {

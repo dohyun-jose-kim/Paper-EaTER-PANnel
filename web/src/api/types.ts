@@ -93,6 +93,8 @@ export type Bibliography = { title: Field; journal: Field };
 export type Limit = { mode: string; value: number };
 export type ProfileSettings = { presets: Record<string, unknown>; limits: Record<string, Limit> };
 
+/** A catalog paper that can be the same paper: same DOI or same title. */
+export type Similar = Bibliography & { id: string; source: string; reason: "doi" | "title" };
 export type PaperRecord = {
   catalogId?: string;
   role?: "main" | "supplement";
@@ -180,6 +182,7 @@ export type Preview = {
   document?: { callId: string; digest: string };
   name?: NameProposal;
   warnings?: string[];
+  similar?: Similar[]; // hint only, not part of the approved content
 };
 export type ConfirmResult = { previewId: string; digest: string; decision: "yes" | "no"; applyError?: string };
 

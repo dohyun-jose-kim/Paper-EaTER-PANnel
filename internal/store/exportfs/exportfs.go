@@ -47,22 +47,28 @@ type Route struct {
 	Model         string `json:"model,omitempty"`
 	Effort        string `json:"effort,omitempty"`
 	PromptVersion string `json:"promptVersion,omitempty"`
+	SchemaVersion string `json:"schemaVersion,omitempty"`
+	PromptDigest  string `json:"promptDigest,omitempty"`
 }
 
 // Provenance is the content of <export>/provenance.json. It carries no local
 // path, account, or profile name.
 type Provenance struct {
-	Schema       int            `json:"schema"`
-	Entry        string         `json:"entry"`
-	Source       string         `json:"source"`
-	Revision     string         `json:"revision"`
-	Markdown     string         `json:"markdown"`
-	Name         string         `json:"name"`
-	NameRevision string         `json:"nameRevision"`
-	ExportedAt   time.Time      `json:"exportedAt"`
-	Images       []result.Image `json:"images"`
-	Warnings     []string       `json:"warnings"`
-	Route        Route          `json:"route"`
+	Schema       int               `json:"schema"`
+	Entry        string            `json:"entry"`
+	Source       string            `json:"source"`
+	Revision     string            `json:"revision"`
+	Run          string            `json:"runId"`
+	Call         string            `json:"callId"`
+	Approval     resultfs.Approval `json:"approval"`
+	Override     bool              `json:"override"`
+	Markdown     string            `json:"markdown"`
+	Name         string            `json:"name"`
+	NameRevision string            `json:"nameRevision"`
+	ExportedAt   time.Time         `json:"exportedAt"`
+	Images       []result.Image    `json:"images"`
+	Warnings     []string          `json:"warnings"`
+	Route        Route             `json:"route"`
 }
 
 // Target describes the destination folder that Plan resolved for an export.
@@ -217,6 +223,10 @@ func Export(req Request) (Provenance, error) {
 		Entry:        cur.Entry,
 		Source:       cur.Source,
 		Revision:     ptr.Revision,
+		Run:          cur.Run,
+		Call:         cur.Call,
+		Approval:     cur.Approval,
+		Override:     cur.Override,
 		Markdown:     cur.Markdown,
 		Name:         req.Name,
 		NameRevision: req.NameRevision,
@@ -228,6 +238,8 @@ func Export(req Request) (Provenance, error) {
 			Model:         cur.Route.Model,
 			Effort:        cur.Route.Effort,
 			PromptVersion: cur.Route.PromptVersion,
+			SchemaVersion: cur.Route.SchemaVersion,
+			PromptDigest:  cur.Route.PromptDigest,
 		},
 	}
 	b, err := json.MarshalIndent(prov, "", "  ")

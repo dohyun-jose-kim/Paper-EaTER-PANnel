@@ -81,7 +81,7 @@ func TestContract(t *testing.T) {
 		"review":           example{"GET", reviewRef(paper), nil, 200, review},
 		"benchmark":        example{"GET", "/api/benchmark", nil, 200, []benchmark.Record{sample}},
 		"response":         example{"POST", "/api/review/responses", selectReq, 200, saved},
-		"preview":          example{"POST", "/api/changeset/preview", v.PreviewRequest, 200, PreviewResponse{preview, v.PreviewContent}},
+		"preview":          example{"POST", "/api/changeset/preview", v.PreviewRequest, 200, PreviewResponse{PreviewRef: preview, PreviewContent: v.PreviewContent}},
 		"confirm-conflict": example{"POST", "/api/changeset/confirm", ConfirmRequest{preview, "yes"}, 409, stale},
 		"pauses":           example{"GET", "/api/pauses", nil, 200, []ChangePause{pause}},
 		"pause-resolve":    example{"POST", "/api/pauses/resolve", PauseResolveRequest{pause.ID, "continue"}, 200, []ChangePause{}},
@@ -100,7 +100,7 @@ func TestContract(t *testing.T) {
 	for _, name := range []string{"preview-pending", "preview-override"} {
 		content, _ := json.Marshal(pending.PreviewContent)
 		ref := PreviewRef{preview.PreviewID, paperfs.Digest(content)}
-		cases[name] = example{"POST", "/api/changeset/preview", pending.PreviewRequest, 200, PreviewResponse{ref, pending.PreviewContent}}
+		cases[name] = example{"POST", "/api/changeset/preview", pending.PreviewRequest, 200, PreviewResponse{PreviewRef: ref, PreviewContent: pending.PreviewContent}}
 		c := ConfirmRequest{ref, "yes"}
 		if pending.Override {
 			cases["confirm-override"] = example{"POST", "/api/changeset/confirm", c, 200, c}

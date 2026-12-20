@@ -37,7 +37,8 @@ func seedRevision(t *testing.T, entryDir string, md []byte, imgBytes []byte) res
 		Run:      "run-1",
 		Call:     "call-1",
 		Markdown: paperfs.Digest(md),
-		Route:    resultfs.Route{CLI: "claude", Model: "example-model", Effort: "medium", PromptVersion: "p011"},
+		Route:    resultfs.Route{CLI: "claude", Model: "example-model", Effort: "medium", PromptVersion: "p011", PromptDigest: "digest-1"},
+		Approval: resultfs.Approval{PreviewID: "preview-1", Digest: "approval-1"},
 		Warnings: []string{"sample warning"},
 		Created:  time.Now().UTC(),
 		Images: []result.Image{
@@ -91,6 +92,7 @@ func TestExportPackageAndNoOverwrite(t *testing.T) {
 	}
 	if stored.Schema != 1 || stored.Entry != rev.Entry || stored.Source != rev.Source || stored.Revision != "0001" ||
 		stored.Markdown != rev.Markdown || stored.Name != name || stored.NameRevision != "namerev-1" ||
+		stored.Run != "run-1" || stored.Call != "call-1" || stored.Approval != rev.Approval || stored.Approval.PreviewID == "" || stored.Route.PromptDigest != "digest-1" ||
 		stored.Route.CLI != "claude" || stored.Route.PromptVersion != "p011" || len(stored.Images) != 2 ||
 		len(stored.Warnings) != 1 || prov.ExportedAt.Location() != time.UTC {
 		t.Fatalf("provenance: %+v", stored)

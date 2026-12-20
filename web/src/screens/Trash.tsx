@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import type { Dependent, PaperDetail, TrashPlan } from "../api/types";
-import { shortId, useResource } from "../lib/hooks";
+import { shortId, shortRun, useResource } from "../lib/hooks";
 
 const size = (n?: number) => (!n ? "" : n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
@@ -137,7 +137,7 @@ export function PaperRuns({ paper, reload }: { paper: PaperDetail; reload: () =>
         <tbody>
           {paper.runs.map((r) => (
             <tr key={r.runId}>
-              <td className="mono">{shortId(r.runId.slice(65))}</td>
+              <td className="mono">{shortRun(r.runId)}</td>
               <td>{r.state}</td>
               <td>
                 <DeleteButton kind="run" entry={paper.digest} run={r.runId} label="Delete…" done={reload} />
@@ -188,7 +188,7 @@ export function TrashPanel() {
                 <tr key={i.id}>
                   <td>
                     {i.kind === "paper" ? "Paper" : "Run"} · {i.title || shortId(i.entry)}
-                    {i.run && <span className="mono meta block">{i.run}</span>}
+                    {i.run && <span className="mono meta block">Run {shortRun(i.run)}</span>}
                     <small className="meta block">Deleted permanently after {new Date(i.expires).toLocaleDateString()}</small>
                   </td>
                   <td>
@@ -240,7 +240,7 @@ export function ConsistencyNotice() {
       <ul>
         {r.data.mismatches.map((m, i) => (
           <li key={i}>
-            {m.kind} <span className="mono">{shortId(m.subject)}</span>: {m.detail}
+            {m.kind} <span className="mono">{m.kind === "run" ? shortRun(m.subject) : shortId(m.subject)}</span>: {m.detail}
           </li>
         ))}
       </ul>

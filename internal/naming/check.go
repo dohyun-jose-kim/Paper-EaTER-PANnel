@@ -138,9 +138,15 @@ type Shortened struct {
 // one long word it is at a character boundary, never inside a [token] and
 // never between a character and its combining mark. A few bytes stay free for
 // a later -v<n>. The other fields are never cut.
-func Shorten(f Fields, dir string) (Shortened, error) {
+func Shorten(f Fields, dir string) (Shortened, error) { return shorten(f, dir, 0) }
+
+// ShortenVersioned is Shorten for a name that also needs a -v<n>: it cuts the
+// title when the name leaves no room for the version.
+func ShortenVersioned(f Fields, dir string) (Shortened, error) { return shorten(f, dir, versionRoom) }
+
+func shorten(f Fields, dir string, room int) (Shortened, error) {
 	out := Shortened{Fields: f, OriginalTitle: f.Title.Value, Title: f.Title.Value}
-	if stem, _ := Build(f); len(lengthProblems(stem, dir)) == 0 {
+	if stem, _ := Build(f); len(lengthProblems(stem+strings.Repeat("-", room), dir)) == 0 {
 		return out, nil
 	}
 	full := f.Title.Original

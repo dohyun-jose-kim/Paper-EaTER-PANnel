@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -34,6 +35,7 @@ import (
 const trashSchema = `
 CREATE TABLE IF NOT EXISTS trash_items(id TEXT PRIMARY KEY,profile TEXT NOT NULL,kind TEXT NOT NULL,entry TEXT NOT NULL,run TEXT NOT NULL DEFAULT '',state TEXT NOT NULL,created TEXT NOT NULL,manifest TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS trash_owner ON trash_items(profile,state);
+CREATE INDEX IF NOT EXISTS trash_entry ON trash_items(kind,entry);
 `
 
 const DefaultRetention = 30 * 24 * time.Hour
@@ -198,11 +200,28 @@ func dump(ctx context.Context, q rowQuerier, table, where string, args ...any) (
 	return out, rows.Err()
 }
 
+// orderKeys are integer keys that only order the rows of a table. SQLite can
+// give the number of a deleted row to a new one, so a restored row gets a new
+// number.
+var orderKeys = map[string]string{"paper_names": "seq", "change_pauses": "id"}
+
+// insertRows restores dumped rows in their original order.
 func insertRows(ctx context.Context, tx *sql.Tx, set tableRows) error {
+	key := orderKeys[set.Table]
+	if key != "" {
+		number := func(row map[string]any) int64 {
+			n, _ := row[key].(json.Number)
+			v, _ := n.Int64()
+			return v
+		}
+		slices.SortStableFunc(set.Rows, func(a, b map[string]any) int { return cmp.Compare(number(a), number(b)) })
+	}
 	for _, row := range set.Rows {
 		cols := make([]string, 0, len(row))
 		for c := range row {
-			cols = append(cols, c)
+			if c != key {
+				cols = append(cols, c)
+			}
 		}
 		slices.Sort(cols)
 		args := make([]any, len(cols))
@@ -363,7 +382,7 @@ func (t *Trash) runIDs(ctx context.Context, q rowQuerier, e Entry, kind, run str
 		return nil, nil
 	}
 	dir := e.Directory()
-	rows, err := q.QueryContext(ctx, "SELECT run_id FROM approved_plans WHERE substr(plan_path,1,?)=? ORDER BY rowid", len(dir)+len("/runs/"), dir+"/runs/")
+	rows, err := q.QueryContext(ctx, "SELECT run_id FROM approved_plans WHERE plan_path>=? AND plan_path<? ORDER BY rowid", dir+"/runs/", dir+"/runs0") // "0" follows "/"
 	if err != nil {
 		return nil, err
 	}

@@ -15,11 +15,11 @@ import type {
   ResultImage,
   ResultState,
 } from "../api/types";
-import { go, href, shortId, useResource, type PaperTab, type Resource } from "../lib/hooks";
+import { go, href, shortId, shortRun, useResource, type PaperTab, type Resource } from "../lib/hooks";
 import { Markdown } from "../components/Markdown";
 import { NameEditor, fieldsFromProposal, nameHasBlocker } from "../components/NameEditor";
 import { paperState } from "./Library";
-import { MetadataEditor } from "./Batch";
+import { MetadataEditor, SimilarPapers } from "./Batch";
 import { PlanTab } from "./Plan";
 import { ReviewLoadError, ReviewTab } from "./Review";
 import { PaperDelete, PaperRuns } from "./Trash";
@@ -71,7 +71,7 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
         </span>
         {p.role && <span>{p.role === "supplement" ? "Supplement" : "Main paper"}</span>}
         <span className="mono" title={p.sourceDigest || p.digest}>
-          {shortId(p.sourceDigest || p.digest)}
+          PDF {shortId(p.sourceDigest || p.digest)}
         </span>
       </div>
       {p.catalogId && (
@@ -218,7 +218,7 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
         <ReviewLoadError review={review}>The result below is from the last successful load and can be out of date.</ReviewLoadError>
         {recorded}
         <p className="meta">
-          Run <span className="mono">{doc.runId.slice(-8)}</span>
+          Run <span className="mono">{shortRun(doc.runId)}</span>
           {doc.digest && (
             <>
               {" "}
@@ -261,6 +261,7 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
             ) : (
               <>
                 {preview.bibliography && <BibliographyLine value={preview.bibliography} />}
+                <SimilarPapers papers={preview.similar} />
                 {preview.name && (
                   <>
                     <h3>Paper name</h3>
@@ -273,7 +274,7 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
                   </>
                 )}
                 <p className="meta">
-                  Change set <span className="mono">{preview.digest.slice(0, 16)}</span>
+                  Change set <span className="mono">{shortId(preview.digest)}</span>
                 </p>
                 <p>{preview.name ? "Approve the Markdown result and this name?" : "Approve the whole Markdown result?"}</p>
                 <Decision busy={busy} yesDisabled={nameDirty || nameHasBlocker(preview.name)} decide={decide} />
@@ -308,7 +309,7 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
       {!preview && !result && (
         <>
           <p>
-            The app prepares the change set for run <span className="mono">{run.runId.slice(-8)}</span> from your responses. You then answer Yes
+            The app prepares the change set for run <span className="mono">{shortRun(run.runId)}</span> from your responses. You then answer Yes
             or No.
           </p>
           {open === undefined && !review.error && <p className="muted">Loading review…</p>}
@@ -388,7 +389,7 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
             </div>
           )}
           <p className="meta">
-            Change set <span className="mono">{preview.digest.slice(0, 16)}</span>
+            Change set <span className="mono">{shortId(preview.digest)}</span>
           </p>
           <p>Approve this change set?</p>
           <Decision busy={busy} decide={decide} />
@@ -397,7 +398,7 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
       )}
       {result && (
         <p className="notice">
-          Approved and recorded (change set <span className="mono">{result.digest.slice(0, 16)}</span>). Apply is not available in this version.
+          Approved and recorded (change set <span className="mono">{shortId(result.digest)}</span>). Apply is not available in this version.
         </p>
       )}
       {error && <p className="notice error">{error}</p>}

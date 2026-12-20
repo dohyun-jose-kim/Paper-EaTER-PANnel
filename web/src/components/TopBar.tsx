@@ -5,7 +5,7 @@ import { ApiError, profileScope, getJSON, postJSON } from "../api/client";
 import * as ep from "../api/endpoints";
 import { stopStream, useConnection, useEvents } from "../api/events";
 import type { Lifecycle, Notice, Question } from "../api/types";
-import { clock, setBatchReviewOpen } from "../lib/hooks";
+import { clock, setBatchReviewOpen, shortCall } from "../lib/hooks";
 import { PauseStrip } from "./PauseStrip";
 
 const phaseLabel: Record<string, string> = {
@@ -116,7 +116,7 @@ export function TopBar() {
 
   const onCancelCall = async () => {
     const current = state?.current;
-    if (!current || !confirm(`Cancel the current call for ${current}?`)) return;
+    if (!current || !confirm(`Cancel the current call ${shortCall(current)}?`)) return;
     try {
       await ep.cancelCall(current);
     } catch (e) {
