@@ -2,6 +2,26 @@
 // (#t=<64 hex>), moves to sessionStorage, and the fragment is replaced.
 const KEY = "token";
 
+/**
+ * pageId names this page load. It lives in memory only: sessionStorage is
+ * copied when the user duplicates a tab, so it cannot tell the copy apart.
+ */
+export const pageId: string = crypto.randomUUID();
+
+/** hashForView maps a launcher view name to a route. Unknown names give "#/". */
+export function hashForView(view: string | null): string {
+  if (view === "reviews") return "#/attention/reviews";
+  if (view === "pauses") return "#/attention/pauses";
+  if (view && /^paper\/[0-9a-f]{64}\/(plan|review|confirm|result)$/.test(view)) return "#/" + view;
+  return "#/";
+}
+
+let onDuplicate: () => void = () => {};
+/** watchDuplicate registers the callback that runs when the backend refuses this page. */
+export function watchDuplicate(f: () => void): void {
+  onDuplicate = f;
+}
+
 export function captureToken(): void {
   const m = /^#t=([0-9a-f]{64})$/.exec(location.hash);
   if (!m) return;
@@ -9,13 +29,7 @@ export function captureToken(): void {
   history.replaceState(
     null,
     "",
-    location.pathname +
-      location.search +
-      (new URLSearchParams(location.search).get("view") === "reviews"
-        ? "#/attention/reviews"
-        : new URLSearchParams(location.search).get("view") === "pauses"
-          ? "#/attention/pauses"
-          : "#/"),
+    location.pathname + location.search + hashForView(new URLSearchParams(location.search).get("view")),
   );
 }
 
@@ -48,8 +62,12 @@ function describe(status: number, body: unknown): string {
 export function api(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("X-App-Token", token());
+  headers.set("X-Page", pageId);
   if (profileScope) headers.set("X-Profile-Scope", profileScope);
-  return fetch(path, { ...init, headers });
+  return fetch(path, { ...init, headers }).then((r) => {
+    if (r.status === 403 && r.headers.get("X-Dashboard") === "duplicate") onDuplicate();
+    return r;
+  });
 }
 
 export async function parse<T>(r: Response): Promise<T> {

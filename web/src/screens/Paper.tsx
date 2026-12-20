@@ -1,15 +1,28 @@
 // Paper view: header, tabs (Plan · Review · Confirm · Result), and the
 // Confirm and Result tabs.
-import { useEffect, useState } from "react";
-import { getJSON, postJSON, ApiError } from "../api/client";
+import { useCallback, useEffect, useState } from "react";
+import { api, getJSON, postJSON, ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { toReviewModel, type DocumentView, type ReviewModel } from "../api/review";
-import type { Bibliography, ChangeBasis, ConfirmResult, PaperDetail, Preview } from "../api/types";
+import type {
+  Bibliography,
+  ChangeBasis,
+  ConfirmResult,
+  NameInput,
+  NameProposal,
+  PaperDetail,
+  Preview,
+  ResultImage,
+  ResultState,
+} from "../api/types";
 import { go, href, shortId, useResource, type PaperTab, type Resource } from "../lib/hooks";
+import { Markdown } from "../components/Markdown";
+import { NameEditor, fieldsFromProposal, nameHasBlocker } from "../components/NameEditor";
 import { paperState } from "./Library";
 import { MetadataEditor } from "./Batch";
 import { PlanTab } from "./Plan";
 import { ReviewLoadError, ReviewTab } from "./Review";
+import { PaperDelete, PaperRuns } from "./Trash";
 
 const TABS: { tab: PaperTab; label: string }[] = [
   { tab: "plan", label: "Plan" },
@@ -73,6 +86,8 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
           Unlink from this profile
         </button>
       )}
+      {p.catalogId && <PaperDelete paper={p} done={() => go({ screen: "library" })} />}
+      {p.catalogId && <PaperRuns paper={p} reload={paper.reload} />}
       {p.catalogId && p.metadata && <MetadataEditor paper={p.catalogId} metadata={p.metadata} reload={paper.reload} />}
       <nav className="tabs">
         {TABS.map((t) => (
@@ -86,7 +101,7 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
       {tab === "plan" && <PlanTab paper={p} onApproved={paper.reload} />}
       {tab === "review" && <ReviewTab paper={p} review={review} />}
       {tab === "confirm" && <ConfirmTab paper={p} review={review} />}
-      {tab === "result" && <ResultTab />}
+      {tab === "result" && <ResultTab paper={p} />}
     </>
   );
 }
@@ -106,12 +121,13 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
   const [preview, setPreview] = useState<Preview>();
   const [result, setResult] = useState<ConfirmResult>();
   const [override, setOverride] = useState(false);
+  const [nameDirty, setNameDirty] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const history = useResource(
     paper.catalogId ? () => getJSON<Preview[] | null>("/api/papers/" + paper.digest + "/approvals") : null,
     [paper.digest],
-    ["changeset"],
+    ["changeset", "result"],
   );
   const run = [...paper.runs].reverse().find((r) => r.state === "finished");
   // Undefined while the snapshot is missing or stale: the count is unknown, not zero.
@@ -122,14 +138,16 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
   useEffect(() => {
     setPreview(undefined);
     setResult(undefined);
+    setNameDirty(false);
   }, [doc?.callId]);
 
-  const prepare = async (runId: string, override = false) => {
+  const prepare = async (runId: string, override = false, name?: NameInput) => {
     setError("");
     setResult(undefined);
     setBusy(true);
     try {
-      setPreview(await ep.preview({ paper: paper.digest, run: runId, override: override || undefined }));
+      setPreview(await ep.preview({ paper: paper.digest, run: runId, override: override || undefined, nameFields: name }));
+      setNameDirty(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not prepare the change set.");
     } finally {
@@ -148,10 +166,11 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
     } catch (e) {
       if (e instanceof ApiError && e.conflict) {
         setPreview(undefined);
+        setNameDirty(false);
         setError(
           (e.body as { error?: string })?.error === "review incomplete"
             ? "Some items are still unresolved. Resolve them, or prepare the change set again with the pending override."
-            : "The review changed after this change set was prepared. Prepare it again and check the changes.",
+            : (preview.name ? "The review or name" : "The review") + " changed after this change set was prepared. Prepare it again and check the changes.",
         );
       } else setError(e instanceof Error ? e.message : "Could not record the decision.");
     } finally {
@@ -174,6 +193,11 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
             {d.document && (
               <li>
                 Whole Markdown result <span className="mono">{shortId(d.document.digest)}</span>
+              </li>
+            )}
+            {d.name && (
+              <li>
+                Approved name <span className="mono">{d.name.displayName}</span>
               </li>
             )}
             {d.changes?.map((c) => (
@@ -210,7 +234,18 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
             <a href={href({ screen: "paper", id: paper.digest, tab: "plan" })}>Plan</a> tab.
           </p>
         ) : doc.approved || result ? (
-          <p className="notice">The whole Markdown result is approved and recorded. Apply is not available in this version.</p>
+          <>
+            <p className="notice">
+              The whole Markdown result is approved and recorded.{" "}
+              {result?.applyError ? "" : "The result is written. "}
+              <a href={href({ screen: "paper", id: paper.digest, tab: "result" })}>Go to the result</a>
+            </p>
+            {result?.applyError && (
+              <p className="notice error">
+                The result is not completely written. {result.applyError} Open the result to continue.
+              </p>
+            )}
+          </>
         ) : (
           <>
             <p>
@@ -226,13 +261,26 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
             ) : (
               <>
                 {preview.bibliography && <BibliographyLine value={preview.bibliography} />}
+                {preview.name && (
+                  <>
+                    <h3>Paper name</h3>
+                    <NameEditor
+                      proposal={preview.name}
+                      busy={busy}
+                      onDirtyChange={setNameDirty}
+                      onCheck={(fields) => prepare(doc.runId, false, fields)}
+                    />
+                  </>
+                )}
                 <p className="meta">
                   Change set <span className="mono">{preview.digest.slice(0, 16)}</span>
                 </p>
-                <p>Approve the whole Markdown result?</p>
-                <Decision busy={busy} decide={decide} />
+                <p>{preview.name ? "Approve the Markdown result and this name?" : "Approve the whole Markdown result?"}</p>
+                <Decision busy={busy} yesDisabled={nameDirty || nameHasBlocker(preview.name)} decide={decide} />
                 <p className="meta">
-                  No leaves the result open. Yes records the approval; this version does not write result files yet.
+                  {preview.name
+                    ? "No leaves the result open. One Yes approves the Markdown and the name, and writes the result."
+                    : "No leaves the result open. Yes records the approval and writes the result."}
                 </p>
               </>
             )}
@@ -365,10 +413,10 @@ function BibliographyLine({ value }: { value: Bibliography }) {
   );
 }
 
-function Decision({ busy, decide }: { busy: boolean; decide: (decision: "yes" | "no") => void }) {
+function Decision({ busy, yesDisabled, decide }: { busy: boolean; yesDisabled?: boolean; decide: (decision: "yes" | "no") => void }) {
   return (
     <div className="actions">
-      <button type="button" disabled={busy} onClick={() => decide("yes")}>
+      <button type="button" disabled={busy || yesDisabled} onClick={() => decide("yes")}>
         Yes, approve
       </button>
       <button type="button" disabled={busy} onClick={() => decide("no")}>
@@ -378,11 +426,354 @@ function Decision({ busy, decide }: { busy: boolean; decide: (decision: "yes" | 
   );
 }
 
-function ResultTab() {
+/** Blob URLs of the images of one revision, by the file name in the Markdown. */
+function useResultImages(paper: string, revision: string | undefined, images: ResultImage[] | undefined) {
+  const [urls, setUrls] = useState<Record<string, string | undefined>>({});
+  const key = revision ? revision + ":" + (images ?? []).map((i) => i.file ?? "").join(",") : "";
+  useEffect(() => {
+    setUrls({});
+    if (!revision) return;
+    let live = true;
+    const made: string[] = [];
+    for (const img of images ?? []) {
+      if (!img.file) continue;
+      api(ep.resultImageURL(paper, revision, img.id))
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error("no image"))))
+        .then((blob) => {
+          const url = URL.createObjectURL(blob);
+          if (!live) return URL.revokeObjectURL(url);
+          made.push(url);
+          setUrls((u) => ({ ...u, [img.file!]: url }));
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      live = false;
+      made.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [paper, key]);
+  return urls;
+}
+
+function ResultTab({ paper }: { paper: PaperDetail }) {
+  const res = useResource(() => ep.result(paper.digest), [paper.digest], ["result", "changeset", "run"]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const state = res.data;
+  const current = state?.current ?? undefined;
+  const nameRes = useResource(
+    paper.catalogId && current ? () => ep.paperName(paper.digest) : null,
+    [paper.digest, current?.revision],
+    ["result"],
+  );
+  const exportRes = useResource(
+    paper.catalogId ? () => ep.exportState(paper.digest) : null,
+    [paper.digest, current?.revision],
+    ["result"],
+  );
+  const [editingName, setEditingName] = useState(false);
+  const [checkedProposal, setCheckedProposal] = useState<NameProposal>();
+  const [nameDirty, setNameDirty] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [nameBusy, setNameBusy] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportedPath, setExportedPath] = useState("");
+  const images = useResultImages(paper.digest, current?.revision, current?.images);
+  const show = useCallback(() => go({ screen: "paper", id: paper.digest, tab: "review" }), [paper.digest]);
+
+  useEffect(() => {
+    setExportedPath("");
+  }, [current?.revision, nameRes.data?.current?.revision]);
+
+  const run = async (command: () => Promise<ResultState>) => {
+    setError("");
+    setBusy(true);
+    try {
+      await command();
+    } catch (e) {
+      setError(
+        e instanceof ApiError && e.conflict
+          ? ((e.body as { error?: string })?.error === "version_conflict" ? "The result changed. The page shows the latest state." : e.message)
+          : e instanceof Error
+            ? e.message
+            : "The command failed.",
+      );
+    } finally {
+      setBusy(false);
+      res.reload();
+    }
+  };
+
+  if (res.error && !state)
+    return (
+      <section className="panel">
+        <h2>Result</h2>
+        <p className="notice error">{res.error.message}</p>
+        <button type="button" disabled={res.loading} onClick={res.reload}>
+          Retry
+        </button>
+      </section>
+    );
+  if (!state) return <p className="muted">Loading…</p>;
+  const pending = state.pending;
+  const failures = current?.images.filter((i) => !i.file) ?? [];
+  const activeProposal = checkedProposal ?? nameRes.data?.proposal;
   return (
     <section className="panel">
       <h2>Result</h2>
-      <p>Apply is not available in this version. Approved change sets are recorded and wait for Apply.</p>
+      {res.error && <p className="notice error">The result below is from the last successful load and can be out of date.</p>}
+      {state.error && <p className="notice error">{state.error}</p>}
+      {pending && (
+        <div className="notice attention">
+          {pending.blocked ? (
+            <p>
+              An approved result was not written completely. {pending.blocked} Go to{" "}
+              <a href={href({ screen: "paper", id: paper.digest, tab: "confirm" })}>Confirm</a>.
+            </p>
+          ) : (
+            <>
+              <p>An approved result was not written completely. Nothing continues by itself.</p>
+              <button type="button" disabled={busy} onClick={() => run(() => ep.continueApply(paper.digest, pending.previewId, pending.remaining))}>
+                Continue the remaining {pending.remaining} {pending.remaining === 1 ? "change" : "changes"}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {error && <p className="notice error">{error}</p>}
+      {paper.catalogId && current && (
+        <>
+          <h3>Paper name</h3>
+          {nameRes.error && <p className="notice error">{nameRes.error.message}</p>}
+          {nameRes.data && (
+            <>
+              <p>
+                {nameRes.data.current ? (
+                  <>
+                    Approved name: <span className="mono">{nameRes.data.current.displayName}</span>
+                  </>
+                ) : (
+                  "No name is approved yet."
+                )}
+              </p>
+              {!editingName ? (
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={busy || nameBusy}
+                    onClick={() => {
+                      setNameError("");
+                      setCheckedProposal(nameRes.data!.proposal);
+                      setNameDirty(false);
+                      setEditingName(true);
+                    }}
+                  >
+                    Change name
+                  </button>
+                </div>
+              ) : (
+                activeProposal && (
+                  <>
+                    <NameEditor
+                      proposal={activeProposal}
+                      busy={nameBusy}
+                      onDirtyChange={setNameDirty}
+                      onCheck={async (fields) => {
+                        setNameError("");
+                        setNameBusy(true);
+                        try {
+                          const prop = await ep.checkName(paper.digest, fields);
+                          setCheckedProposal(prop);
+                          setNameDirty(false);
+                        } catch (e) {
+                          setNameError(e instanceof Error ? e.message : "Could not check the name.");
+                        } finally {
+                          setNameBusy(false);
+                        }
+                      }}
+                    />
+                    <div className="actions">
+                      <button
+                        type="button"
+                        disabled={nameBusy || nameDirty || nameHasBlocker(activeProposal)}
+                        onClick={async () => {
+                          setNameError("");
+                          setNameBusy(true);
+                          try {
+                            await ep.saveName(
+                              paper.digest,
+                              fieldsFromProposal(activeProposal),
+                              activeProposal.displayName,
+                              activeProposal.expected,
+                            );
+                            setEditingName(false);
+                            setCheckedProposal(undefined);
+                            setNameDirty(false);
+                            nameRes.reload();
+                            exportRes.reload();
+                          } catch (e) {
+                            if (e instanceof ApiError && e.conflict) {
+                              setNameError("The name changed before saving. Check the updated proposal and try again.");
+                              setCheckedProposal(undefined);
+                              nameRes.reload();
+                            } else {
+                              setNameError(e instanceof Error ? e.message : "Could not save the name.");
+                            }
+                          } finally {
+                            setNameBusy(false);
+                          }
+                        }}
+                      >
+                        Save name
+                      </button>
+                      <button
+                        type="button"
+                        disabled={nameBusy}
+                        onClick={() => {
+                          setEditingName(false);
+                          setCheckedProposal(undefined);
+                          setNameDirty(false);
+                          setNameError("");
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </>
+                )
+              )}
+              {nameError && <p className="notice error">{nameError}</p>}
+            </>
+          )}
+        </>
+      )}
+      {paper.catalogId && (
+        <>
+          <h3>Export</h3>
+          {exportRes.error && <p className="notice error">{exportRes.error.message}</p>}
+          {exportRes.data && (
+            <>
+              {exportRes.data.blocked ? (
+                <p className="notice attention">{exportRes.data.blocked}</p>
+              ) : exportRes.data.exported ? (
+                <p className="notice">
+                  {exportedPath === exportRes.data.folder ? "Exported to " : "This revision is already exported at "}
+                  <span className="mono">{exportRes.data.folder}</span>.
+                </p>
+              ) : (
+                <div className="actions">
+                  <button
+                    type="button"
+                    disabled={busy || exportBusy}
+                    onClick={async () => {
+                      const target = exportRes.data!;
+                      if (!target.name || !target.revision || !target.nameRevision) return;
+                      setExportError("");
+                      setExportBusy(true);
+                      try {
+                        const done = await ep.exportPaper(paper.digest, target.name, target.revision, target.nameRevision);
+                        setExportedPath(done.folder ?? target.folder ?? "");
+                        exportRes.reload();
+                      } catch (e) {
+                        if (e instanceof ApiError && e.conflict) {
+                          const msg = (e.body as { error?: string })?.error;
+                          setExportError(
+                            msg === "version_conflict"
+                              ? "The result or name changed before export. Check the updated folder and try again."
+                              : e.message,
+                          );
+                          exportRes.reload();
+                        } else {
+                          setExportError(e instanceof Error ? e.message : "Could not export this revision.");
+                        }
+                      } finally {
+                        setExportBusy(false);
+                      }
+                    }}
+                  >
+                    Export
+                  </button>
+                  {exportRes.data.folder && (
+                    <span className="meta">
+                      Folder: <span className="mono">{exportRes.data.folder}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+              {exportError && <p className="notice error">{exportError}</p>}
+            </>
+          )}
+        </>
+      )}
+      {current ? (
+        <>
+          <p className="meta">
+            Revision <span className="mono">{current.revision}</span> · Folder <span className="mono">{current.folder}</span>
+          </p>
+          {failures.length > 0 && (
+            <div className="notice attention">
+              <p>
+                <span className="mono">{failures.length}</span> {failures.length === 1 ? "image was" : "images were"} not written. The result is complete without{" "}
+                {failures.length === 1 ? "it" : "them"}.
+              </p>
+              <ul>
+                {failures.map((f, n) => (
+                  <li key={n}>
+                    <span className="mono">{f.id}</span>: {f.failure}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="doc-scroll" tabIndex={0} role="group" aria-label="Approved Markdown">
+            <Markdown text={current.markdown} pages={paper.pages} onShow={show} images={images} />
+          </div>
+        </>
+      ) : (
+        !pending && <p>No result is written yet. Approve a Markdown result in the Confirm tab to write it.</p>
+      )}
+      {state.revisions.length > 0 && (
+        <>
+          <h3>Revisions</h3>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Revision</th>
+                <th scope="col">Created</th>
+                <th scope="col" className="num">
+                  Images
+                </th>
+                <th scope="col" className="num">
+                  Not written
+                </th>
+                <th scope="col">
+                  Action
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.revisions.map((r) => (
+                <tr key={r.revision}>
+                  <td className="mono">{r.revision}</td>
+                  <td>{r.error ? <span className="status review">{r.error}</span> : new Date(r.created).toLocaleString()}</td>
+                  <td className="num mono">{r.images}</td>
+                  <td className="num mono">{r.failed}</td>
+                  <td>
+                    {r.current ? (
+                      "Current"
+                    ) : (
+                      <button type="button" disabled={busy || !!r.error} onClick={() => run(() => ep.useRevision(paper.digest, r.revision, current?.revision ?? ""))}>
+                        Use this revision
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </section>
   );
 }

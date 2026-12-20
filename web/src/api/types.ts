@@ -16,6 +16,7 @@ export type Lifecycle = {
   reviewsWaiting: number; // open review items across papers
   callsWaiting: number;
   callsPaused: number; // calls paused by a detected CLI change
+  pipelines: number; // runs not finished, for the selected profile
   longCall: boolean;
   needsQuitChoice?: boolean;
   background: boolean;
@@ -169,7 +170,7 @@ export type Change = {
   proposed: string | null; // null: missing output acknowledged, no text
   warnings?: string[];
 };
-export type PreviewRequest = { paper: string; run: string; override?: boolean };
+export type PreviewRequest = { paper: string; run: string; override?: boolean; nameFields?: NameInput };
 export type Preview = {
   bibliography?: Bibliography;
   previewId: string;
@@ -177,11 +178,119 @@ export type Preview = {
   changes?: Change[];
   unresolved?: { item: string; page: number; reason: string }[];
   document?: { callId: string; digest: string };
+  name?: NameProposal;
   warnings?: string[];
 };
-export type ConfirmResult = { previewId: string; digest: string; decision: "yes" | "no" };
+export type ConfirmResult = { previewId: string; digest: string; decision: "yes" | "no"; applyError?: string };
+
+// ---- approved result ----
+export type ResultImage = { id: string; page?: number; bbox?: number[]; file?: string; width?: number; height?: number; failure?: string };
+export type ResultRevision = {
+  revision: string;
+  created: string;
+  run: string;
+  markdown: string;
+  images: number;
+  failed: number;
+  current: boolean;
+  error?: string;
+};
+export type ResultState = {
+  paper: string;
+  current: { revision: string; folder: string; markdown: string; images: ResultImage[]; warnings: string[] } | null;
+  revisions: ResultRevision[];
+  pending: { previewId: string; remaining: number; blocked?: string } | null;
+  error?: string;
+};
+
+// ---- paper names and export ----
+export type NameField = { value: string; origin: string; original?: string };
+export type NameFields = {
+  year: NameField;
+  journal: NameField;
+  short_name: NameField;
+  title: NameField;
+  other_details: NameField;
+};
+export type NameInput = {
+  year: string;
+  journal: string;
+  short_name: string;
+  title: string;
+  other_details: string;
+};
+export type NameChange = {
+  field: string;
+  offset: number;
+  original: string;
+  replacement: string;
+  reason: string;
+};
+export type NameProposal = {
+  fields: NameFields;
+  displayName: string;
+  changes: NameChange[];
+  missing: string[];
+  problem?: string;
+  originalTitle?: string;
+  expected: string;
+};
+export type PaperName = {
+  seq: number;
+  entry: string;
+  revision: string;
+  fields: NameFields;
+  displayName: string;
+  approvedAt: string;
+};
+export type NameState = {
+  current: PaperName | null;
+  proposal: NameProposal;
+};
+export type ExportState = {
+  folder?: string;
+  name?: string;
+  revision?: string;
+  nameRevision?: string;
+  images: number;
+  exported: boolean;
+  blocked?: string;
+};
 
 // ---- notices and events ----
 export type Notice = { id: string; off?: boolean; warning?: string };
 export type Notification = { paper?: string; run?: string; snapshotVersion: number };
 export type Conflict = { error: string; latest?: string; digest?: string };
+
+// ---- deletion, trash and consistency check ----
+export type Dependent = { kind: string; label: string; detail?: string; count?: number; bytes?: number };
+export type TrashPlan = {
+  kind: "paper" | "run";
+  entry: string;
+  run?: string;
+  title: string;
+  items: Dependent[];
+  kept: string[];
+  blocked?: string;
+  digest: string;
+};
+export type TrashItem = {
+  id: string;
+  kind: "paper" | "run";
+  entry: string;
+  run?: string;
+  title: string;
+  created: string;
+  expires: string;
+  items: Dependent[];
+};
+export type TrashList = { items: TrashItem[]; digest: string; retentionDays: number };
+export type Mismatch = { kind: string; subject: string; detail: string };
+export type Consistency = { state: "pending" | "running" | "done" | "failed"; checked: string[]; mismatches: Mismatch[]; error?: string };
+
+// ---- app-wide settings ----
+export type AppSettings = {
+  concurrency: number;
+  maxConcurrency: number;
+  problem?: string; // settings.json is broken; the values are defaults
+};

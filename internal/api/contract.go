@@ -3,6 +3,7 @@ package api
 
 import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/naming"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
@@ -117,6 +118,64 @@ type PreviewRequest struct {
 	Override bool   `json:"override,omitempty"`
 	Paper    string `json:"paper"`
 	Run      string `json:"run"`
+	// NameFields are typed name values. frozenPreview embeds this struct and
+	// PreviewContent, so the JSON key must differ from PreviewContent's "name".
+	NameFields *NameInput `json:"nameFields,omitempty"`
+}
+
+// NameInput holds the five plain name field values typed by the user.
+type NameInput struct {
+	Year         string `json:"year"`
+	Journal      string `json:"journal"`
+	ShortName    string `json:"short_name"`
+	Title        string `json:"title"`
+	OtherDetails string `json:"other_details"`
+}
+
+// NameProposal is the proposed export name of one paper and its checks.
+type NameProposal struct {
+	Fields        naming.Fields   `json:"fields"`
+	DisplayName   string          `json:"displayName"`
+	Changes       []naming.Change `json:"changes"`
+	Missing       []string        `json:"missing"`
+	Problem       string          `json:"problem,omitempty"`
+	OriginalTitle string          `json:"originalTitle,omitempty"`
+	Expected      string          `json:"expected"`
+}
+
+// NameState is returned by GET /api/name and POST /api/name.
+type NameState struct {
+	Current  *workspace.PaperName `json:"current"`
+	Proposal NameProposal         `json:"proposal"`
+}
+
+type NameCheckRequest struct {
+	Paper  string    `json:"paper"`
+	Fields NameInput `json:"fields"`
+}
+
+type NameSaveRequest struct {
+	Paper       string    `json:"paper"`
+	Fields      NameInput `json:"fields"`
+	DisplayName string    `json:"displayName"`
+	Expected    string    `json:"expected"`
+}
+
+type ExportState struct {
+	Folder       string `json:"folder,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Revision     string `json:"revision,omitempty"`
+	NameRevision string `json:"nameRevision,omitempty"`
+	Images       int    `json:"images"`
+	Exported     bool   `json:"exported"`
+	Blocked      string `json:"blocked,omitempty"`
+}
+
+type ExportRequest struct {
+	Paper        string `json:"paper"`
+	Name         string `json:"name"`
+	Revision     string `json:"revision"`
+	NameRevision string `json:"nameRevision"`
 }
 type PreviewRef struct {
 	PreviewID string `json:"previewId"`
@@ -150,6 +209,7 @@ type PreviewContent struct {
 	Changes      []Change            `json:"changes"`
 	Unresolved   []Unresolved        `json:"unresolved"`
 	Document     *DocumentChange     `json:"document,omitempty"`
+	Name         *NameProposal       `json:"name,omitempty"`
 	Warnings     []string            `json:"warnings"`
 }
 type PreviewResponse struct {

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getJSON, postJSON } from "../api/client";
 import { useResource } from "../lib/hooks";
 import type { Selection } from "./Profiles";
+import { AppSettings } from "./AppSettings";
 
 import type { Limit, ProfileSettings } from "../api/types";
 type Usage = { cli: string; counted: number; possible: number; dayStarts: number; warning: boolean; hold: string; pending: string[] };
@@ -65,6 +66,7 @@ export function Settings({ selection }: { selection: Selection }) {
   return (
     <details>
       <summary>Settings and usage</summary>
+      <AppSettings />
       <label>
         Settings and presets{" "}
         <select disabled={busy} value={source} onChange={(e) => void copy(e.target.value)}>

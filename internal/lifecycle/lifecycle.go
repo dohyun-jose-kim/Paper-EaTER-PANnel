@@ -44,13 +44,16 @@ type Work interface {
 
 type State struct {
 	Progress
-	NeedsQuitChoice bool      `json:"needsQuitChoice,omitempty"`
-	LongCall        bool      `json:"longCall"`
-	Tabs            int       `json:"tabs"`
-	Spines          int       `json:"spines"`
-	Background      bool      `json:"background"`
-	ForceAvailable  bool      `json:"forceAvailable"`
-	Ask             *Question `json:"ask,omitempty"`
+	NeedsQuitChoice bool `json:"needsQuitChoice,omitempty"`
+	LongCall        bool `json:"longCall"`
+	Tabs            int  `json:"tabs"`
+	Spines          int  `json:"spines"`
+	// Pipelines counts runs that have not finished. The API fills it from
+	// work state, not from connections, calls, or review items.
+	Pipelines      int       `json:"pipelines"`
+	Background     bool      `json:"background"`
+	ForceAvailable bool      `json:"forceAvailable"`
+	Ask            *Question `json:"ask,omitempty"`
 }
 
 type Question struct {

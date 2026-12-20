@@ -44,6 +44,18 @@ struct Snap: Decodable {
     var background: Bool
 }
 
+// One reason to notify the user. The backend derives the set from run state
+// (issue 41). Kinds: review, change, complete, failed. The ID is stable for
+// one run and kind. It is also the notification identifier.
+struct Alert: Decodable {
+    var id: String
+    var kind: String
+    var own: Bool
+    var paper: String?
+    var title: String?
+    var count: Int?
+}
+
 enum Choice: String { case stop, background, cancel, force }
 
 @MainActor final class Model: ObservableObject {
@@ -63,6 +75,8 @@ enum Choice: String { case stop, background, cancel, force }
     var origin = "", token = ""
     var onTabClosed: ((Snap) -> Void)?
     var onState: ((Snap) -> Void)?
+    var onAlerts: (([Alert], Bool) -> Void)?  // the full set; true for the first set since launch
+    var alertsSeen = false
     var onExit: (() -> Void)?
     init(model: Model) { self.model = model }
 
@@ -136,6 +150,22 @@ enum Choice: String { case stop, background, cancel, force }
         return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
     }
 
+    func getAlerts() async -> [Alert]? {
+        var r = URLRequest(url: URL(string: origin + "/api/alerts")!, timeoutInterval: 10)
+        r.setValue(token, forHTTPHeaderField: "X-App-Token")
+        guard let (d, response) = try? await URLSession.shared.data(for: r),
+            (response as? HTTPURLResponse)?.statusCode == 200
+        else { return nil }
+        return try? JSONDecoder().decode([Alert].self, from: d)
+    }
+
+    // The event stream starts at the newest event, so read the current set after each connect.
+    func seedAlerts() async {
+        guard let list = await getAlerts() else { return }
+        onAlerts?(list, !alertsSeen)
+        alertsSeen = true
+    }
+
     // fetch-SSE client, the same contract the Chrome tab uses.
     func stream() async {
         var lastID: String?
@@ -150,6 +180,7 @@ enum Choice: String { case stop, background, cancel, force }
                     throw URLError(.badServerResponse)
                 }
                 model.connected = true
+                Task { await seedAlerts() }
                 var type = ""
                 var id = ""
                 for try await line in bytes.lines {
@@ -162,6 +193,9 @@ enum Choice: String { case stop, background, cancel, force }
                         if type == "lifecycle", let s = try? JSONDecoder().decode(Snap.self, from: d) {
                             model.s = s
                             onState?(s)
+                        }
+                        if type == "alerts", let list = try? JSONDecoder().decode([Alert].self, from: d) {
+                            onAlerts?(list, false)
                         }
                         if type == "tab-closed",
                             let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
@@ -308,6 +342,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
 
         backend.onTabClosed = { [weak self] s in self?.tabClosed(s) }
         backend.onExit = { [weak self] in self?.backendExited() }
+        backend.onAlerts = { [weak self] list, seed in self?.alertsChanged(list, seed: seed) }
         backend.onState = { [weak self] s in
             self?.refreshIcon()
             if s.forceAvailable { self?.offerForce() }
@@ -352,6 +387,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
     }
 
     func openDashboard(view: String? = nil) {
+        // One working Dashboard per session. If it is connected, do not open a
+        // second tab. Bring Chrome to the front. Automatic activation of the
+        // right tab is undecided. A requested view reaches the Dashboard
+        // through the backend; if that fails, open the view in a new tab.
+        if (model.s?.tabs ?? 0) > 0 {
+            NSRunningApplication.runningApplications(withBundleIdentifier: "com.google.Chrome").first?.activate()
+            if let view {
+                Task {
+                    if await backend.request("/api/dashboard/navigate", ["view": view]) == nil {
+                        openDashboardTab(view: view)
+                    }
+                }
+            }
+            return
+        }
+        openDashboardTab(view: view)
+    }
+
+    func openDashboardTab(view: String?) {
         var target = URLComponents(url: backend.dashboardURL, resolvingAgainstBaseURL: false)!
         if let view { target.queryItems = [URLQueryItem(name: "view", value: view)] }
         let p = Process()
@@ -404,6 +458,96 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             }
         }
     }
+    // MARK: alert notifications
+
+    // Alert IDs already posted or seen. The set survives reconnects, so a
+    // repeated set posts nothing. An ID leaves the set when its reason ends.
+    var posted = Set<String>()
+
+    func alertsChanged(_ list: [Alert], seed: Bool) {
+        let ids = Set(list.map(\.id))
+        let center = UNUserNotificationCenter.current()
+        let gone = posted.subtracting(ids)
+        if !gone.isEmpty {
+            center.removeDeliveredNotifications(withIdentifiers: Array(gone))
+            center.removePendingNotificationRequests(withIdentifiers: Array(gone))
+            posted.subtract(gone)
+        }
+        if seed {
+            // Old alerts are not announced again. Remove notices of an earlier launch whose reason ended.
+            Task {
+                let old = await center.deliveredNotifications()
+                    .filter { $0.request.content.userInfo["alert"] != nil && !ids.contains($0.request.identifier) }
+                    .map(\.request.identifier)
+                center.removeDeliveredNotifications(withIdentifiers: old)
+            }
+        }
+        for a in list where !posted.contains(a.id) {
+            posted.insert(a.id)
+            if !seed { postAlert(a) }
+        }
+    }
+
+    func alertText(_ a: Alert) -> (String, String) {
+        var subject = "A paper in another profile"
+        if a.own {
+            let name = (a.title ?? "").prefix(100)
+            subject = name.isEmpty ? "A paper" : "\u{201C}\(name)\u{201D}"
+        }
+        switch a.kind {
+        case "review":
+            let n = a.count ?? 0
+            return ("Review needed", n > 0
+                ? "\(subject) has \(n) review \(n == 1 ? "item" : "items") waiting." : "\(subject) waits for your review.")
+        case "change": return ("CLI change needs a decision", "\(subject) is paused until you decide.")
+        case "failed": return ("Pipeline failed", "\(subject) failed.")
+        default: return ("Pipeline complete", "\(subject) is complete.")
+        }
+    }
+
+    func postAlert(_ a: Alert) {
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let st = await center.notificationSettings()
+            guard st.authorizationStatus == .authorized || st.authorizationStatus == .provisional else {
+                log("notify-fallback", ["status": st.authorizationStatus.rawValue, "kind": a.kind])
+                showPopover()
+                return
+            }
+            let c = UNMutableNotificationContent()
+            (c.title, c.body) = alertText(a)
+            c.userInfo = ["alert": a.id]
+            do {
+                // The same identifier replaces an earlier notice of this run and kind.
+                try await center.add(UNNotificationRequest(identifier: a.id, content: c, trigger: nil))
+                log("notify-post", ["kind": a.kind])
+            } catch {
+                log("notify-post", ["error": error.localizedDescription])
+                showPopover()
+            }
+        }
+    }
+
+    // Check the target again. The reason may have ended, or the paper may belong to another profile.
+    func alertClicked(_ id: String) {
+        Task {
+            guard let a = await backend.getAlerts()?.first(where: { $0.id == id }) else {
+                log("notify-stale")
+                showPopover()
+                return
+            }
+            guard a.own, let paper = a.paper else {
+                openDashboard()
+                return
+            }
+            switch a.kind {
+            case "review": openDashboard(view: "paper/\(paper)/review")
+            case "change": openDashboard(view: "pauses")
+            default: openDashboard(view: "paper/\(paper)/result")
+            }
+        }
+    }
+
     nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification)
         async -> UNNotificationPresentationOptions
     { [.banner, .list] }
@@ -411,9 +555,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         _ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse
     ) async {
         let id = r.actionIdentifier
+        let alert = r.notification.request.content.userInfo["alert"] as? String
         await MainActor.run {
             log("notify-action", ["action": id])
-            if id == "STOP" { NSApp.terminate(nil) } else { openDashboard() }
+            if let alert {
+                alertClicked(alert)
+            } else if id == "STOP" { NSApp.terminate(nil) } else { openDashboard() }
         }
     }
 

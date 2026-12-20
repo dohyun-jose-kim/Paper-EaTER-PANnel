@@ -3,8 +3,13 @@ import { getJSON, newRequestId, postJSON, upload } from "./client";
 import type {
   ChangePause,
   ConfirmResult,
+  Consistency,
   DraftResponse,
+  ExportState,
   Lifecycle,
+  NameInput,
+  NameProposal,
+  NameState,
   Notice,
   PaperDetail,
   PaperRecord,
@@ -12,9 +17,12 @@ import type {
   Preview,
   PreviewRequest,
   ResponseRequest,
+  ResultState,
   RouteOption,
   RunState,
   SavedResponse,
+  TrashList,
+  TrashPlan,
   WireSnapshot,
 } from "./types";
 
@@ -51,3 +59,28 @@ export const resolvePause = (id: number, decision: "continue" | "cancel") =>
   postJSON<ChangePause[]>("/api/pauses/resolve", { id, decision });
 
 export const fileURL = (path: string) => "/api/file?path=" + q(path);
+
+export const result = (paperId: string) => getJSON<ResultState>("/api/result?paper=" + q(paperId));
+export const continueApply = (paper: string, previewId: string, remaining: number) =>
+  postJSON<ResultState>("/api/result/continue", { paper, previewId, remaining });
+export const useRevision = (paper: string, revision: string, expected: string) =>
+  postJSON<ResultState>("/api/result/revision", { requestId: newRequestId(), paper, revision, expected });
+export const resultImageURL = (paper: string, revision: string, id: string) =>
+  "/api/result/image?paper=" + q(paper) + "&revision=" + q(revision) + "&id=" + q(id);
+
+export const paperName = (paperId: string) => getJSON<NameState>("/api/name?paper=" + q(paperId));
+export const checkName = (paper: string, fields: NameInput) => postJSON<NameProposal>("/api/name/check", { paper, fields });
+export const saveName = (paper: string, fields: NameInput, displayName: string, expected: string) =>
+  postJSON<NameState>("/api/name", { paper, fields, displayName, expected });
+
+export const exportState = (paperId: string) => getJSON<ExportState>("/api/export?paper=" + q(paperId));
+export const exportPaper = (paper: string, name: string, revision: string, nameRevision: string) =>
+  postJSON<ExportState>("/api/export", { paper, name, revision, nameRevision });
+
+export const trashPlan = (kind: string, entry: string, run = "") =>
+  getJSON<TrashPlan>("/api/trash/plan?kind=" + q(kind) + "&entry=" + q(entry) + "&run=" + q(run));
+export const trashMove = (p: TrashPlan) => postJSON<unknown>("/api/trash/move", { kind: p.kind, entry: p.entry, run: p.run, digest: p.digest });
+export const trashList = () => getJSON<TrashList>("/api/trash");
+export const trashPutBack = (id: string) => postJSON<unknown>("/api/trash/put", { id });
+export const trashEmpty = (digest: string) => postJSON<unknown>("/api/trash/empty", { digest, permanent: true });
+export const consistency = () => getJSON<Consistency>("/api/consistency");

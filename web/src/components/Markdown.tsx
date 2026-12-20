@@ -1,8 +1,9 @@
 // Renders the Markdown result of a whole-paper call. The text is untrusted
 // model output: this file builds React elements only, shows unknown HTML as
-// text and never loads an image. Every scan is linear in the text length and
+// text. It shows an image only when the caller gives a blob URL for that file
+// (see ImagesContext); it never loads a URL from the text. Every scan is linear in the text length and
 // nesting is limited, so malformed Markdown cannot block the page.
-import { createElement, memo, useMemo, type ReactNode } from "react";
+import { createContext, createElement, memo, useContext, useMemo, type ReactNode } from "react";
 import type { Box } from "../api/types";
 
 /** Moves the PDF pane to a page. box is absent when the result gives no usable region. */
@@ -309,8 +310,25 @@ function inline(src: string): ReactNode[] {
   return root.children;
 }
 
-/** The app has no image files: name the image instead of loading it. */
+/**
+ * The images of the shown result: file name in the text (figures/<id>.png) to a
+ * blob URL made by the caller, or to undefined when the image does not exist.
+ * Without a map, the text names the image and loads nothing.
+ */
+export const ImagesContext = createContext<Record<string, string | undefined> | undefined>(undefined);
+
 function Figure({ label, file }: { label: string; file: string }) {
+  const images = useContext(ImagesContext);
+  if (images) {
+    const url = images[file];
+    return url ? (
+      <img className="result-image" src={url} alt={label || "Image"} title={file} />
+    ) : (
+      <span className="figure-placeholder" title={file}>
+        {label || "Image"} <small>(no image for this link)</small>
+      </span>
+    );
+  }
   return (
     <span className="figure-placeholder" title={file}>
       {label || "Image"} <small>(image not shown)</small>
@@ -613,10 +631,24 @@ const expandIndent = (line: string) => {
 };
 
 /** Markdown renders text once per text: keep onShow stable. pages is the page count of the PDF. */
-export const Markdown = memo(function Markdown({ text, pages, onShow }: { text: string; pages: number; onShow: ShowRegion }) {
+export const Markdown = memo(function Markdown({
+  text,
+  pages,
+  onShow,
+  images,
+}: {
+  text: string;
+  pages: number;
+  onShow: ShowRegion;
+  images?: Record<string, string | undefined>;
+}) {
   const content = useMemo(
     () => blocks({ context: { pages, onShow }, slugs: new Map() }, text.split(/\r\n|\r|\n/).map(expandIndent), 0),
     [text, pages, onShow],
   );
-  return <div className="markdown">{content}</div>;
+  return (
+    <div className="markdown">
+      <ImagesContext.Provider value={images}>{content}</ImagesContext.Provider>
+    </div>
+  );
 });

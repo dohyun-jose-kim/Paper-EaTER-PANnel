@@ -1,6 +1,9 @@
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { captureToken, token } from "./api/client";
+import { captureToken, hashForView, token } from "./api/client";
+import { useRole } from "./api/dashboard";
+import { useEvents } from "./api/events";
+import { DuplicateTab } from "./components/DuplicateTab";
 import { TopBar } from "./components/TopBar";
 import { useRoute } from "./lib/hooks";
 import { Import, Library } from "./screens/Library";
@@ -9,12 +12,17 @@ import { Settings } from "./screens/Settings";
 import { Attention } from "./screens/Attention";
 import { Profiles } from "./screens/Profiles";
 import { Paper } from "./screens/Paper";
+import { ConsistencyNotice, TrashPanel } from "./screens/Trash";
 import "./app.css";
 
 captureToken();
 
 function App() {
   const route = useRoute();
+  // The launcher asks this Dashboard to show a view instead of opening a tab.
+  useEvents(["navigate"], (ev) => {
+    location.hash = hashForView((ev.data as { view?: string }).view ?? null);
+  });
   useEffect(() => {
     document.body.dataset.screen = route.screen === "paper" ? route.tab : route.screen;
     scrollTo(0, 0);
@@ -32,6 +40,7 @@ function App() {
         <>
           <TopBar />
           <main>
+            {s.enabled && <ConsistencyNotice />}
             {s.enabled && route.screen === "attention" && <Attention s={s} kind={route.kind} />}
             {route.screen === "library" && (
               <>
@@ -40,6 +49,7 @@ function App() {
                   <>
                     <Catalog />
                     <Settings selection={s} />
+                    <TrashPanel />
                   </>
                 )}
               </>
@@ -53,8 +63,16 @@ function App() {
   );
 }
 
+// Only the page that holds the Dashboard role renders the app.
+function Root() {
+  const role = useRole();
+  if (role === "duplicate") return <DuplicateTab />;
+  if (role === "checking") return null;
+  return <App />;
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 );

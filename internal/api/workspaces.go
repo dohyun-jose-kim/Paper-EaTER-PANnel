@@ -134,7 +134,7 @@ func (s *Server) checkCommandOwner(ctx context.Context, pattern string, r *http.
 	switch pattern {
 	case "GET /api/papers/{id}", "GET /api/papers/{id}/approvals":
 		entry = r.PathValue("id")
-	case "GET /api/review":
+	case "GET /api/review", "GET /api/result", "GET /api/result/image", "GET /api/name", "GET /api/export":
 		entry = r.URL.Query().Get("paper")
 	case "POST /api/plans/{runId}/approve":
 		id, err := owner(r.PathValue("runId"))
@@ -142,7 +142,7 @@ func (s *Server) checkCommandOwner(ctx context.Context, pattern string, r *http.
 			return err
 		}
 		entry = id
-	case "POST /api/plans", "POST /api/review/responses", "POST /api/changeset/preview", "POST /api/changeset/confirm":
+	case "POST /api/plans", "POST /api/review/responses", "POST /api/changeset/preview", "POST /api/changeset/confirm", "POST /api/result/continue", "POST /api/result/revision", "POST /api/name/check", "POST /api/name", "POST /api/export":
 		b, err := io.ReadAll(r.Body)
 		if err != nil {
 			return err

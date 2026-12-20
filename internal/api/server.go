@@ -37,6 +37,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/appsettings"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
@@ -45,19 +46,23 @@ import (
 // Config configures a Server.
 type Config struct {
 	Workspace      *workspace.Store
+	Trash          *workspace.Trash // optional; enables deletion, the trash and the consistency report
 	Reference      benchmark.Reference
 	AckWarning     func(string) error
 	PendingWarning func() (*FileVaultNotice, error)
 	Loop           *Loop
 	Benchmark      func(context.Context) ([]benchmark.Record, error)
 	Lifecycle      *lifecycle.Lifecycle
-	Root           string // paper root served read-only through /api/file
-	Retain         int    // events retained for resume; default 256
+	Settings       *appsettings.Store // app-wide settings; nil disables the routes
+	Root           string             // paper root served read-only through /api/file
+	Retain         int                // events retained for resume; default 256
 }
 
 // Server is a running loopback server.
 type Server struct {
 	profile       profileState
+	dashboard     *dashboardRole
+	alerts        alertState
 	omitted       omissionCache
 	metadataMu    sync.RWMutex
 	noticeMu      sync.Mutex
@@ -113,7 +118,7 @@ func Start(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{cfg: cfg, root: root, token: randHex(32), ln: ln, addr: ln.Addr().String(),
-		epoch: randHex(4), waiters: map[chan struct{}]struct{}{}, done: make(chan struct{})}
+		epoch: randHex(4), waiters: map[chan struct{}]struct{}{}, done: make(chan struct{}), dashboard: newDashboardRole()}
 	s.origin = "http://" + s.addr
 	mux := http.NewServeMux()
 	// The product UI lives under /ui/. Browsers keep the #t= fragment across
@@ -122,10 +127,14 @@ func Start(cfg Config) (*Server, error) {
 	s.mountUI(mux)
 	mux.Handle("GET /api/benchmark", s.guard(http.HandlerFunc(s.benchmark)))
 	s.noticeRoutes(mux)
+	s.dashboardRoutes(mux)
+	s.alertRoutes(mux)
+	s.appSettingsRoutes(mux)
 	s.profileRoutes(mux)
 	if cfg.Workspace != nil {
 		s.batchRoutes(mux)
 		s.profileActivity(mux)
+		s.trashRoutes(mux)
 	}
 	if cfg.Loop != nil {
 		s.loopRoutes(mux)
@@ -159,6 +168,7 @@ func Start(cfg Config) (*Server, error) {
 						}
 					}
 					lc.Refresh()
+					s.refreshAlerts()
 				case <-s.done:
 					return
 				}
@@ -238,6 +248,13 @@ func (s *Server) guard(next http.Handler) http.Handler {
 			http.Error(w, "token required", http.StatusUnauthorized)
 			return
 		}
+		// A browser page that does not hold the Dashboard role may not change
+		// state. Claiming the role is the one exception.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && isBrowserPage(r) &&
+			r.URL.Path != "/api/dashboard/claim" && !s.dashboard.holds(r.Header.Get(pageHeader)) {
+			rejectDuplicate(w)
+			return
+		}
 		w.Header().Set("Cache-Control", "no-store")
 		next.ServeHTTP(w, r)
 	})
@@ -300,6 +317,11 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 func (s *Server) lifecycleCommand(w http.ResponseWriter, r *http.Request) {
 	lc := s.cfg.Lifecycle
 	if r.URL.Path == "/api/closing" {
+		// A page that closes frees the role at once. A duplicate never reaches
+		// this point: guard rejects it, so it cannot count as the Dashboard closing.
+		if isBrowserPage(r) {
+			s.dashboard.release(r.Header.Get(pageHeader))
+		}
 		lc.Closing()
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -421,6 +443,16 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	last := r.Header.Get("Last-Event-ID")
 	kind := r.Header.Get("X-Client")
 	lc := s.cfg.Lifecycle
+	page := r.Header.Get(pageHeader)
+	if kind == "tab" && isBrowserPage(r) {
+		// A duplicate page gets no stream and is not counted as a tab.
+		detach, ok := s.dashboard.attach(page)
+		if !ok {
+			rejectDuplicate(w)
+			return
+		}
+		defer detach()
+	}
 	if lc != nil && (kind == "tab" || kind == "spine") {
 		if last == "" {
 			s.mu.Lock()
@@ -446,6 +478,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	fl.Flush()
 	for {
+		s.dashboard.touch(page)
 		evs, resync, wait := s.since(last)
 		if resync {
 			s.mu.Lock()
@@ -560,4 +593,5 @@ func (s *Server) resultCommitted(p, run string) {
 	s.notify("run", p, run)
 	s.notify("review", p, run)
 	s.refreshWaiting(p)
+	s.refreshAlerts()
 }

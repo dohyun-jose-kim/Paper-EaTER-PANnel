@@ -34,8 +34,8 @@ The judge at the end of this line runs in development only. The app stops at the
 | No CLI version restriction | Implemented. No real call was made with the app. |
 | Protocol prompt and page images | Implemented with prompt p011. Codex gets all page images at 130 dpi and the text layer, as in the protocol runner. `claude` and `agy` read `paper.pdf`; `claude` was never run this way. |
 | Markdown result | Implemented. A result without one title and the ten sections in order is kept as invalid, with the reason. The suspended 3 and 5 votes and earlier runs keep the JSON format. |
-| Review with PDF and Markdown | Implemented. The Markdown is read-only (**LLM-Proposed** until item 1 below is decided). |
-| Confirm | Implemented. Yes approves the whole Markdown result of the latest run (**LLM-Proposed** until item 1 below is decided). Result files are not written yet. |
+| Review with PDF and Markdown | Implemented. The Markdown is read-only, as [decided](#result-decisions). |
+| Confirm | Implemented. Yes approves the whole Markdown result of the latest run, as [decided](#result-decisions), and writes the [result files](#backend-implementation-record--2026-12-20). |
 | Check for omitted text | Implemented. It only warns. |
 
 All rows were checked with the fake CLI only. The app has made no real model call with this pipeline.
@@ -69,10 +69,79 @@ Every screen design must follow this list.
 - **Difference from the Python script.** The script counts numbers. Printed line numbers in a preprint then lower the share of a complete result to 0.455.
 - **Limit.** The omission of a paragraph or of one page can stay below the limit. No warning does not prove a complete result.
 
-**Unresolved**
+### Result decisions
 
-1. Whether the user can edit the Markdown in Review, and what the user approves at the Confirm step.
-2. How the app stores the protocol Markdown beside its other result files ([#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18)).
+**Confirmed (user), 2026-12-20:**
+
+- **One flat image folder.** A result has one Markdown file and one `figures/` folder. The folder holds the images of figures, tables and display equations. This replaces the separate `figures/<figure-id>/`, `tables/<table-id>/` and `equations/<equation-id>/` folders of the [earlier layout](#naming-convention-and-proposed-workspace-structure).
+- **Read-only Markdown.** The user cannot edit the Markdown in Review for now. Yes at Confirm approves the whole Markdown result.
+
+- **Stable IDs.** Keep the current identifiers. The original PDF is identified by the SHA-256 of its bytes. A library entry has a random 256-bit ID, because one PDF can have separate review records in several profiles. Entries migrated from the first version keep the SHA-256 as their ID. Internal folders never use a title or a journal name.
+- **Name mapping in SQLite.** A table in the existing `app.sqlite` maps the entry ID to the approved name fields and the complete name. A rename adds a row; it never renames an internal folder. This replaces the proposed `names.json`.
+- **One naming rule for the export.** The export folder and its Markdown file both use the [agreed name](#naming-convention-and-proposed-workspace-structure) `<year>__<journal>__<short-name>__<title>__<other-details>`. This replaces the proposed `exports/<date>-<short-name>/`.
+- **Export package.** `exports/<name>/` holds `<name>.md`, `figures/` and `provenance.json` with the stable ID and the source SHA-256. An export never overwrites an existing one.
+- **Joint approval.** Confirm shows the proposed name, and the user can edit it. One Yes approves the content and the name.
+- **Languages.** Naming, mapping and export are written in Go. The screens stay in TypeScript.
+
+These decisions are implemented. See the [backend implementation record](#backend-implementation-record--2026-12-20).
+
+**Unresolved:** the export contents for the other deliverable modes ([#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18)).
+
+## Backend implementation record — 2026-12-20
+
+State of the branch `front-n-back`. All checks used the fake CLI. The app has made no real model call with these parts. The native notifications were compiled but never shown.
+
+### Result files
+
+**Implemented.** Yes at Confirm writes `result/<revision>/{paper.md, figures/<id>.png, provenance.json}` in the folder of the library entry. `current.json` names the active revision. The Result tab shows the images, lists the revisions and can make an earlier one current. After an interruption, nothing continues by itself: the tab shows the number of remaining changes, and the user continues.
+
+**LLM-Proposed**
+- A revision is a four-digit number in creation order. A number is never used again, also when its revision is in the trash.
+- The remaining changes are: each missing image, the document, the pointer and the record.
+- A missing or unusable image region does not stop the result. The tab lists the image and the reason.
+- When writing fails, the approval stays recorded and the response carries the reason.
+
+**Known limits.** A crash between the pointer move and its record leaves a rollback without a history entry. Abandoned staging folders are not removed. An older app version refuses a review log that contains the new event types.
+
+### Paper names and export
+
+**Implemented.** Confirm proposes the name from the bibliographic metadata of the Markdown. The user edits five fields, and one Yes approves the Markdown and the name. The table `paper_names` in `app.sqlite` keeps every approved name. The Result tab can change the name later and can export the current revision to `<workspace root>/exports/<name>/`.
+
+**LLM-Proposed**
+- The proposed short name is the word before the first colon of the title, otherwise the family name of the first author. The proposed other details are the first keyword, then `preprint` or `review` when that applies.
+- An edited name must be checked again before Yes. The check shows the complete name and each conversion.
+- An empty year, journal or title blocks Yes. `unknown-year` and `unknown-journal` are accepted.
+- Two papers in the library never share an approved name, also across profiles. The second one gets `-v2`.
+- A later rename changes no folder, also no earlier export.
+- When the export folder exists with other content, the app proposes the next free name with `-v<n>`. The Result tab shows the exact folder before the export. The same revision with the same name is not exported twice.
+- The exported `provenance.json` also holds the result and name revisions, the image list, the warnings and the model route. It holds no local path, account or profile name.
+
+**Known limits.** The comparison of names ignores case but does not treat equivalent Unicode forms as equal. A crash during an export can leave a hidden staging folder in `exports/`. A paper restored from the trash can have the same name as a newer paper; its export then gets `-v<n>`.
+
+### Deletion, trash and consistency
+
+**Implemented** for papers and runs: the list of dependents before deletion, the trash with restore, the 30-day period, and the read-only consistency check ([H-02 decision](#user-decisions-on-open-items--2026-12-13)).
+
+**LLM-Proposed**
+- The trash is `<workspace root>/trash/<item>/`, with one record in the SQLite table `trash_items`.
+- Each profile lists and empties its own items. The 30-day period applies to all profiles and is checked at the start of the app.
+- The run behind the current result cannot be deleted alone. The user first makes another revision current or deletes the paper.
+- The consistency check runs at every start in the background, because the app cannot detect a restore.
+
+**Known limits.** The review log is append-only, so records of a deleted run stay in it and are hidden. Emptying the trash does not remove a source PDF. The consistency check does not hash source PDFs. Deleting a paper does not delete its exports.
+
+### App settings, Dashboard role and alerts
+
+**Implemented**
+- `settings.json` in the data root holds the number of simultaneous model calls and the trash period. Settings shows the first value for all profiles. A change applies at once. A lower value stops no running call ([#4](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/4)).
+- One browser page holds the working Dashboard role. Another page explains this, opens no event stream and cannot change state. The top bar shows the number of active pipelines ([#40](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/40)).
+- The launcher posts a notification for a result that waits for review, a CLI change that needs a decision, a complete pipeline and a failed pipeline ([#41](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/41)).
+
+**LLM-Proposed**
+- The highest accepted number of simultaneous calls is 8. The supported maximum stays undecided in #4.
+- A damaged `settings.json` is reported and never overwritten. The app then uses the defaults, and no trash item expires.
+- The role stays with a page for 10 s after its connection ends, and for 45 s when the connection is open but silent. A closed or reloaded page frees it at once.
+- A result that waits for review gives only the review notification. Alerts of other profiles do not name the paper. Alerts that exist at launch are not announced again. A run that the user cancelled gives none.
 
 ## Whole-paper call default for Codex — 2026-12-20
 
@@ -109,7 +178,9 @@ Source: the LLM-feed protocol draft on branch `llm-centric-parser` ([`Protocol-f
 | D23 | Every `bbox` is in PDF points in the CropBox frame, origin at the top-left corner after rotation. Every Poppler call that reads positions or renders pages uses `-cropbox`. | Confirmed (user) |
 | D24 | Each display equation gets `id` (`eq-N`), `page`, `bbox`, and an image `figures/eq-N.png`. | Confirmed (user); notation open |
 
-**Unresolved: relation to the accepted result layout.** The [accepted layout](#naming-convention-and-proposed-workspace-structure) stores `figures/<figure-id>/` (image, `caption.md`, `figure.json`), `tables/<table-id>/`, and `equations/<equation-id>/` (`.tex`, image, JSON). The protocol output keeps captions and positions inside the Markdown and puts all images, including tables and equations, in one flat `figures/` folder. Neither replaces the other yet. Whether the protocol output becomes the readable `<paper-name>.md` of a result, an export, or a separate artifact is owned by #18.
+**Decided on 2026-12-20:** the flat `figures/` folder of the protocol applies ([result decisions](#result-decisions)). The next paragraph is the earlier state.
+
+**Earlier state: relation to the accepted result layout.** The [accepted layout](#naming-convention-and-proposed-workspace-structure) stores `figures/<figure-id>/` (image, `caption.md`, `figure.json`), `tables/<table-id>/`, and `equations/<equation-id>/` (`.tex`, image, JSON). The protocol output keeps captions and positions inside the Markdown and puts all images, including tables and equations, in one flat `figures/` folder. Neither replaces the other yet. Whether the protocol output becomes the readable `<paper-name>.md` of a result, an export, or a separate artifact is owned by #18.
 
 **App defect fixed on 2026-12-18 (`front-n-back`).** `internal/source/poppler/` now reads word boxes and renders pages in the CropBox frame, like `pdfinfo` page size and the PDF.js Review outline. A fixture test covers an offset CropBox, `/Rotate 90`, and both. The browser check of the Review outline at two viewport widths is deferred by the user until the screen design (#36) is applied; issue #39 stays open. Details: [contracts](system-design/contracts.md#source-coordinates-and-comparison-views).
 
@@ -406,7 +477,7 @@ Prototype observations (the decision prototype from commit `d8777a9`, removed on
   4. *Backup and restore:* rely on Time Machine. The app keeps the data root backup-friendly. After a restore, the first start checks record consistency and reports any mismatch instead of repairing it silently.
 - **H-06 encryption (Confirmed, option A):** rely on the operating system. The app creates the data root with `0700` permissions and checks FileVault at first run; if FileVault is off, it warns once and continues. The user does nothing when FileVault is on (it was on for this Mac on 2026-12-13). Not chosen: an encrypted volume for the data root (B), app-level encryption with a Keychain key (C), partial encryption (D). Scope note: `exports/` is plain Markdown for the wiki, and content sent to model providers is outside local encryption; backup and sync copies follow the user's OS settings.
 - **#15 naming direction (Confirmed):** directory names stay stable machine identifiers (digest-like). Human-facing names and categories live in a mapping record; a rename or recategorization changes only the mapping value, never the directory path. File and folder details: proposal pending from the agent; the full naming rule can wait.
-- **#15 file and folder layout (LLM-Proposed, accepted for the record by the user on 2026-12-13; the full naming rule is still open):**
+- **#15 file and folder layout (LLM-Proposed, accepted for the record by the user on 2026-12-13; the full naming rule is still open):** The [2026-12-20 decisions](#result-decisions) replace `names.json` and the `exports/` folder name below.
 
   ```text
   <data-root>/
@@ -843,7 +914,7 @@ For the filename journal field, replace spaces with hyphens after selecting the 
 
 The user accepted the proposed workspace layout and file formats as the current design baseline. Use a per-paper directory named with the specified stem, source/ for the input PDF, runs/<run-id>/calls/<call-id>/result/ for independently retained call outputs, current/ for the current approved result, and review/ for proposals and decision history. manifest.json holds stable paper identifiers and path mappings; run.json records execution scope, configuration, and status; provenance.json records each call's generation conditions.
 
-The common result layout is accepted:
+The common result layout was accepted. Since 2026-12-20 the [flat `figures/` folder](#result-decisions) replaces its separate figure, table and equation folders:
 
 - <paper-name>.md: a readable whole-paper document starting with the title.
 - document.json: section/paragraph hierarchy, stable element IDs, source mapping, relationships, and uncertainty.

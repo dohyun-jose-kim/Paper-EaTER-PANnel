@@ -40,6 +40,10 @@ type history struct {
 	decisions map[string]ChangeDecision
 	accepted  []ChangeDecision
 	judgments int
+	// applications are the recorded Apply outcomes by preview ID.
+	applications map[string]Application
+	// rollbacks are the recorded revision changes by request ID.
+	rollbacks map[string]Rollback
 }
 
 func (s *Server) reviewDir(p string) string {
@@ -50,7 +54,7 @@ func (s *Server) reviewDir(p string) string {
 	return filepath.Join(base, e.Directory(), "review")
 }
 func (s *Server) history(p string) (history, error) {
-	h := history{responses: map[string]ResponseRequest{}, requests: map[string]responseRecord{}, decisions: map[string]ChangeDecision{}, plans: map[string]string{}}
+	h := history{responses: map[string]ResponseRequest{}, requests: map[string]responseRecord{}, decisions: map[string]ChangeDecision{}, plans: map[string]string{}, applications: map[string]Application{}, rollbacks: map[string]Rollback{}}
 	dir := s.reviewDir(p)
 	if dir == "" {
 		return h, os.ErrNotExist
@@ -60,6 +64,10 @@ func (s *Server) history(p string) (history, error) {
 		return h, e
 	}
 	h.sequence = len(log.Events)
+	hidden, e := s.hiddenRuns(p)
+	if e != nil {
+		return h, e
+	}
 	for _, event := range log.Events {
 		var ref entryRef
 		if json.Unmarshal(event.Payload, &ref) != nil || ref.Schema != 1 || !digestID(ref.Digest) {
@@ -82,6 +90,9 @@ func (s *Server) history(p string) (history, error) {
 				return h, errors.New("invalid response history")
 			}
 			h.requests[rec.Command.RequestID] = rec
+			if hidden[rec.Command.Run] {
+				continue // the run is in the trash; the log keeps the record
+			}
 			prev := h.responses[rec.Command.Item]
 			h.responses[rec.Command.Item] = rec.Command
 			if rec.Command.Kind == "judgment" || prev.Kind == "judgment" {
@@ -101,9 +112,21 @@ func (s *Server) history(p string) (history, error) {
 				return h, e
 			}
 			h.decisions[d.PreviewID] = d
-			if d.Decision == "yes" {
+			if d.Decision == "yes" && !s.previewHidden(p, d.PreviewID, hidden) {
 				h.accepted = append(h.accepted, d)
 			}
+		case "application":
+			var a Application
+			if e = json.Unmarshal(data, &a); e != nil {
+				return h, e
+			}
+			h.applications[a.PreviewID] = a
+		case "rollback":
+			var r Rollback
+			if e = json.Unmarshal(data, &r); e != nil {
+				return h, e
+			}
+			h.rollbacks[r.RequestID] = r
 		default:
 			return h, errors.New("unknown review event")
 		}
@@ -448,7 +471,18 @@ func (s *Server) freeze(ctx context.Context, in PreviewRequest) (frozenPreview, 
 		}
 		out.Scope = run
 		if len(run.Documents) > 0 {
-			return out, out.describeDocument(run.Documents, i == len(snap.Runs)-1)
+			if err := out.describeDocument(run.Documents, i == len(snap.Runs)-1); err != nil {
+				return out, err
+			}
+			if s.cfg.Workspace != nil {
+				j := slices.IndexFunc(run.Documents, func(d pipeline.Document) bool { return d.CallID == out.Document.CallID })
+				prop, err := s.proposeName(ctx, entry, run.Documents[j].Text, in.NameFields)
+				if err != nil {
+					return out, err
+				}
+				out.Name = &prop
+			}
+			return out, nil
 		}
 		for _, pg := range run.Unscored {
 			out.Unresolved = append(out.Unresolved, Unresolved{fmt.Sprintf("unscored:%d:%s", pg.Number, pg.CallKind), pg.Number, pg.Reason})
@@ -564,10 +598,23 @@ func (s *Server) confirm(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if in.Decision == "yes" && !prev.Override && len(current.Unresolved) > 0 {
 		return nil, commandError{409, Conflict{Error: "review incomplete", Latest: reviewRef(p)}}
 	}
+	if in.Decision == "yes" && current.Name != nil {
+		if msg := nameRefusal(*current.Name); msg != "" {
+			return nil, invalid(msg)
+		}
+	}
 	if e = s.appendRecord(p, "changeset", d); e != nil {
 		return nil, e
 	}
 	s.refreshWaiting(p)
 	s.notify("changeset", p, prev.Run)
-	return d.ConfirmRequest, nil
+	out := ConfirmResponse{ConfirmRequest: d.ConfirmRequest}
+	// Yes on a Markdown result starts Apply at once. A failure leaves the
+	// approval without an application record. The user decides about Continue.
+	if in.Decision == "yes" && prev.Document != nil {
+		if e = s.apply(r.Context(), p, in.PreviewID); e != nil {
+			out.ApplyError = resultMessage(e)
+		}
+	}
+	return out, nil
 }

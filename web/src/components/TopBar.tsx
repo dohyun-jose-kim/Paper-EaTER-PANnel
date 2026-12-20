@@ -125,6 +125,7 @@ export function TopBar() {
   };
 
   const active = state?.phase === "processing" && state.current;
+  const pipelines = state ? `${state.pipelines} active ${state.pipelines === 1 ? "pipeline" : "pipelines"}` : "";
   const calls = state && state.planned ? `${state.done} of ${state.planned} calls done` : "No active run";
   // Review items, the unit the paper header and Review tab also count.
   const reviews = state ? `${state.reviewsWaiting} review ${state.reviewsWaiting === 1 ? "item" : "items"} waiting` : "";
@@ -140,6 +141,7 @@ export function TopBar() {
         <span className="mono" title={state ? phaseLabel[state.phase] : undefined}>
           {calls}
         </span>
+        {state && <span className="mono" data-testid="pipelines">{pipelines}</span>}
         {state && state.planned > 0 && <span className="mono">{clock(state.elapsedS)}</span>}
         {profileScope ? (
           <>

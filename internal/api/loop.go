@@ -69,6 +69,9 @@ func (s *Server) loopRoutes(m *http.ServeMux) {
 	}
 
 	s.registerRoutes(m, routes)
+	s.resultRoutes(m)
+	s.nameRoutes(m)
+	s.exportRoutes(m)
 }
 func (s *Server) noticeRoutes(m *http.ServeMux) {
 	s.registerRoutes(m, map[string]handler{"GET /api/notices": s.notices, "POST /api/notices/ack": s.ackNotice})
@@ -121,6 +124,9 @@ func (s *Server) registerRoutes(m *http.ServeMux, routes map[string]handler) {
 				r.Body = http.MaxBytesReader(w, r.Body, limit)
 			}
 			v, err := s.scopedRoute(pattern, r, f, w)
+			if _, ok := v.(served); ok && err == nil {
+				return
+			}
 			if err == nil {
 				writeJSON(w, 200, v)
 				return

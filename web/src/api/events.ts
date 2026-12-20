@@ -62,6 +62,10 @@ async function run() {
       const headers: Record<string, string> = { "X-Client": "tab" };
       if (lastId) headers["Last-Event-ID"] = lastId;
       const r = await api("/api/events", { headers });
+      if (r.status === 403 && r.headers.get("X-Dashboard") === "duplicate") {
+        started = false; // The duplicate page opens no stream. A later claim starts it again.
+        return;
+      }
       if (!r.ok || !r.body) throw new Error(String(r.status));
       setConnection("connected");
       await read(r.body, (ev) => {

@@ -110,6 +110,7 @@ func (s *Server) attention(_ http.ResponseWriter, r *http.Request) (any, error) 
 }
 func (s *Server) projected(ctx context.Context, st lifecycle.State) lifecycle.State {
 	if s.cfg.Workspace == nil {
+		st.Pipelines = s.pipelines(ctx, nil)
 		return st
 	}
 	s.profile.mu.RLock()
@@ -123,6 +124,7 @@ func (s *Server) projected(ctx context.Context, st lifecycle.State) lifecycle.St
 	st.CallsWaiting = 0
 	st.Done = 0
 	st.Planned = 0
+	st.Pipelines = 0
 	if active != "" {
 		entries, e := s.cfg.Workspace.Entries(ctx, active, true)
 		if e == nil {
@@ -131,6 +133,7 @@ func (s *Server) projected(ctx context.Context, st lifecycle.State) lifecycle.St
 				ids[e.ID] = true
 				st.ReviewsWaiting += s.cfg.Loop.Scheduler.OpenItems(e.ID)
 			}
+			st.Pipelines = s.pipelines(ctx, ids)
 			st.Current, st.CallElapsedS = s.cfg.Loop.Scheduler.CurrentFor(ids)
 			st.LongCall = st.Current != "" && st.CallElapsedS >= lifecycle.LongCallThreshold.Seconds()
 			_ = s.cfg.Workspace.DB.Reader().QueryRowContext(ctx, `SELECT count(*),count(*) FILTER(WHERE j.observation!='' OR j.state='cancelled'),count(*) FILTER(WHERE j.review_waiting=1) FROM jobs j JOIN approved_plans p ON p.run_id=j.run_id JOIN library_entries e ON e.profile=? AND (p.plan_path LIKE 'profiles/'||e.profile||'/papers/'||e.id||'/%' OR p.plan_path LIKE e.id||'/%')`, active).Scan(&st.Planned, &st.Done, &st.CallsWaiting)
@@ -173,4 +176,23 @@ func (s *Server) previewFile(p, id string) ([]byte, error) {
 		return nil, err
 	}
 	return readInside(base, filepath.Join(e.Directory(), "review", "previews", id+".json"))
+}
+
+// pipelines counts the runs that have not finished. A nil set counts all
+// runs. A run waiting for a limit or a CLI change decision still counts.
+func (s *Server) pipelines(ctx context.Context, papers map[string]bool) int {
+	if s.cfg.Loop == nil {
+		return 0
+	}
+	runs, err := s.cfg.Loop.Scheduler.RunSummaries(ctx)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, r := range runs {
+		if (r.Active || r.Waiting) && (papers == nil || papers[r.Paper]) {
+			n++
+		}
+	}
+	return n
 }

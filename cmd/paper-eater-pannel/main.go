@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/api"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/appsettings"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/lifecycle"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
@@ -111,7 +112,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	sched, err := scheduler.Open(db, scheduler.Config{Root: papers, Routes: routes, Workspace: store})
+	// A broken settings file is reported and kept. The app runs on defaults.
+	settings := appsettings.Open(filepath.Join(support, "settings.json"))
+	if err := settings.Problem(); err != nil {
+		log.Printf("settings.json: %v; using defaults and leaving the file unchanged", err)
+	}
+	sched, err := scheduler.Open(db, scheduler.Config{Root: papers, Routes: routes, Workspace: store, Concurrency: settings.Get().Concurrency})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -120,6 +126,24 @@ func main() {
 			log.Print(err)
 		}
 	}()
+	// Finish interrupted deletions, purge expired trash, then check consistency in the background.
+	trash, err := workspace.NewTrash(context.Background(), store, papers, func() time.Duration {
+		return time.Duration(settings.Get().TrashRetentionDays) * 24 * time.Hour
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := trash.Recover(context.Background()); err != nil {
+		log.Print(err)
+	}
+	// With a broken settings file the chosen period is unknown, so nothing expires.
+	if settings.Problem() != nil {
+		log.Print("trash: no item expires until settings.json is repaired")
+	} else if _, err := trash.PurgeExpired(context.Background()); err != nil {
+		log.Print(err)
+	}
+	trash.StartCheck(context.Background())
+	cfg.Trash = trash
 	// The exclusive scheduler lock proves these volatile review inputs have no live publisher.
 	staleBatches, err := filepath.Glob(filepath.Join(tmp, "batch-*"))
 	if err != nil {
@@ -145,6 +169,7 @@ func main() {
 	cfg.Loop = &api.Loop{Scheduler: sched, Routes: routes, TempDir: tmp}
 	lc := lifecycle.New(sched, nil)
 	cfg.Lifecycle = lc
+	cfg.Settings = settings
 	if err := checkFileVault(*dataRoot, fileVaultStatus); err != nil {
 		log.Printf("FileVault status: %v", err)
 	}
@@ -212,7 +237,7 @@ func separateDevRoot(product, dev string) error {
 		return overlap
 	}
 	// A separate root can still redirect its database or working directories.
-	for _, name := range []string{"papers", "tmp", "app.sqlite", "app.sqlite-shm", "app.sqlite-wal", "profile-workspace-v1", "profile-workspace-v1/papers", "profile-workspace-v1/tmp", "profile-workspace-v1/app.sqlite", "profile-workspace-v1/profiles"} {
+	for _, name := range []string{"papers", "tmp", "app.sqlite", "app.sqlite-shm", "app.sqlite-wal", "settings.json", "profile-workspace-v1", "trash", "exports", "profile-workspace-v1/papers", "profile-workspace-v1/tmp", "profile-workspace-v1/trash", "profile-workspace-v1/exports", "profile-workspace-v1/app.sqlite", "profile-workspace-v1/profiles"} {
 		path, err := resolvedPath(filepath.Join(dev, name))
 		if err != nil {
 			return err

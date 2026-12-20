@@ -111,7 +111,7 @@ func newProfileE2E(t *testing.T, enabled bool) *e2e {
 		_, err := cdp.Call(ctx, tg, cdplog.Enable, cdp.Empty{})
 		return err
 	})
-	if err := chromedp.Do(ctx, chromedp.Navigate("about:blank"), enable); err != nil {
+	if err := chromedp.Do(ctx, chromedp.Navigate("about:blank"), enable, pageIDHook); err != nil {
 		t.Fatal(err)
 	}
 	if enabled {
@@ -204,7 +204,7 @@ func (e *e2e) plan() int {
 func (e *e2e) voted(paper string) {
 	e.t.Helper()
 	code := js[int](e, fmt.Sprintf(`(async () => {
-  const headers = {"X-App-Token": sessionStorage.getItem("token"), "Content-Type": "application/json"};
+  const headers = {"X-App-Token": sessionStorage.getItem("token"), "Content-Type": "application/json", "X-Page": window.__pageId};
   if (%t) headers["X-Profile-Scope"] = (await (await fetch("/api/profiles", {headers})).json()).scope;
   const post = (path, body) => fetch(path, {method:"POST", headers, body:JSON.stringify(body)});
   const built = await post("/api/plans", {paper:%q, routes:[{cli:"claude", model:%q, effort:"medium"}], repeats:3});

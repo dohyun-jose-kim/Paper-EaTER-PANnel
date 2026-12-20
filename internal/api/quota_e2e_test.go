@@ -48,7 +48,7 @@ func TestFakeQuotaAndRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	status := js[int](e, `(async()=>{const headers={"X-App-Token":sessionStorage.getItem("token")};const p=await (await fetch("/api/profiles",{headers})).json();return (await fetch("/api/quota/attempt",{method:"POST",headers:{...headers,"Content-Type":"application/json","X-Profile-Scope":p.scope},body:JSON.stringify(`+string(payload)+`)})).status})()`)
+	status := js[int](e, `(async()=>{const headers={"X-App-Token":sessionStorage.getItem("token"),"X-Page":window.__pageId};const p=await (await fetch("/api/profiles",{headers})).json();return (await fetch("/api/quota/attempt",{method:"POST",headers:{...headers,"Content-Type":"application/json","X-Profile-Scope":p.scope},body:JSON.stringify(`+string(payload)+`)})).status})()`)
 	if status != 200 {
 		t.Fatal(status)
 	}

@@ -54,6 +54,11 @@ func TestUIMarkdownResult(t *testing.T) {
 	e.wait("question", `document.body.innerText.includes("Approve the whole Markdown result?")`)
 	e.click("button", "Yes, approve")
 	e.wait("approved", `document.body.innerText.includes("The whole Markdown result is approved and recorded")`)
+
+	// Yes also wrote the result: its images load through the token guard.
+	e.goTo(base + "/result")
+	e.wait("revision", `document.body.innerText.includes("Revision 0001")`)
+	e.wait("images", `document.querySelectorAll(".markdown img.result-image").length === 3 && [...document.querySelectorAll(".markdown img.result-image")].every((i) => i.naturalWidth > 0)`)
 	e.goTo("#/")
 	e.wait("approved in the library", `document.body.innerText.includes("Review complete")`)
 

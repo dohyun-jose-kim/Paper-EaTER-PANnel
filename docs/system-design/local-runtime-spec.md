@@ -119,6 +119,8 @@ A paper ID resolves to a path beneath the configured root. The backend rejects t
 | `review/events.jsonl` | Review decisions and actual application outcomes, recorded distinctly. |
 | `review/review-summary.md` | Human-readable review history. |
 
+**Changed on 2026-12-20, Confirmed (user):** a result has one Markdown file and one flat `figures/` folder for the images of figures, tables and display equations. This replaces the `figures/<figure-id>/`, `tables/<table-id>/` and `equations/<equation-id>/` rows below ([result decisions](../design-status.md#result-decisions)).
+
 The common result layout includes these formats:
 
 | Result entry | Accepted content and boundary |

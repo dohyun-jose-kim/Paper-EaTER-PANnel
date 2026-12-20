@@ -135,6 +135,7 @@ td:first-child, th:first-child { padding-left: 0 }
 .table-scroll [data-align="right"] { text-align: right }
 .table-scroll [data-align="center"] { text-align: center }
 .region { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; font-size: 13px }
+.markdown .result-image { max-width: 100%; height: auto }
 .figure-placeholder { display: inline-block; padding: 4px 8px; border: 1px dashed var(--muted); font-size: 13px }
 
 dialog { color: var(--ink); width: min(440px, 96vw); padding: 16px; border: 1px solid var(--ink) }
