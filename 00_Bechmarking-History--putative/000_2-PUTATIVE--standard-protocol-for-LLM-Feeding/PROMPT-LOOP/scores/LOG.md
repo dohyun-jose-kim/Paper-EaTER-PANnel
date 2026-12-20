@@ -61,3 +61,4 @@ Values: `p010-p011-codex-model-comparison.tsv`. Model for all runs of this day: 
 | after 17:38 | decision | whole-paper default: `gpt-6.3-astra`, `medium` | — | Confirmed (user). Record: `docs/design-status.md`. Codex judge stays 64/100. |
 | 18:45 | p011, natmeth24, single runs | `gpt-6.3-astra` low, then medium: 69 of 69 references each, 258 s each | not run | User: run only `low` and `medium` again. Sequential. Not judged; wording differences compared with the PDF by an agent. |
 | after 18:53 | decision | default stays `gpt-6.3-astra` `medium`; `low` is `available`; `gpt-6.1-terra` is `not-qualified` | `not-tested` with p011 | Confirmed (user), for whole-paper calls only. Record: `docs/design-status.md`. |
+| after 18:53 | decision | standard pipeline: one whole-paper call, Markdown, check and judge | — | Confirmed (user). No per-page test. Record: `docs/design-status.md`. |

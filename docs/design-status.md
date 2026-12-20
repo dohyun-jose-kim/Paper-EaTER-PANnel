@@ -6,6 +6,25 @@ Updated: 2026-12-20.
 
 Project version: `v1.2` (2026-12-13).
 
+## Standard parser pipeline — 2026-12-20
+
+**Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.
+
+```text
+PDF ─ Poppler ─ whole-paper call: all page images + text layer ─ Markdown (10 sections) ─ check / judge
+```
+
+- **Basis.** With this pipeline, `gpt-6.3-astra` transcribed two papers completely ([experiment record](../00_Bechmarking-History--putative/LLM-parser-decisions-and-experiments-history.md#5-model-and-effort-comparison-2026-12-18-to-2026-12-20)).
+- **Confirmed (user): no per-page test.** The comparison of page calls on a full paper will not be done. The split into an outline and page-group calls ([#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44), option 2) is not taken up.
+- **Not implemented.** The app still has its own pipeline in `internal/pipeline/`: page and whole-paper calls that return JSON elements for voting and review. No code changes with this record.
+
+**Unresolved: how the app adopts the standard pipeline.**
+
+1. Whether the app's page call is removed or stays as an option. The [2026-12-12 decision](#call-methods-and-benchmark-records--2026-12-12) lets the user select page, whole-paper or both.
+2. How the 1/3/5-call vote applies to Markdown results ([#19](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/19)).
+3. Whether the protocol Markdown is the app's final result file ([#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18)).
+4. Whether the judge runs in the app for each paper or only in experiments.
+
 ## Whole-paper call default for Codex — 2026-12-20
 
 **Confirmed (user).** A whole-paper call that uses Codex defaults to `gpt-6.3-astra`, effort `medium`. This changes the [2026-12-12 default](#platform-and-execution-defaults--2026-12-12) for this call kind only.

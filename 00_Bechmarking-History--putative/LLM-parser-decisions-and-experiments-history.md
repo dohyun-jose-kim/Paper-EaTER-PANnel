@@ -85,6 +85,8 @@ The user chose each option from alternatives that used the same example data. Th
 | 12-20 | Run astra `low` and `medium` again, and only these two. | `low` was not worse than `medium` on the first paper | Section 5 |
 | 12-20 | **The Codex default for whole-paper calls is `gpt-6.3-astra`, effort `medium`.** | Section 5 | [`design-status.md`](../docs/design-status.md#whole-paper-call-default-for-codex--2026-12-20) |
 | 12-20 | Model tags for whole-paper calls: `default`, `available` (astra `low`), `not-qualified` (terra), `not-tested` (all others). | Section 5 | Same |
+| 12-20 | The whole-paper pipeline of the protocol is the standard parser pipeline: one call, one Markdown file, then check and judge. | Section 5 | [`design-status.md`](../docs/design-status.md#standard-parser-pipeline--2026-12-20) |
+| 12-20 | No test of page calls on a full paper. | The standard pipeline uses one whole-paper call | Same |
 
 ## 4. Experiments up to 2026-12-15
 
@@ -194,7 +196,6 @@ An agent compared every wording difference with the PDF:
 | Separate defaults for page and whole-paper calls in the app code. `DefaultProfiles` holds one model per CLI. | [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
 | Display of the model tags in the app, and the handling of a `not-qualified` model. | [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
 | A completeness check before review in the app. | [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
-| Per-page calls on a full paper. The page default `gpt-6.1-terra`, `medium`, was not evaluated again. | [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44), [#19](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/19) |
-| Relation between the protocol Markdown and the app's JSON result. | [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18), [#19](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/19) |
+| How the app adopts the standard pipeline: page call, vote, result file, judge. | [`design-status.md`](../docs/design-status.md#standard-parser-pipeline--2026-12-20), [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18), [#19](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/19) |
 | Test papers with numbered display equations. | [#43](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/43) |
 | The go/no-go criterion of the benchmark. Runs `002` to `004` are not started. | [Benchmark status](000_1-BENCHMARKING-THE-FOUR/STATUS-2026-12-15.md) |
