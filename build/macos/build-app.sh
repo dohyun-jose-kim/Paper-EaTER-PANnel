@@ -28,6 +28,9 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 (cd "$repo" && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -buildvcs=false -trimpath \
   -ldflags "-s -w" -o "$app/Contents/MacOS/paper-eater-pannel" ./cmd/paper-eater-pannel)
 cp "$here/launcher/Info.plist" "$app/Contents/Info.plist"
+cp "$here/launcher/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
+cp "$here/launcher/MenuBarIcon.png" "$app/Contents/Resources/MenuBarIcon.png"
+cp "$here/launcher/MenuBarIcon@2x.png" "$app/Contents/Resources/MenuBarIcon@2x.png"
 plutil -replace CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 if $dev; then
   if [ -n "${PEP_TEST_BUNDLE_ID:-}" ]; then plutil -replace CFBundleIdentifier -string "$PEP_TEST_BUNDLE_ID" "$app/Contents/Info.plist"; fi

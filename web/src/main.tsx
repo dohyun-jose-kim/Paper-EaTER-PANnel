@@ -4,11 +4,13 @@ import { captureToken, hashForView, token } from "./api/client";
 import { useRole } from "./api/dashboard";
 import { useEvents } from "./api/events";
 import { DuplicateTab } from "./components/DuplicateTab";
+import { PipelineBar } from "./components/PipelineBar";
 import { TopBar } from "./components/TopBar";
 import { useRoute } from "./lib/hooks";
 import { Import, Library } from "./screens/Library";
 import { BatchImport, Catalog } from "./screens/Batch";
-import { Settings } from "./screens/Settings";
+import { Dashboard } from "./screens/Dashboard";
+import { SettingsScreen } from "./screens/Settings";
 import { Attention } from "./screens/Attention";
 import { Profiles } from "./screens/Profiles";
 import { Paper } from "./screens/Paper";
@@ -36,22 +38,38 @@ function App() {
     );
   return (
     <Profiles>
-      {(s) => (
+      {(s, profileBar) => (
         <>
-          <TopBar />
+          <TopBar route={route} />
+          {profileBar}
+          <PipelineBar selection={s} route={route} />
           <main>
             {s.enabled && <ConsistencyNotice />}
             {s.enabled && route.screen === "attention" && <Attention s={s} kind={route.kind} />}
+            {route.screen === "dashboard" && <Dashboard selection={s} stage={route.stage} paper={route.paper} />}
             {route.screen === "library" && (
               <>
                 <Library />
                 {s.enabled && (
                   <>
                     <Catalog />
-                    <Settings selection={s} />
-                    <TrashPanel />
+                    <nav className="workspace-links" aria-label="Workspace sections">
+                      <a href="#/dashboard">Open Dashboard</a>
+                      <a href="#/settings">Settings and usage</a>
+                      <a href="#/trash">Trash</a>
+                      <a href="#/cover">Profile cover</a>
+                    </nav>
                   </>
                 )}
+              </>
+            )}
+            {s.enabled && route.screen === "settings" && <SettingsScreen selection={s} />}
+            {s.enabled && route.screen === "trash" && (
+              <>
+                <a className="back" href="#/">
+                  Library
+                </a>
+                <TrashPanel />
               </>
             )}
             {route.screen === "import" && (s.enabled ? <BatchImport /> : <Import />)}

@@ -31,9 +31,16 @@ export function useResource<T>(load: (() => Promise<T>) | null, deps: readonly u
   return { ...state, reload: useCallback(() => reload(), []) };
 }
 
+export type PipelineStage = "profile" | "import" | "plan" | "run" | "review" | "confirm" | "result";
+export const PIPELINE_STAGES: PipelineStage[] = ["profile", "import", "plan", "run", "review", "confirm", "result"];
+
 export type Route =
   | { screen: "library" }
+  | { screen: "dashboard"; stage?: PipelineStage; paper?: string }
   | { screen: "import" }
+  | { screen: "settings" }
+  | { screen: "trash" }
+  | { screen: "cover" }
   | { screen: "attention"; kind: string }
   | { screen: "paper"; id: string; tab: PaperTab };
 export type PaperTab = "plan" | "review" | "confirm" | "result";
@@ -43,12 +50,20 @@ let reviewingBatch = false;
 export function setBatchReviewOpen(open: boolean) {
   reviewingBatch = open;
 }
+
 function parse(hash: string): Route {
   if (reviewingBatch) return { screen: "import" };
-  const [section, id, tab] = hash.replace(/^#\/?/, "").split("/");
-  if (section === "attention") return { screen: "attention", kind: id === "reviews" ? "reviews" : "pauses" };
+  const [section, second, third] = hash.replace(/^#\/?/, "").split("/");
+  if (section === "attention") return { screen: "attention", kind: second === "reviews" ? "reviews" : "pauses" };
+  if (section === "dashboard") {
+    const stage = PIPELINE_STAGES.includes(second as PipelineStage) ? (second as PipelineStage) : undefined;
+    return { screen: "dashboard", stage, paper: stage && third ? third : undefined };
+  }
   if (section === "import") return { screen: "import" };
-  if (section === "paper" && id) return { screen: "paper", id, tab: tabs.includes(tab as PaperTab) ? (tab as PaperTab) : "plan" };
+  if (section === "settings") return { screen: "settings" };
+  if (section === "trash") return { screen: "trash" };
+  if (section === "cover") return { screen: "cover" };
+  if (section === "paper" && second) return { screen: "paper", id: second, tab: tabs.includes(third as PaperTab) ? (third as PaperTab) : "plan" };
   return { screen: "library" };
 }
 
@@ -63,8 +78,27 @@ export function useRoute(): Route {
   return parse(hash);
 }
 
-export const href = (r: Route): string =>
-  r.screen === "paper" ? `#/paper/${r.id}/${r.tab}` : r.screen === "import" ? "#/import" : "#/";
+export const href = (r: Route): string => {
+  switch (r.screen) {
+    case "paper":
+      return `#/paper/${r.id}/${r.tab}`;
+    case "dashboard":
+      if (r.stage && r.paper) return `#/dashboard/${r.stage}/${r.paper}`;
+      return r.stage ? `#/dashboard/${r.stage}` : "#/dashboard";
+    case "import":
+      return "#/import";
+    case "settings":
+      return "#/settings";
+    case "trash":
+      return "#/trash";
+    case "cover":
+      return "#/cover";
+    case "attention":
+      return `#/attention/${r.kind}`;
+    default:
+      return "#/";
+  }
+};
 export const go = (r: Route) => {
   location.hash = href(r);
 };

@@ -16,6 +16,7 @@ import type {
   ResultState,
 } from "../api/types";
 import { go, href, shortId, shortRun, useResource, type PaperTab, type Resource } from "../lib/hooks";
+import { setUnsaved } from "../lib/drafts";
 import { Markdown } from "../components/Markdown";
 import { NameEditor, fieldsFromProposal, nameHasBlocker } from "../components/NameEditor";
 import { paperState } from "./Library";
@@ -59,36 +60,50 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
   const st = paperState(p);
   return (
     <>
-      <a className="back" href="#/">
-        Library
-      </a>
-      <h1>{p.title || p.filename}</h1>
-      <div className="metadata">
-        <span className={"status " + st.key}>{st.text}</span>
-        <span className="mono">{p.filename}</span>
-        <span>
-          <span className="mono">{p.pages}</span> {p.pages === 1 ? "page" : "pages"}
-        </span>
-        {p.role && <span>{p.role === "supplement" ? "Supplement" : "Main paper"}</span>}
-        <span className="mono" title={p.sourceDigest || p.digest}>
-          PDF {shortId(p.sourceDigest || p.digest)}
-        </span>
+      <div className="paper-head">
+        <div className="paper-head-main">
+          <a className="back" href="#/">
+            Library
+          </a>
+          <h1>{p.title || p.filename}</h1>
+          <div className="metadata">
+            <span className={"status " + st.key}>{st.text}</span>
+            <span className="mono">{p.filename}</span>
+            <span>
+              <span className="mono">{p.pages}</span> {p.pages === 1 ? "page" : "pages"}
+            </span>
+            {p.role && <span>{p.role === "supplement" ? "Supplement" : "Main paper"}</span>}
+            <span className="mono" title={p.sourceDigest || p.digest}>
+              PDF {shortId(p.sourceDigest || p.digest)}
+            </span>
+          </div>
+        </div>
+        {p.catalogId && (
+          <details className="paper-manage">
+            <summary>
+              Paper management{p.runs.length > 0 ? ` · ${p.runs.length} ${p.runs.length === 1 ? "run" : "runs"}` : ""}
+            </summary>
+            <div className="paper-manage-body">
+              <div className="actions">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (confirm("Remove this paper from the current profile’s library? The shared original is retained.")) {
+                      await postJSON("/api/library/unlink", { entry: p.digest });
+                      go({ screen: "library" });
+                    }
+                  }}
+                >
+                  Unlink from this profile
+                </button>
+                <PaperDelete paper={p} done={() => go({ screen: "library" })} />
+              </div>
+              <PaperRuns paper={p} reload={paper.reload} />
+              {p.metadata && <MetadataEditor paper={p.catalogId} metadata={p.metadata} reload={paper.reload} />}
+            </div>
+          </details>
+        )}
       </div>
-      {p.catalogId && (
-        <button
-          onClick={async () => {
-            if (confirm("Remove this paper from the current profile’s library? The shared original is retained.")) {
-              await postJSON("/api/library/unlink", { entry: p.digest });
-              go({ screen: "library" });
-            }
-          }}
-        >
-          Unlink from this profile
-        </button>
-      )}
-      {p.catalogId && <PaperDelete paper={p} done={() => go({ screen: "library" })} />}
-      {p.catalogId && <PaperRuns paper={p} reload={paper.reload} />}
-      {p.catalogId && p.metadata && <MetadataEditor paper={p.catalogId} metadata={p.metadata} reload={paper.reload} />}
       <nav className="tabs">
         {TABS.map((t) => (
           <a key={t.tab} href={href({ screen: "paper", id, tab: t.tab })} aria-current={t.tab === tab ? "page" : undefined}>
@@ -139,7 +154,12 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
     setPreview(undefined);
     setResult(undefined);
     setNameDirty(false);
-  }, [doc?.callId]);
+    setUnsaved(paper.digest, "confirm", false);
+  }, [doc?.callId, paper.digest]);
+
+  useEffect(() => {
+    setUnsaved(paper.digest, "confirm", nameDirty);
+  }, [paper.digest, nameDirty]);
 
   const prepare = async (runId: string, override = false, name?: NameInput) => {
     setError("");
@@ -260,7 +280,7 @@ function ConfirmTab({ paper, review }: { paper: PaperDetail; review: Resource<Re
               </div>
             ) : (
               <>
-                {preview.bibliography && <BibliographyLine value={preview.bibliography} />}
+                {preview.bibliography && !preview.name && <BibliographyLine value={preview.bibliography} />}
                 <SimilarPapers papers={preview.similar} />
                 {preview.name && (
                   <>
@@ -486,6 +506,10 @@ function ResultTab({ paper }: { paper: PaperDetail }) {
   useEffect(() => {
     setExportedPath("");
   }, [current?.revision, nameRes.data?.current?.revision]);
+
+  useEffect(() => {
+    setUnsaved(paper.digest, "result", nameDirty);
+  }, [paper.digest, nameDirty]);
 
   const run = async (command: () => Promise<ResultState>) => {
     setError("");

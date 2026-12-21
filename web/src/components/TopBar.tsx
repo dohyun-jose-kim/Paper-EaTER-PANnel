@@ -1,11 +1,11 @@
-// Header strip: product name, Library link, global run status and Quit.
-// The quit behavior is ported from the development shell (internal/api/web).
+// Header strip: product name, workspace navigation, per-paper run status and Quit.
+// Follows 2026-12-20 Screen consequences: never displays vote/call counts ("3 of 5").
 import { useEffect, useRef, useState } from "react";
 import { ApiError, profileScope, getJSON, postJSON } from "../api/client";
 import * as ep from "../api/endpoints";
 import { stopStream, useConnection, useEvents } from "../api/events";
 import type { Lifecycle, Notice, Question } from "../api/types";
-import { clock, setBatchReviewOpen, shortCall } from "../lib/hooks";
+import { clock, setBatchReviewOpen, shortCall, type Route } from "../lib/hooks";
 import { PauseStrip } from "./PauseStrip";
 
 const phaseLabel: Record<string, string> = {
@@ -16,7 +16,7 @@ const phaseLabel: Record<string, string> = {
   stopped: "Stopped — you can close this tab",
 };
 
-export function TopBar() {
+export function TopBar({ route }: { route: Route }) {
   const [state, setState] = useState<Lifecycle>();
   const [question, setQuestion] = useState<Question | null>(null);
   const [open, setOpen] = useState(false);
@@ -126,23 +126,41 @@ export function TopBar() {
 
   const active = state?.phase === "processing" && state.current;
   const pipelines = state ? `${state.pipelines} active ${state.pipelines === 1 ? "pipeline" : "pipelines"}` : "";
-  const calls = state && state.planned ? `${state.done} of ${state.planned} calls done` : "No active run";
-  // Review items, the unit the paper header and Review tab also count.
+  const phaseSummary = state ? (phaseLabel[state.phase] ?? state.phase) : "";
   const reviews = state ? `${state.reviewsWaiting} review ${state.reviewsWaiting === 1 ? "item" : "items"} waiting` : "";
 
   return (
-    <header>
+    <header className="topbar">
       <div className="bar-inner">
         <a className="brand" href="#/">
           Paper-EaTER-PANnel
         </a>
-        <a href="#/">Library</a>
+        <a href="#/dashboard" aria-current={route.screen === "dashboard" ? "page" : undefined}>
+          Dashboard
+        </a>
+        <a href="#/" aria-current={route.screen === "library" || route.screen === "paper" ? "page" : undefined}>
+          Library
+        </a>
+        <a href="#/import" aria-current={route.screen === "import" ? "page" : undefined}>
+          Import
+        </a>
+        {profileScope && (
+          <>
+            <a href="#/settings" aria-current={route.screen === "settings" ? "page" : undefined}>
+              Settings
+            </a>
+            <a href="#/trash" aria-current={route.screen === "trash" ? "page" : undefined}>
+              Trash
+            </a>
+          </>
+        )}
         <span className="spacer" />
-        <span className="mono" title={state ? phaseLabel[state.phase] : undefined}>
-          {calls}
-        </span>
-        {state && <span className="mono" data-testid="pipelines">{pipelines}</span>}
-        {state && state.planned > 0 && <span className="mono">{clock(state.elapsedS)}</span>}
+        {state && (
+          <span className="mono" data-testid="pipelines" title={phaseSummary}>
+            {pipelines}
+          </span>
+        )}
+        {state && state.phase === "processing" && <span className="mono">{clock(state.elapsedS)}</span>}
         {profileScope ? (
           <>
             {!!state?.callsPaused && (
@@ -199,7 +217,7 @@ export function TopBar() {
           {question ? "Quit requested from " + question.source : "Quit?"}
         </h2>
         <p>
-          {calls}, {reviews}. Choose what happens to processing.
+          {pipelines || phaseSummary}, {reviews}. Choose what happens to processing.
         </p>
         <div className="actions">
           <button type="button" data-choice="stop" onClick={() => choose("stop")}>

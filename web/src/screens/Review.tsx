@@ -9,6 +9,7 @@ import { kindLabel, responseLabel, type CandidateView, type ItemView, type Revie
 import type { Judgment, PaperDetail, ResponseKind } from "../api/types";
 import { PdfPage } from "../components/PdfPage";
 import { shortCall, shortRun, type Resource } from "../lib/hooks";
+import { setUnsaved } from "../lib/drafts";
 import { DocumentReview } from "./DocumentReview";
 
 /** ReviewLoadError reports a failed review load and lets the user retry it. */
@@ -156,7 +157,7 @@ function VoteReview({ paper, review }: Props) {
               onClick={() => setSelected({ index: n, id: it.id })}
             >
               <span className="mono">{String(n + 1).padStart(2, "0")}</span>
-              <span>
+              <span className="queue-label">
                 {kindLabel[it.kind] ?? it.kind} · p. <span className="mono">{it.page}</span>
                 <small>{responseLabel(it.response, it)}</small>
               </span>
@@ -174,7 +175,7 @@ function VoteReview({ paper, review }: Props) {
           {!boxes.length && <p className="meta">No region coordinates for this item. The whole page is shown.</p>}
         </section>
         <section className="panel">
-          <ItemPanel key={item.id} item={item} blocked={stale || saving} saving={saving} onRespond={send} />
+          <ItemPanel key={item.id} paperId={paper.digest} item={item} blocked={stale || saving} saving={saving} onRespond={send} />
           {notice && <p className={"notice" + (notice.error ? " error" : "")}>{notice.text}</p>}
           <div className="review-foot">
             <button type="button" disabled={index === 0} onClick={() => setSelected({ index: index - 1, id: items[index - 1].id })}>
@@ -197,10 +198,14 @@ const editBase = (item: ItemView): string =>
   item.response?.text ?? (item.candidates.find((c) => c.id === item.response?.candidate) ?? item.candidates[0])?.text ?? "";
 
 /** ItemPanel is mounted per item (key), so a draft never reaches another item. */
-function ItemPanel(props: { item: ItemView; blocked: boolean; saving: boolean; onRespond: Respond }) {
-  const { item, blocked, onRespond } = props;
+function ItemPanel(props: { paperId: string; item: ItemView; blocked: boolean; saving: boolean; onRespond: Respond }) {
+  const { paperId, item, blocked, onRespond } = props;
   // The unsaved text while the editor is open. A failed save keeps it.
   const [draft, setDraft] = useState<string>();
+  useEffect(() => {
+    setUnsaved(paperId, "review", draft !== undefined);
+    return () => setUnsaved(paperId, "review", false);
+  }, [paperId, draft]);
   const save = async (text: string) => {
     if (await onRespond("edit", { text })) setDraft(undefined);
   };

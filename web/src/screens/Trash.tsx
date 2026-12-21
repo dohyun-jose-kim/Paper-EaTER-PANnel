@@ -172,7 +172,7 @@ export function TrashPanel() {
     }
   };
   return (
-    <section className="panel">
+    <section className="panel measure">
       <h2>
         Trash <small className="mono">{data.items.length}</small>
       </h2>

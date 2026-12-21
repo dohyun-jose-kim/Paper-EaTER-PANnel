@@ -308,8 +308,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
         NSApp.mainMenu = menu
 
         item = NSStatusBar.system.statusItem(withLength: 100)
-        item.button?.image = NSImage(
-            systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: "Paper-EaTER-PANnel")
+        if let menuIcon = Bundle.main.image(forResource: "MenuBarIcon") {
+            menuIcon.isTemplate = true
+            menuIcon.size = NSSize(width: 18, height: 18)
+            menuIcon.accessibilityDescription = "Paper-EaTER-PANnel"
+            item.button?.image = menuIcon
+        } else {
+            item.button?.image = NSImage(
+                systemSymbolName: "doc.text.magnifyingglass", accessibilityDescription: "Paper-EaTER-PANnel")
+        }
         item.button?.imagePosition = .imageLeading
         item.button?.action = #selector(togglePopover)
         item.button?.target = self
