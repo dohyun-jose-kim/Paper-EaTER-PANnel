@@ -1,0 +1,26 @@
+{
+  "method": "GET",
+  "path": "/api/benchmark",
+  "status": 200,
+  "response": [
+    {
+      "call_kind": "whole-paper",
+      "cli": "claude",
+      "model": "claude-sonnet-5-5",
+      "call_count": 3,
+      "outcome_rates": {
+        "usable": 1
+      },
+      "wall_ms_p50": 30,
+      "wall_ms_p90": 42,
+      "wall_ms_max": 42,
+      "token_usage": null,
+      "usage_source": "none",
+      "calls_with_token_usage": 0,
+      "completed_page_cohorts": 1,
+      "agreement": null,
+      "referenced_call_pages": 0,
+      "accuracy": null
+    }
+  ]
+}

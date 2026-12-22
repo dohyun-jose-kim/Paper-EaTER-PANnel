@@ -1,0 +1,13 @@
+track	paper	gate	R	P	crit_verified	crit_unverified	minor	alarm
+codex	natcomm12	ok	0.867	0.94	0	0	0	
+codex	natgen-review14	ok	0.913	0.965	1	0	1	
+codex	nar10	ok	0.912	0.951	1	0	1	
+codex	biorxiv33	ok	0.454	0.511	0	0	0	
+codex	natcomm19	ok	0.876	0.951	0	0	1	
+codex	natmeth24	ok	0.795	0.835	0	0	0	
+agy	natcomm12	ok	0.867	0.94	0	0	0	
+agy	natgen-review14	ok	0.913	0.965	1	0	0	
+agy	nar10	ok	0.912	0.951	1	0	1	
+agy	biorxiv33	ok	0.454	0.511	0	1	0	
+agy	natcomm19	ok	0.876	0.951	0	0	0	
+agy	natmeth24	ok	0.794	0.829	1	1	0	

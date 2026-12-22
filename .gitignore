@@ -5,3 +5,28 @@
 
 # macOS folder metadata.
 .DS_Store
+
+# Unofficial local ZIP packages.
+*.zip
+
+# Local mascot source package.
+/paper-peter-pan-v1.1/
+
+# Evidence run: downloaded fixtures, vendored test assets, raw outputs, build output.
+/testdata/fixtures/*.pdf
+/testdata/vendor/
+/evidence-raw/
+/build/macos/out/
+
+# Local-only test PDFs (license not checked for redistribution). Never commit.
+/testdata/local/
+
+# Local build caches and scratch space.
+/.gocache/
+/.tmp/
+
+# Frontend dependencies and build output (the dist placeholder is kept).
+/web/node_modules/
+/internal/api/ui/dist/*
+!/internal/api/ui/dist/.gitkeep
+__pycache__/

@@ -1,0 +1,12 @@
+{
+  "method": "POST",
+  "path": "/api/pauses/resolve",
+  "request": {
+    "id": 1,
+    "decision": "continue"
+  },
+  "status": 409,
+  "response": {
+    "error": "cli_changed_again"
+  }
+}

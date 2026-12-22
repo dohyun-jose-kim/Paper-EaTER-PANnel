@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "path": "/api/notices",
+  "status": 200,
+  "response": [
+    {
+      "id": "filevault-example",
+      "off": true,
+      "warning": "FileVault is off. Paper data is stored without FileVault protection."
+    }
+  ]
+}

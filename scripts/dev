@@ -1,0 +1,55 @@
+#!/bin/sh
+# dev: build the app from the current source and run it with the fake CLI
+# on isolated data. It never uses the real Application Support folder and
+# makes no model call (the fake CLI answers from frozen inputs).
+#
+# Usage: scripts/dev [--app] [--data DIR] [--no-browser]
+#   (default)   Build the UI and the backend, run the backend directly and
+#               open Google Chrome. No app bundle, no notification entry.
+#   --app       Build the dev app bundle with build/macos/build-app.sh --dev
+#               and run its launcher (menu bar, native windows). The bundle
+#               ID stays the one in Info.plist; this script sets no new ID.
+#   --data DIR  Data folder under .tmp/ (default .tmp/dev/data). It is kept
+#               between runs. Use a new folder name for a fresh start.
+#   --no-browser  Print the launch URL instead of opening Chrome (default mode).
+set -eu
+repo=$(cd "$(dirname "$0")/.." && pwd -P)
+mode=direct
+browser=chrome
+data="$repo/.tmp/dev/data"
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --app) mode=app ;;
+    --no-browser) browser=none ;;
+    --data) [ "$#" -ge 2 ] || usage 2; shift; data=$1 ;;
+    -h|--help) usage 0 ;;
+    *) echo "dev: unknown argument $1" >&2; usage 2 ;;
+  esac
+  shift
+done
+case "$data" in /*) ;; *) data="$PWD/$data" ;; esac
+# Check the path before anything is created: no "..", and inside .tmp/.
+case "$data" in
+  */../*|*/..) echo "dev: the data folder must not contain .." >&2; exit 2 ;;
+  "$repo"/.tmp/?*) ;;
+  *) echo "dev: the data folder must be under $repo/.tmp/ (got $data)" >&2; exit 2 ;;
+esac
+mkdir -p "$data"
+cd "$repo"
+
+if [ "$mode" = app ]; then
+  out="$repo/build/macos/out"
+  env -u PEP_TEST_BUNDLE_ID PEP_BUILD_OUT="$out" sh build/macos/build-app.sh --dev >/dev/null
+  echo "dev: data $data"
+  exec "$out/Paper-EaTER-PANnel.app/Contents/MacOS/Launcher" --dev-data-root "$data"
+fi
+
+bin="$repo/.tmp/dev/bin"
+mkdir -p "$bin/fake"
+[ -d web/node_modules ] || (cd web && npm ci --prefer-offline --no-audit --no-fund --loglevel=error)
+(cd web && npm run --silent build >/dev/null)
+go build -o "$bin/paper-eater-pannel" ./cmd/paper-eater-pannel
+go build -o "$bin/fake/fakecli" ./cmd/fakecli
+echo "dev: data $data"
+exec "$bin/paper-eater-pannel" -dev-fake-cli "$bin/fake" -data-root "$data" -browser "$browser"

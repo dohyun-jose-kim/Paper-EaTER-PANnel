@@ -1,0 +1,22 @@
+{
+  "version": "1.1",
+  "source": {
+    "file": "original-approved.png",
+    "sha256": "41bfb171b2567e030c5852f6e0ee6082fcebd3234307536f4efa5bb07e837253"
+  },
+  "alpha_threshold": 128,
+  "png_scale": 1,
+  "tracer": {
+    "colormode": "color",
+    "hierarchical": "stacked",
+    "mode": "spline",
+    "filter_speckle": 8,
+    "color_precision": 6,
+    "layer_difference": 24,
+    "corner_threshold": 60,
+    "length_threshold": 4.0,
+    "max_iterations": 10,
+    "splice_threshold": 45,
+    "path_precision": 3
+  }
+}

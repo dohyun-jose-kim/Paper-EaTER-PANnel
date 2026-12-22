@@ -1,0 +1,153 @@
+{
+  "method": "GET",
+  "path": "/api/review?paper=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "status": 200,
+  "response": {
+    "Paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "Runs": [
+      {
+        "RunID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "Pages": [
+          {
+            "CallKind": "page",
+            "Number": 1,
+            "Observations": [
+              {
+                "CallID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000001",
+                "CallKind": "page",
+                "Outcome": "usable",
+                "Status": "usable",
+                "Candidates": [
+                  {
+                    "ID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000001:p1:e1",
+                    "CallID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000001",
+                    "Kind": "paragraph",
+                    "Text": "Alpha",
+                    "Page": 1,
+                    "Order": 1
+                  }
+                ]
+              },
+              {
+                "CallID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000002",
+                "CallKind": "page",
+                "Outcome": "usable",
+                "Status": "usable",
+                "Candidates": [
+                  {
+                    "ID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000002:p1:e1",
+                    "CallID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000002",
+                    "Kind": "paragraph",
+                    "Text": "Beta",
+                    "Page": 1,
+                    "Order": 1
+                  }
+                ]
+              },
+              {
+                "CallID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000003",
+                "CallKind": "page",
+                "Outcome": "usable",
+                "Status": "usable",
+                "Candidates": [
+                  {
+                    "ID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000003:p1:e1",
+                    "CallID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000003",
+                    "Kind": "paragraph",
+                    "Text": "Gamma",
+                    "Page": 1,
+                    "Order": 1
+                  }
+                ]
+              }
+            ],
+            "Groups": [
+              {
+                "Order": 1,
+                "Tally": {
+                  "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "profileId": "exact-projection/v0",
+                  "planned": 3,
+                  "usable": 3,
+                  "absent": 0,
+                  "invalid": 0,
+                  "nonTerminal": 0,
+                  "groups": [
+                    {
+                      "candidateIds": [
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000001:p1:e1"
+                      ],
+                      "callIds": [
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000001"
+                      ],
+                      "orders": [
+                        1
+                      ],
+                      "votes": 1
+                    },
+                    {
+                      "candidateIds": [
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000002:p1:e1"
+                      ],
+                      "callIds": [
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000002"
+                      ],
+                      "orders": [
+                        2
+                      ],
+                      "votes": 1
+                    },
+                    {
+                      "candidateIds": [
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000003:p1:e1"
+                      ],
+                      "callIds": [
+                        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000003"
+                      ],
+                      "orders": [
+                        3
+                      ],
+                      "votes": 1
+                    }
+                  ],
+                  "top": {
+                    "votes": 1,
+                    "planned": 3
+                  },
+                  "majorityGroup": -1,
+                  "disagreement": true,
+                  "failed": false,
+                  "undetermined": false
+                }
+              }
+            ],
+            "Items": [
+              {
+                "ID": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority",
+                "Kind": "no-majority",
+                "Order": 1
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "responseVersion": 1,
+    "eligibilityVersion": 4,
+    "responses": {
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority": {
+        "requestId": "choice-1",
+        "paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "run": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "item": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority",
+        "kind": "select",
+        "candidate": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000001:p1:e1",
+        "baseResponseVersion": 0,
+        "baseEligibilityVersion": 4
+      }
+    },
+    "itemStates": {
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority": "resolved"
+    }
+  }
+}

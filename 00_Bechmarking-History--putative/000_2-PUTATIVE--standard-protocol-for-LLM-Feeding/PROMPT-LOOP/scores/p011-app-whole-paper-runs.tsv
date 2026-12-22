@@ -1,0 +1,2 @@
+run_id	prompt	paper	model	effort	codex_cli	exit	seconds	input_tokens	cached_input_tokens	output_tokens	reasoning_tokens	images	prompt_chars	app_status	app_warnings	placeholders	refs_08	last_ref_pdf	recall_8gram	baseline_citations_in_pdf	written_as_sup	not_located	markdown_sha256
+a69013619ea9ce64a4cc5ba018fb4933ffed462485914910c1a2dc37739fe1d1-2a930297f1b563a3a9dbd31b8be4553f	p011	natgen-review14	gpt-6.3-astra	medium	0.178.0	0	412	70925	9472	20103	17	14	105214	usable	0	0	165	165	0.871	2	0	0	fd1767545c4ccd9c27b2ca162966c43548a07b245d6c8dbe22dcfcd957716c5a

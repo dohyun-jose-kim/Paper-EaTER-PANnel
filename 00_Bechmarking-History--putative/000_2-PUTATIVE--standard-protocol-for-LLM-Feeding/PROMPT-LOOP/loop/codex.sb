@@ -1,0 +1,10 @@
+;; Seatbelt profile for the Codex worker: read one input dir, write one run dir.
+(version 1)
+(allow default)
+(deny file-read-data (subpath (param "HOME")))
+(deny file-write* (subpath (param "HOME")))
+(allow file-read-data (subpath (param "CODEX_HOME")))
+(allow file-write* (subpath (param "CODEX_HOME")))
+(allow file-read-data (subpath (param "INPUT_DIR")))
+(allow file-read-data (subpath (param "RUN_DIR")))
+(allow file-write* (subpath (param "RUN_DIR")))

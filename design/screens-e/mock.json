@@ -1,0 +1,212 @@
+{
+  "papers": [
+    {
+      "id": "tracts",
+      "file": "arxiv-2612.13658v1.pdf",
+      "title": "A standardized schema for automated meta-analysis of white-matter tracts literature",
+      "authors": [
+        "Kiilu, Stephen",
+        "Ray, Kimberly L.",
+        "Leigh, Austin J.",
+        "Pestilli, Franco"
+      ],
+      "digest": "f45dc3f1d340be701e4dc97613f38dbf7ca19a29f6bb052c196e53bfd7fc60ef",
+      "pages": 24,
+      "status": "review",
+      "theme": "mint",
+      "series": "Neuroimaging"
+    },
+    {
+      "id": "places",
+      "file": "arxiv-2612.17307v1.pdf",
+      "title": "Know Where Photos Don't: A Place-Knowledge Prior for Image Geolocation",
+      "authors": [
+        "Dissanayake, Dinura",
+        "Patel, Vishal M."
+      ],
+      "digest": "7461e3233bba62e0406c095e4493fc78b6793a6181ca421a10fe47e065a02deb",
+      "pages": 16,
+      "status": "running",
+      "theme": "ochre",
+      "series": "Computer vision"
+    },
+    {
+      "id": "quantum",
+      "file": "arxiv-2612.17337v1.pdf",
+      "title": "Quantum dynamics of repeated Gutzwiller projection",
+      "authors": [
+        "Wang, Rui",
+        "König, Elio J.",
+        "Kao, Wen-Han"
+      ],
+      "digest": "c0bb56497460ab7945c9433ca9f96d226633828144bcf993997f9699e0b00c26",
+      "pages": 27,
+      "status": "applied",
+      "theme": "lilac",
+      "series": "Quantum physics"
+    }
+  ],
+  "items": [
+    {
+      "id": "title",
+      "title": "Paper title",
+      "kind": "No majority",
+      "page": 1,
+      "region": [
+        0.10948,
+        0.08333,
+        0.7451,
+        0.03157
+      ],
+      "current": "White matter tracts literature",
+      "planned": 5,
+      "candidates": [
+        {
+          "text": "A standardized schema for automated meta-analysis of white-matter tracts literature",
+          "page": 2,
+          "whole": 0
+        },
+        {
+          "text": "A standardized schema for meta-analysis of white matter tracts",
+          "page": 0,
+          "whole": 2
+        }
+      ],
+      "initial": null
+    },
+    {
+      "id": "author",
+      "title": "Author credit",
+      "kind": "Near-match",
+      "page": 1,
+      "region": [
+        0.10948,
+        0.11995,
+        0.51471,
+        0.03157
+      ],
+      "current": "Stephen Kiilu",
+      "planned": 5,
+      "candidates": [
+        {
+          "text": "Stephen Kiilu",
+          "page": 2,
+          "whole": 0
+        },
+        {
+          "text": "Stephen Kiilu¹",
+          "page": 0,
+          "whole": 2
+        }
+      ],
+      "initial": null
+    },
+    {
+      "id": "figure",
+      "title": "Figure 1 and caption",
+      "kind": "Absent call",
+      "page": 2,
+      "region": [
+        0.10784,
+        0.1654,
+        0.78595,
+        0.57576
+      ],
+      "current": "Caption missing",
+      "planned": 5,
+      "candidates": [
+        {
+          "text": "Figure 1. The white matter literature is growing fast, but inconsistent tract naming persists.",
+          "page": 2,
+          "whole": 0
+        }
+      ],
+      "initial": null
+    },
+    {
+      "id": "keywords",
+      "title": "Keyword list",
+      "kind": "Absent call",
+      "page": 1,
+      "region": [
+        0.10948,
+        0.44697,
+        0.70425,
+        0.04672
+      ],
+      "current": "Keywords missing",
+      "planned": 5,
+      "candidates": [],
+      "initial": null
+    },
+    {
+      "id": "heading",
+      "title": "Section heading",
+      "kind": "Absent call",
+      "page": 1,
+      "region": [
+        0.10948,
+        0.48864,
+        0.0866,
+        0.03157
+      ],
+      "current": "Main",
+      "planned": 5,
+      "candidates": [
+        {
+          "text": "1. Main",
+          "page": 2,
+          "whole": 1
+        },
+        {
+          "text": "Main",
+          "page": 1,
+          "whole": 0
+        }
+      ],
+      "initial": "1. Main"
+    },
+    {
+      "id": "affiliation",
+      "title": "Affiliation",
+      "kind": "No majority",
+      "page": 1,
+      "region": [
+        0.10948,
+        0.14646,
+        0.76961,
+        0.05934
+      ],
+      "current": "University of Texas",
+      "planned": 5,
+      "candidates": [
+        {
+          "text": "The University of Texas at Austin",
+          "page": 2,
+          "whole": 0
+        },
+        {
+          "text": "University of Texas at Austin",
+          "page": 0,
+          "whole": 2
+        }
+      ],
+      "initial": "The University of Texas at Austin"
+    }
+  ],
+  "timing": {
+    "page": [
+      18,
+      40
+    ],
+    "whole": [
+      65,
+      140
+    ]
+  },
+  "models": {
+    "codex": "gpt-6.1-terra",
+    "claude": "claude-sonnet-5-5",
+    "agy": "gemini-4-neon-medium"
+  }
+}

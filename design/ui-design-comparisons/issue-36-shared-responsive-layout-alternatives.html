@@ -1,0 +1,1103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Issue #36 · Shared responsive layout alternatives — Paper-EaTER-PANnel</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1c1a17;
+    --muted: #6b6760;
+    --rule: #d9d6d0;
+    --link: #1a4fd6;
+    --attention: #9a5b00;
+    --attention-bg: #fff6e0;
+    --error: #b3261e;
+    --error-bg: #fdecea;
+    --surface-soft: #f6f5f3;
+    --sans: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --gutter: clamp(16px, 2.5vw, 32px);
+    --measure: 60rem;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #ffffff; color: var(--ink); font: 14px/1.45 var(--sans); }
+  #root { display: contents; }
+  a, summary { color: var(--link); }
+  a { text-decoration: none; }
+  a:hover, summary:hover { text-decoration: underline; }
+  summary { cursor: pointer; }
+  h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.25; }
+  h1 { font-size: 20px; }
+  h2 { font-size: 18px; }
+  h3 { font-size: 16px; }
+  p { margin: 8px 0; }
+  small, .meta, .muted { font-size: 13px; color: var(--muted); }
+  .mono, code { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+
+  button, .button, input, select {
+    font: inherit;
+    max-width: 100%;
+    border: 1px solid var(--rule);
+    border-radius: 0;
+    padding: 4px 8px;
+    color: var(--ink);
+    background: #ffffff;
+  }
+  button, .button { cursor: pointer; display: inline-block; white-space: nowrap; text-decoration: none; }
+  button:hover:enabled, .button:hover { border-color: var(--ink); text-decoration: none; }
+  button:disabled { cursor: default; color: var(--muted); }
+  button[aria-pressed="true"] { border-color: var(--ink); font-weight: 700; }
+  .primary { background: var(--link); border-color: var(--link); color: #ffffff; }
+  .primary:hover:enabled { border-color: var(--ink); }
+  .danger { color: var(--error); border-color: var(--error); }
+
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  th, td {
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    text-align: left;
+    padding: 8px;
+    overflow-wrap: break-word;
+  }
+  th { font-size: 13px; white-space: normal; }
+  td:first-child, th:first-child { padding-left: 0; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; max-width: 100%; }
+
+  .notice { border-left: 1px solid var(--ink); padding: 8px 12px; background: var(--surface-soft); margin: 8px 0; }
+  .notice.attention { color: var(--attention); background: var(--attention-bg); border-left-color: var(--attention); }
+  .notice.error { color: var(--error); background: var(--error-bg); border-left-color: var(--error); }
+  .status { font-size: 13px; padding: 1px 4px; }
+  .status.review { color: var(--attention); background: var(--attention-bg); }
+  .status.failed { color: var(--error); background: var(--error-bg); }
+  .status.saved { color: var(--ink); background: var(--surface-soft); border: 1px solid var(--rule); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .field { display: grid; gap: 4px; margin: 8px 0; }
+  .spacer { flex: 1; }
+  .title-link { display: block; font-weight: 700; font-size: 16px; line-height: 1.35; margin: 2px 0; }
+
+  /* ── Comparison Harness (top-level page) ─────────────────────── */
+  body.harness { display: grid; grid-template-rows: auto 1fr; height: 100dvh; overflow: hidden; }
+  .harness-bar {
+    background: var(--ink);
+    color: #ffffff;
+    padding: 8px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .harness-bar strong { font-size: 14px; }
+  .harness-bar label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .harness-bar select, .harness-bar button {
+    font-size: 13px;
+    padding: 2px 8px;
+    border-color: var(--muted);
+    background: var(--ink);
+    color: #ffffff;
+  }
+  .harness-bar button[aria-pressed="true"] { background: #ffffff; color: var(--ink); border-color: #ffffff; }
+  .harness-bar input[type="range"] { width: 120px; padding: 0; border: 0; background: transparent; }
+  .harness-stage { overflow: auto; padding: 12px 16px; background: var(--surface-soft); }
+
+  .compare-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(460px, 1fr));
+    gap: 16px;
+    height: 100%;
+    min-height: 620px;
+  }
+  .compare-grid.single {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .variant-card {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    border: 1px solid var(--rule);
+    background: #ffffff;
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .variant-head {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--rule);
+    background: #ffffff;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  .variant-head h2 { font-size: 16px; }
+  .variant-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); width: 100%; }
+  .variant-frame { width: 100%; height: 100%; border: 0; display: block; background: #ffffff; }
+
+  /* ── Shared Variant Primitives (inside iframes) ──────────────── */
+  body.variant { min-height: 100dvh; }
+  .topbar {
+    background: var(--ink);
+    color: #ffffff;
+    font-size: 13px;
+  }
+  .topbar a, .topbar button { color: #ffffff; }
+  .topbar button { background: transparent; border-color: var(--muted); padding: 2px 8px; font-size: 13px; }
+  .topbar button:hover { border-color: #ffffff; }
+  .topbar-inner {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding-block: 8px;
+  }
+  .brand { font-weight: 700; font-size: 16px; }
+  .nav-current { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+  .strip {
+    margin: 0;
+    padding-block: 6px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--rule);
+    background: #ffffff;
+  }
+  .strip.attention { color: var(--attention); background: var(--attention-bg); }
+  .strip button { color: inherit; background: transparent; border-color: currentColor; padding: 1px 6px; font-size: 12px; }
+
+  /* Compact pipeline diagram (#35, Profile included per 2026-12-21 decision) */
+  .pipeline-band {
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface-soft);
+    padding-block: 8px;
+  }
+  .pipeline-row {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .pipeline-node {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 8px;
+    border: 1px solid var(--rule);
+    background: #ffffff;
+    text-align: left;
+    font-size: 12px;
+    line-height: 1.3;
+    min-width: 96px;
+  }
+  .pipeline-node strong { font-size: 13px; color: var(--ink); }
+  .pipeline-node span { color: var(--muted); }
+  .pipeline-node[data-state="active"] { border-color: var(--link); }
+  .pipeline-node[data-state="attention"] { border-color: var(--attention); background: var(--attention-bg); }
+  .pipeline-node[data-state="attention"] span { color: var(--attention); }
+  .pipeline-node[aria-current="step"] { border-width: 2px; border-color: var(--ink); }
+  .pipeline-arrow { display: inline-flex; align-items: center; color: var(--muted); font-size: 12px; padding: 0 2px; }
+
+  /* Workspace header & tabs */
+  .page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 8px;
+  }
+  .page-head-main { min-width: 0; flex: 1 1 320px; }
+  .metadata { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 16px;
+  }
+  .tabs button {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 6px 0;
+    background: transparent;
+    color: var(--link);
+  }
+  .tabs button:hover { border-bottom-color: var(--rule); text-decoration: underline; }
+  .tabs button[aria-current="page"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 700; text-decoration: none; }
+
+  .paper-tools { position: relative; }
+  .paper-tools > summary {
+    list-style: none;
+    border: 1px solid var(--rule);
+    padding: 4px 8px;
+    font-size: 13px;
+    color: var(--ink);
+    background: #ffffff;
+  }
+  .paper-tools > summary:hover { border-color: var(--ink); text-decoration: none; }
+  .paper-tools-body {
+    margin-top: 4px;
+    padding: 12px;
+    border: 1px solid var(--ink);
+    background: #ffffff;
+    min-width: 260px;
+    max-width: 420px;
+  }
+
+  .panel { min-width: 0; }
+  .panel > h2:first-child { padding-bottom: 6px; border-bottom: 1px solid var(--rule); margin-bottom: 8px; }
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 8px;
+  }
+
+  /* Adaptive content grids using container queries */
+  .content-host { container-type: inline-size; min-width: 0; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .measure-block { max-width: var(--measure); width: 100%; }
+
+  .plan-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+  @container (min-width: 780px) {
+    .plan-grid { grid-template-columns: minmax(280px, 5fr) minmax(420px, 7fr); }
+  }
+
+  .two-col-rail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+  @container (min-width: 860px) {
+    .two-col-rail { grid-template-columns: minmax(0, 8fr) minmax(240px, 4fr); }
+  }
+  .context-rail { border-top: 1px solid var(--rule); padding-top: 12px; }
+  @container (min-width: 860px) {
+    .context-rail { border-top: 0; border-left: 1px solid var(--rule); padding-top: 0; padding-left: 16px; }
+  }
+
+  /* Review 2-pane: fills remaining 100dvh intrinsically without hardcoded calc(100vh - 32px) */
+  .review-shell { display: flex; flex-direction: column; flex: 1; min-height: 420px; }
+  .review-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .doc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+  @container (min-width: 720px) {
+    .doc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+  .doc-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 360px;
+    border: 1px solid var(--rule);
+  }
+  .doc-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface-soft);
+    font-size: 13px;
+  }
+  .doc-bar input { width: 52px; padding: 2px 6px; }
+  .doc-scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+  .doc-raw { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.45 var(--mono); }
+  .pdf-sheet { border: 1px solid var(--rule); background: #ffffff; max-width: 100%; }
+  .pdf-sheet svg { display: block; width: 100%; height: auto; }
+  .region { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; padding: 6px 8px; border: 1px solid var(--rule); font-size: 13px; }
+
+  /* Settings aligned CLI rows (#25 preview) */
+  .cli-limit-row {
+    display: grid;
+    grid-template-columns: minmax(72px, auto) minmax(120px, 1fr) minmax(80px, 120px);
+    gap: 8px;
+    align-items: center;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .drop { padding: 16px; border: 1px dashed var(--muted); margin: 12px 0; }
+
+  /* ── Variant A: Fluid Left-Anchored Frame ────────────────────── */
+  body.variant-a {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    height: 100dvh;
+  }
+  .variant-a .band-inner {
+    width: 100%;
+    padding-inline: var(--gutter);
+  }
+  .variant-a main.workspace {
+    width: 100%;
+    padding: 16px var(--gutter) 24px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .variant-a .plan-host { max-width: 80rem; width: 100%; }
+
+  /* ── Variant B: Bounded 12-Column Unified Shell (1440px) ─────── */
+  body.variant-b {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    height: 100dvh;
+  }
+  .variant-b .band-inner {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+  }
+  .variant-b main.workspace {
+    width: 100%;
+    max-width: 1440px;
+    margin-inline: auto;
+    padding: 16px var(--gutter) 24px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* ── Variant C: Left Workspace Rail + Fluid Stage Column ─────── */
+  body.variant-c {
+    display: grid;
+    grid-template-columns: 188px minmax(0, 1fr);
+    min-height: 100dvh;
+    height: 100dvh;
+  }
+  .variant-c .left-rail {
+    background: var(--ink);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    font-size: 13px;
+    border-right: 1px solid var(--rule);
+  }
+  .variant-c .left-rail a, .variant-c .left-rail button { color: #ffffff; text-align: left; }
+  .variant-c .rail-nav { display: grid; gap: 4px; }
+  .variant-c .rail-nav a { padding: 4px 6px; border-left: 2px solid transparent; }
+  .variant-c .rail-nav a.nav-current { border-left-color: #ffffff; text-decoration: none; font-weight: 700; }
+  .variant-c .rail-status { border-top: 1px solid var(--muted); padding-top: 8px; display: grid; gap: 4px; color: #d9d6d0; font-size: 12px; }
+  .variant-c .left-rail button { background: transparent; border-color: var(--muted); padding: 4px 8px; font-size: 13px; }
+  .variant-c .stage-col {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+  }
+  .variant-c .band-inner { width: 100%; padding-inline: var(--gutter); }
+  .variant-c main.workspace {
+    width: 100%;
+    padding: 16px var(--gutter) 24px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  @media (max-width: 820px) {
+    body.variant-c { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .variant-c .left-rail { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; border-right: 0; border-bottom: 1px solid var(--rule); }
+    .variant-c .rail-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    .variant-c .rail-nav a { padding: 2px 4px; border-left: 0; }
+    .variant-c .rail-status { border-top: 0; padding-top: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  }
+
+  /* Alignment crosshair overlay (toggled from harness) */
+  .guide-v, .guide-h, .guide-badge {
+    position: fixed;
+    pointer-events: none;
+    z-index: 999;
+    display: none;
+  }
+  body.show-guides .guide-v, body.show-guides .guide-h, body.show-guides .guide-badge { display: block; }
+  .guide-v { top: 0; bottom: 0; width: 0; border-left: 1px dashed var(--link); }
+  .guide-h { left: 0; right: 0; height: 0; border-top: 1px dashed var(--attention); }
+  .guide-badge {
+    top: 4px;
+    right: 8px;
+    padding: 2px 6px;
+    font: 12px/1.3 var(--mono);
+    background: var(--attention-bg);
+    color: var(--attention);
+    border: 1px solid var(--attention);
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(function () {
+  "use strict";
+
+  var params = new URLSearchParams(location.search);
+  var variant = params.get("variant");
+
+  /* ── Identical dataset shared by Variants A, B, and C ───────── */
+  var DATA = {
+    profile: "dohyun-bench",
+    activePipelines: 2,
+    reviewsWaiting: 1,
+    paper: {
+      id: "9f4c2a81e0b3",
+      titleShort: "A draft human pangenome reference",
+      titleLong: "A draft human pangenome reference and comprehensive structural variation benchmark across genetically diverse global populations with haplotype-resolved assemblies",
+      filename: "liao-2023-natgen-pangenome-review.pdf",
+      pages: 14,
+      role: "Main paper",
+      statusText: "Review waiting 1",
+      statusKey: "review",
+      runId: "71c409a2",
+      markdownDigest: "e83b10d4f92a",
+      planDigest: "4b82d190c3e1",
+      changeSetDigest: "82f042969b8e",
+      proposedName: "2023__nature-genetics__liao__a-draft-human-pangenome-reference__pangenome-review",
+      exportFolder: "exports/2023__nature-genetics__liao__a-draft-human-pangenome-reference__pangenome-review/",
+      runs: [
+        { id: "71c409a2", state: "finished", elapsed: "412 s" },
+        { id: "50a18c3e", state: "finished", elapsed: "398 s" }
+      ],
+      routes: [
+        { cli: "codex", model: "gpt-6.3-astra", effort: "medium", available: true, version: "0.177.3" },
+        { cli: "claude", model: "claude-sonnet-5-5", effort: "medium", available: true, version: "2.1.327" },
+        { cli: "agy", model: "gemini-4-neon-medium", effort: "", available: true, version: "1.5.30" }
+      ],
+      benchmarks: [
+        { kind: "whole-paper", route: "codex · gpt-6.3-astra", calls: 3, p50: "412 s", p90: "448 s", acc: "92%" },
+        { kind: "whole-paper", route: "claude · claude-sonnet-5-5", calls: 1, p50: "385 s", p90: "385 s", acc: "—" }
+      ],
+      revisions: [
+        { rev: "0002", created: "2026-12-21 05:14", images: 3, failed: 0, current: true },
+        { rev: "0001", created: "2026-12-20 21:08", images: 3, failed: 1, current: false }
+      ],
+      markdownRaw: "# A draft human pangenome reference\n\n## 01. Bibliographic metadata\n- Year: 2023\n- Journal: Nature Genetics\n- First author: Wen-Wei Liao\n\n## 02. Abstract\nWe present a draft human pangenome reference built from 47 phased, diploid assemblies across genetically diverse individuals.\n\n```json\n{\"id\":\"fig-1\",\"page\":1,\"bbox\":[72,220,524,420]}\n```\n\n![Figure 1: Pangenome graph construction overview](figures/fig-1.png)\n\n## 03. Main text\nAdding 119 million base pairs of euchromatic polymorphic sequences improves small-variant and structural-variant genotyping accuracy across cohorts."
+    },
+    library: [
+      { id: "9f4c2a81e0b3", filename: "liao-2023-natgen-pangenome-review.pdf", title: "A draft human pangenome reference", status: "Review waiting 1", key: "review", pages: 14, stage: "Review", processing: "Finished (412 s)", confirmation: "Not approved", persistence: "None written" },
+      { id: "3c81f4e2a901", filename: "kiilu-2026-white-matter-tracts-schema.pdf", title: "A standardized schema for automated meta-analysis of white-matter tracts literature", status: "Running", key: "running", pages: 22, stage: "Run", processing: "Running (03:18)", confirmation: "Not ready", persistence: "None written" },
+      { id: "7b20d91a55e4", filename: "chen-2025-graph-genome-alignment.pdf", title: "Graph-based read alignment and variant calling on human pangenomes", status: "Result written · rev 0001", key: "saved", pages: 11, stage: "Result", processing: "Finished (351 s)", confirmation: "Approved", persistence: "Written & exported" }
+    ]
+  };
+
+  var SCREENS = [
+    { id: "paper/plan", label: "Paper · Plan" },
+    { id: "paper/review", label: "Paper · Review (PDF + Markdown)" },
+    { id: "paper/confirm", label: "Paper · Confirm" },
+    { id: "paper/result", label: "Paper · Result" },
+    { id: "dashboard", label: "Dashboard" },
+    { id: "library", label: "Library" },
+    { id: "import", label: "Import" },
+    { id: "settings", label: "Settings & Trash" }
+  ];
+
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     HARNESS MODE (no ?variant=)
+     ═══════════════════════════════════════════════════════════════ */
+  if (!variant) {
+    document.body.className = "harness";
+    var mode = "side";
+    var screen = "paper/plan";
+    var widthPx = 1280;
+    var guides = true;
+    var stress = false;
+
+    var VARIANT_META = [
+      { id: "a", title: "Variant A · Fluid Left-Anchored Frame", note: "Single fluid left gutter from TopBar through Review. Zero horizontal jump; wide screens leave open space beside narrow forms." },
+      { id: "b", title: "Variant B · Bounded 12-Column Shell (1440 px)", note: "Centered 1440 px frame shared by every screen including Review. Context rail fills columns 9–12 on form screens; Review caps at 1440 px." },
+      { id: "c", title: "Variant C · Left Workspace Rail + Top Pipeline", note: "Workspace navigation moves to a 188 px left rail, freeing vertical height for PDF/Markdown Review; narrows medium viewports before collapsing." }
+    ];
+
+    document.getElementById("root").innerHTML =
+      '<div class="harness-bar">' +
+        '<strong>Issue #36 · Shared responsive layout</strong>' +
+        '<label>View <select id="h-mode">' +
+          '<option value="side">Side by side (A · B · C)</option>' +
+          '<option value="a">Single: Variant A</option>' +
+          '<option value="b">Single: Variant B</option>' +
+          '<option value="c">Single: Variant C</option>' +
+        '</select></label>' +
+        '<label>Screen <select id="h-screen">' +
+          SCREENS.map(function (s) { return '<option value="' + s.id + '">' + esc(s.label) + '</option>'; }).join("") +
+        '</select></label>' +
+        '<span id="h-width-wrap" style="display:none;align-items:center;gap:6px">' +
+          '<label>Width <input id="h-width" type="range" min="360" max="1600" step="20" value="1280" /> <span class="mono" id="h-width-val">1280 px</span></label>' +
+          '<button type="button" data-w="1440">1440</button>' +
+          '<button type="button" data-w="1100">1100</button>' +
+          '<button type="button" data-w="768">768</button>' +
+          '<button type="button" data-w="520">520</button>' +
+        '</span>' +
+        '<label><input id="h-guides" type="checkbox" checked /> Origin alignment guides</label>' +
+        '<label><input id="h-stress" type="checkbox" /> Stress test: long title &amp; notices</label>' +
+      '</div>' +
+      '<div class="harness-stage">' +
+        '<div id="h-grid" class="compare-grid">' +
+          VARIANT_META.map(function (v) {
+            return '<section class="variant-card" data-card="' + v.id + '">' +
+              '<div class="variant-head"><h2>' + esc(v.title) + '</h2><p>' + esc(v.note) + '</p></div>' +
+              '<iframe class="variant-frame" data-variant="' + v.id + '" title="' + esc(v.title) + '"></iframe>' +
+            '</section>';
+          }).join("") +
+        '</div>' +
+      '</div>';
+
+    var frames = Array.prototype.slice.call(document.querySelectorAll("iframe[data-variant]"));
+    function initFrames() {
+      frames.forEach(function (f) {
+        var id = f.getAttribute("data-variant");
+        f.src = location.pathname + "?variant=" + id + "&screen=" + encodeURIComponent(screen) + "&guides=" + (guides ? "1" : "0") + "&stress=" + (stress ? "1" : "0");
+      });
+    }
+    function broadcast() {
+      frames.forEach(function (f) {
+        if (f.contentWindow) f.contentWindow.postMessage({ type: "sync", screen: screen, guides: guides, stress: stress }, "*");
+      });
+    }
+    function applyLayoutMode() {
+      var grid = document.getElementById("h-grid");
+      var widthWrap = document.getElementById("h-width-wrap");
+      var isSingle = mode !== "side";
+      grid.className = isSingle ? "compare-grid single" : "compare-grid";
+      widthWrap.style.display = isSingle ? "inline-flex" : "none";
+      document.querySelectorAll("[data-card]").forEach(function (card) {
+        var id = card.getAttribute("data-card");
+        card.style.display = (!isSingle || id === mode) ? "grid" : "none";
+        card.style.maxWidth = isSingle ? widthPx + "px" : "none";
+      });
+    }
+
+    document.getElementById("h-mode").addEventListener("change", function (e) { mode = e.target.value; applyLayoutMode(); });
+    document.getElementById("h-screen").addEventListener("change", function (e) { screen = e.target.value; broadcast(); });
+    document.getElementById("h-guides").addEventListener("change", function (e) { guides = e.target.checked; broadcast(); });
+    document.getElementById("h-stress").addEventListener("change", function (e) { stress = e.target.checked; broadcast(); });
+    document.getElementById("h-width").addEventListener("input", function (e) {
+      widthPx = Number(e.target.value);
+      document.getElementById("h-width-val").textContent = widthPx + " px";
+      applyLayoutMode();
+    });
+    document.querySelectorAll("[data-w]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        widthPx = Number(btn.getAttribute("data-w"));
+        document.getElementById("h-width").value = String(widthPx);
+        document.getElementById("h-width-val").textContent = widthPx + " px";
+        applyLayoutMode();
+      });
+    });
+
+    window.addEventListener("message", function (ev) {
+      if (ev.data && ev.data.type === "nav") {
+        screen = ev.data.screen;
+        document.getElementById("h-screen").value = screen;
+        broadcast();
+      }
+    });
+
+    initFrames();
+    applyLayoutMode();
+    return;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     VARIANT MODE (?variant=a|b|c)
+     ═══════════════════════════════════════════════════════════════ */
+  document.body.className = "variant variant-" + variant;
+  var state = {
+    screen: params.get("screen") || "paper/plan",
+    guides: params.get("guides") === "1",
+    stress: params.get("stress") === "1",
+    rawMarkdown: false,
+    pdfPage: 1,
+    highlightFig: true,
+    focusStage: "Review",
+    selectedRoute: "codex"
+  };
+
+  function syncParentNav(nextScreen) {
+    state.screen = nextScreen;
+    render();
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "nav", screen: nextScreen }, "*");
+    }
+  }
+
+  function pipelineNodes() {
+    var onPaper = state.screen.indexOf("paper/") === 0;
+    var tab = onPaper ? state.screen.split("/")[1] : "";
+    if (onPaper) {
+      return [
+        { id: "Profile", title: "Profile", sub: DATA.profile, state: "done", current: false },
+        { id: "Import", title: "Import", sub: "Saved · 14 pages", state: "done", current: false },
+        { id: "Plan", title: "Plan", sub: "Approved · 1 call", state: "done", current: tab === "plan" },
+        { id: "Run", title: "Run", sub: "Finished · 412 s", state: "done", current: false },
+        { id: "Review", title: "Review", sub: "1 paper waiting", state: "attention", current: tab === "review" },
+        { id: "Confirm", title: "Confirm", sub: "Not approved", state: "idle", current: tab === "confirm" },
+        { id: "Result", title: "Result", sub: "None written", state: "idle", current: tab === "result" }
+      ];
+    }
+    return [
+      { id: "Profile", title: "Profile", sub: DATA.profile, state: "done", current: false },
+      { id: "Import", title: "Import", sub: "3 papers saved", state: "done", current: state.screen === "import" },
+      { id: "Plan", title: "Plan", sub: "0 drafts", state: "idle", current: false },
+      { id: "Run", title: "Run", sub: "1 paper running", state: "active", current: false },
+      { id: "Review", title: "Review", sub: "1 paper waiting", state: "attention", current: false },
+      { id: "Confirm", title: "Confirm", sub: "1 awaiting Yes", state: "idle", current: false },
+      { id: "Result", title: "Result", sub: "1 written", state: "done", current: false }
+    ];
+  }
+
+  function renderPipeline() {
+    var nodes = pipelineNodes();
+    return '<section class="pipeline-band" aria-label="Compact pipeline diagram">' +
+      '<div class="band-inner">' +
+        '<div class="pipeline-row">' +
+          nodes.map(function (n, idx) {
+            return (idx > 0 ? '<span class="pipeline-arrow" aria-hidden="true">→</span>' : "") +
+              '<button type="button" class="pipeline-node" data-stage="' + n.id + '" data-state="' + n.state + '"' +
+              (n.current ? ' aria-current="step"' : "") + '>' +
+                '<strong>' + esc(n.title) + '</strong>' +
+                '<span>' + esc(n.sub) + '</span>' +
+              '</button>';
+          }).join("") +
+        '</div>' +
+      '</div>' +
+    '</section>';
+  }
+
+  function renderStrips() {
+    if (!state.stress) return "";
+    return '<div class="strip attention" role="status"><div class="band-inner">' +
+      '<strong>codex call paused <span class="mono">(1)</span></strong> — CLI version changed after approval. ' +
+      '<button type="button">Continue with current CLI</button> <button type="button">Cancel this call</button>' +
+    '</div></div>';
+  }
+
+  function renderTopBar() {
+    var nav = [
+      { id: "dashboard", label: "Dashboard" },
+      { id: "library", label: "Library" },
+      { id: "import", label: "Import" },
+      { id: "settings", label: "Settings & Trash" }
+    ];
+    return '<header class="topbar">' +
+      '<div class="band-inner topbar-inner">' +
+        '<a class="brand" href="#dashboard" data-nav="dashboard">Paper-EaTER-PANnel</a>' +
+        nav.map(function (n) {
+          var active = state.screen === n.id || (n.id === "library" && state.screen.indexOf("paper/") === 0);
+          return '<a href="#' + n.id + '" data-nav="' + n.id + '"' + (active ? ' class="nav-current"' : "") + '>' + esc(n.label) + '</a>';
+        }).join("") +
+        '<span class="spacer"></span>' +
+        '<span class="mono">Profile: ' + esc(DATA.profile) + '</span>' +
+        '<span class="mono">' + DATA.activePipelines + ' active pipelines</span>' +
+        '<a href="#dashboard" data-nav="dashboard">' + DATA.reviewsWaiting + ' item waiting for your review</a>' +
+        '<button type="button">Quit…</button>' +
+      '</div>' +
+      renderStrips() +
+    '</header>';
+  }
+
+  function renderLeftRail() {
+    var nav = [
+      { id: "dashboard", label: "Dashboard" },
+      { id: "library", label: "Library" },
+      { id: "import", label: "Import" },
+      { id: "settings", label: "Settings & Trash" }
+    ];
+    return '<aside class="left-rail" aria-label="Workspace navigation">' +
+      '<a class="brand" href="#dashboard" data-nav="dashboard">Paper-EaTER-PANnel</a>' +
+      '<div class="mono">Profile: ' + esc(DATA.profile) + '</div>' +
+      '<nav class="rail-nav">' +
+        nav.map(function (n) {
+          var active = state.screen === n.id || (n.id === "library" && state.screen.indexOf("paper/") === 0);
+          return '<a href="#' + n.id + '" data-nav="' + n.id + '"' + (active ? ' class="nav-current"' : "") + '>' + esc(n.label) + '</a>';
+        }).join("") +
+      '</nav>' +
+      '<div class="rail-status">' +
+        '<span class="mono">' + DATA.activePipelines + ' active pipelines</span>' +
+        '<a href="#dashboard" data-nav="dashboard">' + DATA.reviewsWaiting + ' item waiting for your review</a>' +
+      '</div>' +
+      '<div class="spacer"></div>' +
+      '<button type="button">Quit…</button>' +
+    '</aside>';
+  }
+
+  function renderPaperManagementBlock() {
+    return '<div class="panel">' +
+      '<h3>Paper management</h3>' +
+      '<p class="meta">Bibliographic information: Nature Genetics (Markdown)</p>' +
+      '<table><thead><tr><th>Run</th><th>State</th><th class="num">Wall</th></tr></thead><tbody>' +
+      DATA.paper.runs.map(function (r) {
+        return '<tr><td class="mono">' + r.id + '</td><td>' + r.state + '</td><td class="num mono">' + r.elapsed + '</td></tr>';
+      }).join("") +
+      '</tbody></table>' +
+      '<div class="actions">' +
+        '<button type="button">Bibliographic info…</button>' +
+        '<button type="button">Unlink from profile</button>' +
+        '<button type="button" class="danger">Delete paper…</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderPaperHeader(tab) {
+    var title = state.stress ? DATA.paper.titleLong : DATA.paper.titleShort;
+    var tabs = [
+      { id: "plan", label: "Plan" },
+      { id: "review", label: "Review 1" },
+      { id: "confirm", label: "Confirm" },
+      { id: "result", label: "Result" }
+    ];
+    return '<div class="page-head" data-origin-anchor="1">' +
+      '<div class="page-head-main">' +
+        '<h1>' + esc(title) + '</h1>' +
+        '<div class="metadata">' +
+          '<span class="status ' + DATA.paper.statusKey + '">' + esc(DATA.paper.statusText) + '</span>' +
+          '<span class="mono">' + esc(DATA.paper.filename) + '</span>' +
+          '<span><span class="mono">' + DATA.paper.pages + '</span> pages</span>' +
+          '<span>' + esc(DATA.paper.role) + '</span>' +
+          '<span class="mono">PDF ' + DATA.paper.id + '</span>' +
+        '</div>' +
+      '</div>' +
+      (variant !== "b" || tab === "review" || tab === "plan"
+        ? '<details class="paper-tools"><summary>Paper actions (Runs · Metadata · Delete)</summary><div class="paper-tools-body">' +
+            renderPaperManagementBlock() +
+          '</div></details>'
+        : "") +
+    '</div>' +
+    '<nav class="tabs" data-tabs-anchor="1" aria-label="Paper stages">' +
+      tabs.map(function (t) {
+        return '<button type="button" data-nav="paper/' + t.id + '"' + (t.id === tab ? ' aria-current="page"' : "") + '>' + esc(t.label) + '</button>';
+      }).join("") +
+    '</nav>';
+  }
+
+  function renderPlan() {
+    var wrapClass = variant === "a" ? "plan-host" : "";
+    return '<div class="content-host ' + wrapClass + '">' +
+      '<div class="plan-grid">' +
+        '<section class="panel">' +
+          '<h2>Execution plan</h2>' +
+          '<p class="muted">One call reads the whole paper. Choose its route.</p>' +
+          '<div class="field"><label>Run preset <select><option>Choose a saved preset</option><option>codex-standard</option></select></label></div>' +
+          '<div class="table-scroll"><table><thead><tr><th>Route</th><th>Model</th><th>State</th></tr></thead><tbody>' +
+            DATA.paper.routes.map(function (r) {
+              return '<tr>' +
+                '<td><label><input type="radio" name="route" value="' + r.cli + '"' + (state.selectedRoute === r.cli ? " checked" : "") + ' /> ' + r.cli + '</label></td>' +
+                '<td class="mono">' + r.model + (r.effort ? " · " + r.effort : "") + '</td>' +
+                '<td>Available</td>' +
+              '</tr>';
+            }).join("") +
+          '</tbody></table></div>' +
+          '<div class="actions"><button type="button">Build plan</button></div>' +
+        '</section>' +
+        '<section class="panel">' +
+          '<h2>Plan preview</h2>' +
+          '<p>Scope: whole paper, <span class="mono">' + DATA.paper.pages + '</span> pages.</p>' +
+          '<div class="table-scroll"><table><thead><tr><th>Kind</th><th>Route</th><th class="num">Calls</th></tr></thead><tbody>' +
+            '<tr><td>whole-paper</td><td class="mono">codex · gpt-6.3-astra · medium <small class="meta">0.177.3</small></td><td class="num mono">1</td></tr>' +
+            '<tr><th colspan="2">Total</th><td class="num mono">1</td></tr>' +
+          '</tbody></table></div>' +
+          '<p class="meta">Plan digest <span class="mono">' + DATA.paper.planDigest + '</span></p>' +
+          '<h3>Benchmark records</h3>' +
+          '<p class="muted">Records from earlier runs in this workspace with the same call kind, CLI and model.</p>' +
+          '<div class="table-scroll"><table><thead><tr>' +
+            '<th>Kind</th><th>CLI · model</th><th class="num">Calls</th><th class="num">Median</th><th class="num">90th pct.</th><th class="num">Accuracy</th>' +
+          '</tr></thead><tbody>' +
+            DATA.paper.benchmarks.map(function (b) {
+              return '<tr><td>' + b.kind + '</td><td class="mono">' + b.route + '</td><td class="num mono">' + b.calls + '</td><td class="num mono">' + b.p50 + '</td><td class="num mono">' + b.p90 + '</td><td class="num mono">' + b.acc + '</td></tr>';
+            }).join("") +
+          '</tbody></table></div>' +
+          '<div class="actions"><button type="button" class="primary">Approve and run 1 call</button></div>' +
+        '</section>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderPdfSvg() {
+    return '<div class="pdf-sheet"><svg viewBox="0 0 600 760" role="img" aria-label="Source PDF page ' + state.pdfPage + '">' +
+      '<rect x="0" y="0" width="600" height="760" fill="#ffffff"/>' +
+      '<text x="48" y="54" font-family="Helvetica, Arial, sans-serif" font-size="13" fill="#6b6760">Nature Genetics · Page ' + state.pdfPage + ' of ' + DATA.paper.pages + '</text>' +
+      '<text x="48" y="92" font-family="Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#1c1a17">A draft human pangenome reference</text>' +
+      '<rect x="48" y="114" width="504" height="10" fill="#d9d6d0"/>' +
+      '<rect x="48" y="134" width="470" height="10" fill="#d9d6d0"/>' +
+      '<rect x="48" y="154" width="490" height="10" fill="#d9d6d0"/>' +
+      '<rect x="48" y="196" width="504" height="210" fill="#f6f5f3" stroke="#d9d6d0" stroke-width="1"/>' +
+      '<line x1="88" y1="300" x2="512" y2="300" stroke="#6b6760" stroke-width="2"/>' +
+      '<rect x="140" y="256" width="90" height="36" fill="#ffffff" stroke="#1c1a17"/>' +
+      '<rect x="270" y="310" width="110" height="36" fill="#ffffff" stroke="#1c1a17"/>' +
+      '<text x="64" y="220" font-family="monospace" font-size="12" fill="#1c1a17">Figure 1 · Pangenome graph construction (CropBox region)</text>' +
+      (state.highlightFig ? '<rect x="44" y="192" width="512" height="218" fill="none" stroke="#9a5b00" stroke-width="2"/>' : "") +
+      '<rect x="48" y="438" width="236" height="10" fill="#d9d6d0"/>' +
+      '<rect x="48" y="458" width="220" height="10" fill="#d9d6d0"/>' +
+      '<rect x="48" y="478" width="236" height="10" fill="#d9d6d0"/>' +
+      '<rect x="316" y="438" width="236" height="10" fill="#d9d6d0"/>' +
+      '<rect x="316" y="458" width="214" height="10" fill="#d9d6d0"/>' +
+      '<rect x="316" y="478" width="230" height="10" fill="#d9d6d0"/>' +
+    '</svg></div>';
+  }
+
+  function renderReview() {
+    var warn = state.stress
+      ? '<div class="notice attention"><p>Check this result against the PDF. These warnings do not block approval: page 12 has lower eight-word match share (0.28).</p></div>'
+      : "";
+    return '<div class="content-host">' +
+      '<div class="review-shell">' +
+        '<div class="review-bar">' +
+          '<span class="meta">Run <span class="mono">' + DATA.paper.runId + '</span> · Markdown <span class="mono">' + DATA.paper.markdownDigest + '</span></span>' +
+          '<span>This result is not approved yet. <a href="#paper/confirm" data-nav="paper/confirm">Go to confirmation</a></span>' +
+        '</div>' +
+        warn +
+        '<div class="doc-grid">' +
+          '<section class="doc-pane" aria-label="Source PDF">' +
+            '<div class="doc-bar">' +
+              '<button type="button" id="pdf-prev"' + (state.pdfPage <= 1 ? " disabled" : "") + '>Previous page</button>' +
+              '<span>Page <input id="pdf-input" class="mono" value="' + state.pdfPage + '" aria-label="Page number" /> of <span class="mono">' + DATA.paper.pages + '</span></span>' +
+              '<button type="button" id="pdf-next"' + (state.pdfPage >= DATA.paper.pages ? " disabled" : "") + '>Next page</button>' +
+            '</div>' +
+            '<div class="doc-scroll">' + renderPdfSvg() + '</div>' +
+          '</section>' +
+          '<section class="doc-pane" aria-label="Markdown result">' +
+            '<div class="doc-bar">' +
+              '<button type="button" id="md-preview" aria-pressed="' + (!state.rawMarkdown) + '">Preview</button>' +
+              '<button type="button" id="md-raw" aria-pressed="' + state.rawMarkdown + '">Raw Markdown</button>' +
+              '<span class="spacer"></span>' +
+              '<button type="button">Copy Markdown</button>' +
+            '</div>' +
+            '<div class="doc-scroll">' +
+              (state.rawMarkdown
+                ? '<pre class="doc-raw">' + esc(DATA.paper.markdownRaw) + '</pre>'
+                : '<h2>01. Bibliographic metadata</h2>' +
+                  '<p>Year: 2023 · Journal: Nature Genetics · First author: Wen-Wei Liao</p>' +
+                  '<h2>02. Abstract</h2>' +
+                  '<p>We present a draft human pangenome reference built from 47 phased, diploid assemblies across genetically diverse individuals.</p>' +
+                  '<div class="region"><span class="mono">fig-1</span><small>page 1</small><button type="button" id="show-fig">Show on page 1</button></div>' +
+                  '<h2>03. Main text</h2>' +
+                  '<p>Adding 119 million base pairs of euchromatic polymorphic sequences improves small-variant and structural-variant genotyping accuracy across cohorts.</p>'
+              ) +
+            '</div>' +
+          '</section>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderConfirm() {
+    var form = '<section class="panel ' + (variant === "b" ? "" : "measure-block") + '">' +
+      '<h2>Confirm Markdown result</h2>' +
+      '<p class="meta">Run <span class="mono">' + DATA.paper.runId + '</span> · Markdown <span class="mono">' + DATA.paper.markdownDigest + '</span></p>' +
+      '<div class="notice attention"><p>This can be a paper that is already in the catalog. A preprint and its published version stay separate papers.</p>' +
+        '<ul><li>Same title · A draft human pangenome reference · bioRxiv · PDF 8a10bc77e401</li></ul></div>' +
+      '<h3>Paper name</h3>' +
+      '<div class="field"><label>Year</label><input value="2023" /></div>' +
+      '<div class="field"><label>Journal</label><input value="Nature Genetics" /></div>' +
+      '<div class="field"><label>Short name</label><input value="liao" /></div>' +
+      '<div class="field"><label>Title</label><input value="A draft human pangenome reference" /></div>' +
+      '<div class="field"><label>Other details</label><input value="pangenome-review" /></div>' +
+      '<p>Proposed name: <span class="mono">' + esc(DATA.paper.proposedName) + '</span></p>' +
+      '<p class="meta">Change set <span class="mono">' + DATA.paper.changeSetDigest + '</span></p>' +
+      '<p>Approve the Markdown result and this name?</p>' +
+      '<div class="actions">' +
+        '<button type="button">Yes, approve</button>' +
+        '<button type="button" data-nav="paper/review">No, return to review</button>' +
+      '</div>' +
+      '<p class="meta">No leaves the result open. One Yes approves the Markdown and the name, and writes the result.</p>' +
+    '</section>';
+    if (variant === "b") {
+      return '<div class="content-host"><div class="two-col-rail">' + form + '<aside class="context-rail">' + renderPaperManagementBlock() + '</aside></div></div>';
+    }
+    return '<div class="content-host">' + form + '</div>';
+  }
+
+  function renderResult() {
+    var main = '<section class="panel ' + (variant === "b" ? "" : "measure-block") + '">' +
+      '<h2>Result</h2>' +
+      '<div class="notice">' +
+        '<strong>Processing:</strong> Finished (1 call) · ' +
+        '<strong>Confirmation:</strong> Approved (<span class="mono">' + DATA.paper.changeSetDigest + '</span>) · ' +
+        '<strong>Persistence:</strong> Written to <span class="mono">result/0002</span>' +
+      '</div>' +
+      '<h3>Paper name</h3>' +
+      '<p>Approved name: <span class="mono">' + esc(DATA.paper.proposedName) + '</span></p>' +
+      '<div class="actions"><button type="button">Change name</button></div>' +
+      '<h3>Export</h3>' +
+      '<div class="actions">' +
+        '<button type="button" class="primary">Export</button>' +
+        '<span class="meta">Folder: <span class="mono">' + esc(DATA.paper.exportFolder) + '</span></span>' +
+      '</div>' +
+      '<h3>Revisions</h3>' +
+      '<div class="table-scroll"><table><thead><tr><th>Revision</th><th>Created</th><th class="num">Images</th><th class="num">Not written</th><th>Action</th></tr></thead><tbody>' +
+        DATA.paper.revisions.map(function (r) {
+          return '<tr><td class="mono">' + r.rev + '</td><td class="mono">' + r.created + '</td><td class="num mono">' + r.images + '</td><td class="num mono">' + r.failed + '</td><td>' +
+            (r.current ? "Current" : '<button type="button">Use this revision</button>') + '</td></tr>';
+        }).join("") +
+      '</tbody></table></div>' +
+    '</section>';
+    if (variant === "b") {
+      return '<div class="content-host"><div class="two-col-rail">' + main + '<aside class="context-rail">' + renderPaperManagementBlock() + '</aside></div></div>';
+    }
+    return '<div class="content-host">' + main + '</div>';
+  }
+
+  function renderDashboard() {
+    return '<div class="page-head" data-origin-anchor="1"><div class="page-head-main">' +
+      '<h1>Dashboard</h1>' +
+      '<div class="metadata"><span>Profile: <span class="mono">' + esc(DATA.profile) + '</span></span><span>Focused stage: <strong>' + esc(state.focusStage) + '</strong></span><span>Parallel work shown per paper</span></div>' +
+    '</div><a class="button primary" href="#import" data-nav="import">Import paper</a></div>' +
+    '<div class="content-host">' +
+      '<div class="table-scroll"><table><thead><tr>' +
+        '<th>Paper</th><th>Current stage</th><th>Processing</th><th>Confirmation</th><th>Persistence</th><th>Action</th>' +
+      '</tr></thead><tbody>' +
+        DATA.library.map(function (p) {
+          var targetTab = p.stage === "Review" ? "paper/review" : p.stage === "Result" ? "paper/result" : "paper/plan";
+          return '<tr>' +
+            '<td><span class="mono meta">PDF ' + p.id + '</span><a class="title-link" href="#' + targetTab + '" data-nav="' + targetTab + '">' + esc(p.title) + '</a></td>' +
+            '<td><span class="status ' + p.key + '">' + esc(p.stage) + '</span></td>' +
+            '<td>' + esc(p.processing) + '</td>' +
+            '<td>' + esc(p.confirmation) + '</td>' +
+            '<td>' + esc(p.persistence) + '</td>' +
+            '<td><button type="button" data-nav="' + targetTab + '">Open ' + esc(p.stage) + '</button></td>' +
+          '</tr>';
+        }).join("") +
+      '</tbody></table></div>' +
+    '</div>';
+  }
+
+  function renderLibrary() {
+    return '<div class="page-head" data-origin-anchor="1"><div class="page-head-main">' +
+      '<h1>Paper library</h1>' +
+      '<div class="metadata"><span><span class="mono">' + DATA.library.length + '</span> papers</span><span>Settings and Trash moved to workspace navigation</span></div>' +
+    '</div><a class="button primary" href="#import" data-nav="import">Import paper</a></div>' +
+    '<div class="content-host">' +
+      '<div class="section-head"><h2>Papers <small class="mono">' + DATA.library.length + '</small></h2><input aria-label="Search papers" placeholder="Search papers" /></div>' +
+      '<div class="table-scroll"><table><thead><tr><th>Paper</th><th>Status</th><th class="num">Pages</th></tr></thead><tbody>' +
+        DATA.library.map(function (p) {
+          var targetTab = p.key === "review" ? "paper/review" : p.key === "saved" ? "paper/result" : "paper/plan";
+          return '<tr>' +
+            '<td><span class="mono meta">PDF ' + p.id + ' · ' + esc(p.filename) + '</span><a class="title-link" href="#' + targetTab + '" data-nav="' + targetTab + '">' + esc(p.title) + '</a></td>' +
+            '<td><span class="status ' + p.key + '">' + esc(p.status) + '</span></td>' +
+            '<td class="num mono">' + p.pages + '</td>' +
+          '</tr>';
+        }).join("") +
+      '</tbody></table></div>' +
+    '</div>';
+  }
+
+  function renderImport() {
+    return '<div class="page-head" data-origin-anchor="1"><div class="page-head-main"><h1>Import paper</h1></div></div>' +
+      '<div class="content-host"><div class="measure-block">' +
+        '<div class="drop"><h2>Drop a PDF here</h2><p>The app copies the file into its workspace. The original file is not changed.</p><input type="file" accept=".pdf,application/pdf" /></div>' +
+        '<p class="notice attention">Single-PDF import is active while multi-file batch input stability is verified (#34).</p>' +
+      '</div></div>';
+  }
+
+  function renderSettings() {
+    return '<div class="page-head" data-origin-anchor="1"><div class="page-head-main"><h1>Settings and Trash</h1></div></div>' +
+      '<div class="content-host"><div class="measure-block">' +
+        '<h2>All profiles</h2>' +
+        '<div class="field"><label>Model calls at the same time <input type="number" min="1" max="8" value="1" style="width:80px" /></label></div>' +
+        '<h2>Daily limits (' + esc(DATA.profile) + ')</h2>' +
+        ["codex", "claude", "agy"].map(function (cli) {
+          return '<div class="cli-limit-row"><strong class="mono">' + cli + '</strong><select><option>Unset</option><option>Warning</option><option>Hard limit</option></select><input type="number" min="1" placeholder="Calls/day" /></div>';
+        }).join("") +
+        '<div class="actions"><button type="button" class="primary">Save settings</button></div>' +
+        '<h2 style="margin-top:24px">Trash <small class="mono">0</small></h2>' +
+        '<p class="meta">Items older than 30 days are deleted permanently.</p><p>The trash is empty.</p>' +
+      '</div></div>';
+  }
+
+  function renderMainContent() {
+    if (state.screen.indexOf("paper/") === 0) {
+      var tab = state.screen.split("/")[1];
+      var body = tab === "plan" ? renderPlan() : tab === "review" ? renderReview() : tab === "confirm" ? renderConfirm() : renderResult();
+      return renderPaperHeader(tab) + body;
+    }
+    if (state.screen === "dashboard") return renderDashboard();
+    if (state.screen === "import") return renderImport();
+    if (state.screen === "settings") return renderSettings();
+    return renderLibrary();
+  }
+
+  function updateGuides() {
+    document.body.classList.toggle("show-guides", state.guides);
+    if (!state.guides) return;
+    var originEl = document.querySelector("[data-origin-anchor]");
+    var tabsEl = document.querySelector("[data-tabs-anchor]") || originEl;
+    var vLine = document.getElementById("guide-v");
+    var hLine = document.getElementById("guide-h");
+    var badge = document.getElementById("guide-badge");
+    if (originEl && vLine && hLine && badge) {
+      var r = originEl.getBoundingClientRect();
+      var tr = tabsEl.getBoundingClientRect();
+      vLine.style.left = Math.round(r.left) + "px";
+      hLine.style.top = Math.round(tr.top) + "px";
+      badge.textContent = "origin x=" + Math.round(r.left) + "px · y=" + Math.round(r.top) + "px · vw=" + window.innerWidth + "px";
+    }
+  }
+
+  function render() {
+    var html;
+    if (variant === "c") {
+      html = renderLeftRail() +
+        '<div class="stage-col">' +
+          renderStrips() +
+          renderPipeline() +
+          '<main class="workspace">' + renderMainContent() + '</main>' +
+        '</div>';
+    } else {
+      html = renderTopBar() +
+        renderPipeline() +
+        '<main class="workspace">' + renderMainContent() + '</main>';
+    }
+    html += '<div id="guide-v" class="guide-v"></div><div id="guide-h" class="guide-h"></div><div id="guide-badge" class="guide-badge"></div>';
+    document.getElementById("root").innerHTML = html;
+
+    document.querySelectorAll("[data-nav]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        e.preventDefault();
+        syncParentNav(el.getAttribute("data-nav"));
+      });
+    });
+    document.querySelectorAll("[data-stage]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        state.focusStage = el.getAttribute("data-stage");
+        syncParentNav("dashboard");
+      });
+    });
+    var prev = document.getElementById("pdf-prev");
+    var next = document.getElementById("pdf-next");
+    var mdPrev = document.getElementById("md-preview");
+    var mdRaw = document.getElementById("md-raw");
+    var showFig = document.getElementById("show-fig");
+    if (prev) prev.addEventListener("click", function () { state.pdfPage = Math.max(1, state.pdfPage - 1); render(); });
+    if (next) next.addEventListener("click", function () { state.pdfPage = Math.min(DATA.paper.pages, state.pdfPage + 1); render(); });
+    if (mdPrev) mdPrev.addEventListener("click", function () { state.rawMarkdown = false; render(); });
+    if (mdRaw) mdRaw.addEventListener("click", function () { state.rawMarkdown = true; render(); });
+    if (showFig) showFig.addEventListener("click", function () { state.pdfPage = 1; state.highlightFig = true; render(); });
+
+    requestAnimationFrame(updateGuides);
+  }
+
+  window.addEventListener("resize", updateGuides);
+  window.addEventListener("message", function (ev) {
+    if (!ev.data || ev.data.type !== "sync") return;
+    state.screen = ev.data.screen;
+    state.guides = ev.data.guides;
+    state.stress = ev.data.stress;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

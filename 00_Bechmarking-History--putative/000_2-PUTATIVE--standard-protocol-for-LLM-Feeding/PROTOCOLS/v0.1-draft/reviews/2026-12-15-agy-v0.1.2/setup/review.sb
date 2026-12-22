@@ -1,0 +1,21 @@
+;; Seatbelt profile: agy may read one arm folder; no writes outside its own state dir.
+(version 1)
+(allow default)
+
+(deny file-read-data (subpath (param "HOME")))
+(deny file-write* (subpath (param "HOME")))
+
+(allow file-read-data (subpath (param "AGY_BIN")))
+(allow file-read-data (subpath (param "AGY_HOME")))
+(allow file-write* (subpath (param "AGY_HOME")))
+(allow file-read-data (subpath (param "ARM")))
+;; Login credentials live in the user keychain.
+(allow file-read-data (subpath (param "KEYCHAINS")))
+(allow file-write* (subpath (param "KEYCHAINS")))
+
+;; Block prior memory/knowledge so earlier sessions on this repo cannot leak in.
+(deny file-read-data (subpath (param "BRAIN")))
+(deny file-read-data (subpath (param "IMPLICIT")))
+
+;; Inputs are read-only. Output goes to stdout only.
+(deny file-write* (subpath (param "ARM")))

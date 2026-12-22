@@ -1,0 +1,5 @@
+# Local-only paper copies, derived inputs, and model outputs (contain paper text). Never commit.
+papers/
+inputs/
+runs/
+.tmp/

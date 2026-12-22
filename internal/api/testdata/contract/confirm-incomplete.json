@@ -1,0 +1,14 @@
+{
+  "method": "POST",
+  "path": "/api/changeset/confirm",
+  "request": {
+    "previewId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-dddddddddddddddddddddddddddddddd",
+    "digest": "fa5c88c9c0e7bae3a1ec5a99440fa7527319f39900bc4a873ced0e3353ba7cc4",
+    "decision": "yes"
+  },
+  "status": 409,
+  "response": {
+    "error": "review incomplete",
+    "latest": "/api/review?paper=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}

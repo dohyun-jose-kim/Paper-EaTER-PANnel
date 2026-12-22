@@ -1,0 +1,10 @@
+run_id	prompt	prompt_sha	paper	model	effort	codex_cli	exit	seconds	concurrent_with	input_tokens	output_tokens	reasoning_tokens	structure_gate	placeholders	refs_08	last_ref_pdf	recall_8gram	baseline_citations_in_pdf	written_as_sup	not_located
+20261218T105725__codex-p010__natmeth24__r1	p010	62eefdac36f8	natmeth24	gpt-6.1-terra	medium	0.178.0	1	5	none	NA	NA	NA	skeleton,meta_missing,fig_tab_missing,empty:01,empty:02,empty:03,empty:04,empty:07,empty:08,empty:06,empty:09	NA	NA	NA	NA	NA	NA	NA
+20261218T110924__codex-p010__natmeth24__r1	p010	62eefdac36f8	natmeth24	gpt-6.1-terra	medium	0.178.0	0	41	none	83864	5717	42	fig_tab_missing	5	1	69	0.291	3	0	2
+20261218T144732__codex-p011__natmeth24__r1	p011	01082a4476a5	natmeth24	gpt-6.1-terra	medium	0.178.0	0	36	20261218T144734	83990	5234	62	fig_tab_missing	0	3	69	0.265	3	0	2
+20261218T144734__codex-p011__natgen-review14__r1	p011	26f00d987201	natgen-review14	gpt-6.1-terra	medium	0.178.0	0	25	20261218T144732	67797	2820	180	ok	0	1	165	0.103	2	0	2
+20261220T172107__codex-p011__natgen-review14__r1	p011	26f00d987201	natgen-review14	gpt-6.3-astra	medium	0.178.0	0	292	20261220T172109	67058	20117	8	ok	0	165	165	0.871	2	2	0
+20261220T172109__codex-p011__natgen-review14__r1	p011	26f00d987201	natgen-review14	gpt-6.1-terra	high	0.178.0	0	14	20261220T172107	67922	448	405	skeleton,meta_missing,fig_tab_missing,empty:01,empty:02,empty:03,empty:04,empty:07,empty:08,empty:09	0	0	165	0.0	2	0	2
+20261220T173848__codex-p011__natgen-review14__r1	p011	26f00d987201	natgen-review14	gpt-6.3-astra	low	0.178.0	0	293	none	67058	20107	0	ok	0	165	165	0.87	2	2	0
+20261220T184514__codex-p011__natmeth24__r1	p011	01082a4476a5	natmeth24	gpt-6.3-astra	low	0.178.0	0	258	none	83251	17258	0	ok	0	69	69	0.775	3	0	0
+20261220T184932__codex-p011__natmeth24__r1	p011	01082a4476a5	natmeth24	gpt-6.3-astra	medium	0.178.0	0	258	none	83251	17607	13	ok	0	69	69	0.775	3	0	0

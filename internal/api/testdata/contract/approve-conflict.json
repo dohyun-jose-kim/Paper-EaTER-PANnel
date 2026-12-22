@@ -1,0 +1,12 @@
+{
+  "method": "POST",
+  "path": "/api/plans/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/approve",
+  "request": {
+    "displayedDigest": "stale"
+  },
+  "status": 409,
+  "response": {
+    "error": "digest mismatch",
+    "digest": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  }
+}

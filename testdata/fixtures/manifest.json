@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "purpose": "EV-02 extraction and model-delivery fixtures; PDFs are gitignored and re-downloadable",
+  "fixtures": [
+    {
+      "file": "arxiv-2612.17337v1.pdf",
+      "arxiv_id": "2612.17337v1",
+      "url": "https://arxiv.org/pdf/2612.17337v1",
+      "abs_url": "https://arxiv.org/abs/2612.17337v1",
+      "title": "Quantum dynamics of repeated Gutzwiller projection",
+      "authors": [
+        "Wang, Rui",
+        "König, Elio J.",
+        "Kao, Wen-Han"
+      ],
+      "license": "http://creativecommons.org/licenses/by/4.0/",
+      "bytes": 3085144,
+      "sha256": "c0bb56497460ab7945c9433ca9f96d226633828144bcf993997f9699e0b00c26"
+    },
+    {
+      "file": "arxiv-2612.17307v1.pdf",
+      "arxiv_id": "2612.17307v1",
+      "url": "https://arxiv.org/pdf/2612.17307v1",
+      "abs_url": "https://arxiv.org/abs/2612.17307v1",
+      "title": "Know Where Photos Don't: A Place-Knowledge Prior for Image Geolocation",
+      "authors": [
+        "Dissanayake, Dinura",
+        "Patel, Vishal M."
+      ],
+      "license": "http://creativecommons.org/licenses/by/4.0/",
+      "bytes": 3274095,
+      "sha256": "7461e3233bba62e0406c095e4493fc78b6793a6181ca421a10fe47e065a02deb"
+    },
+    {
+      "file": "arxiv-2612.13658v1.pdf",
+      "arxiv_id": "2612.13658v1",
+      "url": "https://arxiv.org/pdf/2612.13658v1",
+      "abs_url": "https://arxiv.org/abs/2612.13658v1",
+      "title": "A standardized schema for automated meta-analysis of white-matter tracts literature",
+      "authors": [
+        "Kiilu, Stephen",
+        "Ray, Kimberly L.",
+        "Leigh, Austin J.",
+        "Pestilli, Franco"
+      ],
+      "license": "http://creativecommons.org/licenses/by/4.0/",
+      "bytes": 2071216,
+      "sha256": "f45dc3f1d340be701e4dc97613f38dbf7ca19a29f6bb052c196e53bfd7fc60ef"
+    },
+    {
+      "file": "arxiv-2606.11275v2.pdf",
+      "arxiv_id": "2606.11275v2",
+      "url": "https://arxiv.org/pdf/2606.11275v2",
+      "abs_url": "https://arxiv.org/abs/2606.11275v2",
+      "title": "RoVE: Rotary Value Embeddings Attention for Relative Position-dependent Value Pathways",
+      "authors": [
+        "García-Castellanos, Alejandro",
+        "Weiler, Maurice",
+        "Bekkers, Erik J."
+      ],
+      "license": "http://creativecommons.org/licenses/by/4.0/",
+      "bytes": 432607,
+      "sha256": "c9a3f8e678ee9365886f28ead252058abd5c520116e06d338cb7f8026eb0fc57"
+    }
+  ]
+}

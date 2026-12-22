@@ -1,0 +1,22 @@
+{
+  "method": "POST",
+  "path": "/api/changeset/preview",
+  "request": {
+    "paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "run": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "status": 200,
+  "response": {
+    "previewId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-dddddddddddddddddddddddddddddddd",
+    "digest": "fa5c88c9c0e7bae3a1ec5a99440fa7527319f39900bc4a873ced0e3353ba7cc4",
+    "changes": [],
+    "unresolved": [
+      {
+        "item": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority",
+        "page": 1,
+        "reason": "awaiting user response"
+      }
+    ],
+    "warnings": []
+  }
+}

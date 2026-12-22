@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="app-flow-v23" viewBox="0 0 3540 1430" width="3540" height="1430" role="img" aria-labelledby="title desc"><title id="title">Application responsibility and data flow V2.3</title><desc id="desc">Separate user decisions, frontend views, local backend processing, and external model services. Backend generates review items; frontend presents them; user responses return to backend. User configures and approves the execution plan. Backend dispatches independent calls through a previously connected account and CLI route. Authentication mechanisms remain open. Explicit override may proceed with unreviewed figures after warning, without claiming human review. Results include a provenance summary and references to separate full-history files. Record time and contemporaneous settings. Users inspect items one at a time and responses accumulate without applying changes. Final confirmation: Yes approves the displayed set for Apply; No returns to the review workspace with selections retained. V2.3 is the frontend baseline for this planning stage; detailed screen layout is deferred. Rejection leaves items unresolved; unchanged results may be approved. Missing outputs stay in the planned-call denominator. Disclose the 2/5 failed outcome and permit explicit human selection after source inspection. Freeze, write-protection, transaction, and recovery mechanisms remain open.</desc>
+<style>svg{background:#f5fbfb;font-family:system-ui,-apple-system,sans-serif}text{fill:#192b8b}.title{font-size:34px;font-weight:700}.heading{font-size:22px;font-weight:650}.copy{font-size:17px;fill:#263f78}.small{font-size:15px;fill:#263f78}.lane-label{font-size:16px;font-weight:700;letter-spacing:2px}.label{font-size:15px;fill:#263f78}.box{fill:white;stroke:#3d6ed4;stroke-width:2}.user{fill:#fefcc6;stroke:#192b8b;stroke-width:2}.front{fill:#3d6ed4;stroke:#192b8b;stroke-width:2}.back{fill:#9ae6e5;stroke:#192b8b;stroke-width:2}.external{fill:#192b8b;stroke:#3d6ed4;stroke-width:2}.open{fill:#fefcc6;stroke:#3d6ed4;stroke-width:2;stroke-dasharray:7 5}.edge{fill:none;stroke:#3d6ed4;stroke-width:2.6}.response{fill:none;stroke:#192b8b;stroke-width:2.6}.control{fill:none;stroke:#192b8b;stroke-width:2.6;stroke-dasharray:10 6}.association{fill:none;stroke:#263f78;stroke-width:2;stroke-dasharray:4 6}#import-ui text,#plan-ui text,#review-ui text,#approval-ui text,#result-ui text,#account text,#model-service text{fill:#fff}</style>
+<defs>
+<marker id="data" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9" fill="#3d6ed4"/></marker>
+<marker id="action" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9" fill="#192b8b"/></marker>
+</defs>
+<text x="35" y="55" class="title">Paper-EaTER-PANnel · Who does what? / V2.3</text>
+<text x="35" y="93" class="copy">User decisions ↔ frontend views ↔ backend processing ↔ connected model service</text>
+<rect x="20" y="130" width="3500" height="200" rx="20" fill="#fffef0" stroke="#b5d9e8"/>
+<text x="40" y="160" class="lane-label">USER · DECISIONS &amp; RESPONSES</text>
+<rect x="20" y="350" width="3500" height="220" rx="20" fill="#eef3fc" stroke="#b5d9e8"/>
+<text x="40" y="380" class="lane-label">FRONTEND · DISPLAY &amp; INPUT</text>
+<rect x="20" y="590" width="3500" height="430" rx="20" fill="#edfafa" stroke="#b5d9e8"/>
+<text x="40" y="620" class="lane-label">BACKEND · LOCAL PROCESSING &amp; STATE</text>
+<rect x="20" y="1040" width="3500" height="230" rx="20" fill="#eff1f9" stroke="#b5d9e8"/>
+<text x="40" y="1070" class="lane-label">EXTERNAL · ACCOUNT / MODEL SERVICE</text>
+<g id="paper"><rect x="65" y="200" width="300" height="92" rx="15" class="user"/><text x="85" y="238" class="heading">Scientific Paper</text></g>
+<g id="plan-user"><rect x="525" y="200" width="355" height="92" rx="15" class="user"/><text x="545" y="238" class="heading">Configure &amp; approve</text><text x="545" y="270" class="copy">Scope · count · CLI / model</text></g>
+<g id="review-user"><rect x="1950" y="200" width="385" height="92" rx="15" class="user"/><text x="1970" y="238" class="heading">Inspect &amp; respond</text><text x="1970" y="270" class="copy">One item at a time · select / edit / rerun</text></g>
+<g id="approval-user"><rect x="2500" y="200" width="355" height="92" rx="15" class="user"/><text x="2520" y="238" class="heading">Approve changes</text><text x="2520" y="270" class="copy">Content + names together</text></g>
+<g id="consumer"><rect x="3030" y="200" width="430" height="92" rx="15" class="user"/><text x="3050" y="238" class="heading">Read / manually hand off</text></g>
+<g id="import-ui"><rect x="65" y="415" width="300" height="100" rx="15" class="front"/><text x="85" y="453" class="heading">Import view</text><text x="85" y="485" class="copy">Paper + workspace</text></g>
+<g id="plan-ui"><rect x="525" y="415" width="355" height="100" rx="15" class="front"/><text x="545" y="453" class="heading">Execution plan UI</text><text x="545" y="485" class="copy">Options · scope preview</text></g>
+<g id="review-ui"><rect x="1950" y="415" width="385" height="100" rx="15" class="front"/><text x="1970" y="453" class="heading">Review workspace</text><text x="1970" y="485" class="copy">Source + candidates + proposals</text></g>
+<g id="approval-ui"><rect x="2500" y="415" width="355" height="100" rx="15" class="front"/><text x="2520" y="453" class="heading">Final confirmation</text><text x="2520" y="485" class="copy">Accumulated changes + names</text></g>
+<g id="result-ui"><rect x="3030" y="415" width="430" height="100" rx="15" class="front"/><text x="3050" y="453" class="heading">Result / review summary</text><text x="3050" y="485" class="copy">Review · Apply · history references</text></g>
+<path d="M215 292 V415" class="response" marker-end="url(#action)"/>
+<path d="M700 292 V415" class="response" marker-end="url(#action)"/>
+<path d="M2675 292 V415" class="response" marker-end="url(#action)"/>
+<path d="M600 415 V292" class="edge" marker-end="url(#data)"/>
+<path d="M2555 415 V292" class="edge" marker-end="url(#data)"/>
+<path d="M2090 415 V292" class="edge" marker-end="url(#data)"/>
+<text x="1970" y="382" class="label">display</text>
+<path d="M2225 292 V415" class="response" marker-end="url(#action)"/>
+<text x="2238" y="382" class="label">response</text>
+<path d="M3245 415 V292" class="edge" marker-end="url(#data)"/>
+<g id="source-state"><rect x="65" y="690" width="300" height="112" rx="15" class="back"/><text x="85" y="728" class="heading">Source workspace</text><text x="85" y="760" class="copy">Original PDF + source evidence</text></g>
+<g id="execution-request"><rect x="525" y="690" width="355" height="112" rx="15" class="back"/><text x="545" y="728" class="heading">Execution request</text><text x="545" y="760" class="copy">Approved plan + scheduler</text></g>
+<g id="calls"><rect x="990" y="665" width="405" height="170" rx="15" class="back"/><text x="1010" y="703" class="heading">Independent calls</text><text x="1010" y="735" class="copy">Per-call CLI route</text></g>
+<rect x="1010" y="765" width="110" height="48" rx="9" fill="white" stroke="#76d1d1"/>
+<text x="1045" y="796" class="heading">1</text>
+<rect x="1135" y="765" width="110" height="48" rx="9" fill="white" stroke="#76d1d1"/>
+<text x="1170" y="796" class="heading">2</text>
+<rect x="1260" y="765" width="110" height="48" rx="9" fill="white" stroke="#76d1d1"/>
+<text x="1295" y="796" class="heading">N</text>
+<text x="1010" y="860" class="small">1 / 3 / 5 total; concurrency configurable</text>
+<g id="candidates"><rect x="1490" y="665" width="355" height="112" rx="15" class="back"/><text x="1510" y="703" class="heading">Candidate results</text><text x="1510" y="735" class="copy">Content · bibliography · provenance</text></g>
+<g id="compare"><rect x="1490" y="845" width="355" height="112" rx="15" class="back"/><text x="1510" y="883" class="heading">Compare</text><text x="1510" y="915" class="copy">Structure → content</text></g>
+<g id="review-items"><rect x="1950" y="665" width="385" height="112" rx="15" class="back"/><text x="1970" y="703" class="heading">Generate review items</text><text x="1970" y="735" class="copy">Multiple items · source links · proposals</text></g>
+<g id="selections"><rect x="1950" y="845" width="385" height="112" rx="15" class="back"/><text x="1970" y="883" class="heading">Record user responses</text><text x="1970" y="915" class="copy">Selections retained · awaiting approval</text></g>
+<g id="apply"><rect x="2500" y="690" width="355" height="112" rx="15" class="open"/><text x="2520" y="728" class="heading">Apply approved change set</text><text x="2520" y="760" class="copy">Approved set · write mechanism open</text></g>
+<g id="current"><rect x="3030" y="690" width="430" height="112" rx="15" class="back"/><text x="3050" y="728" class="heading">Current + outcome record</text><text x="3050" y="760" class="copy">Approval ≠ Apply success · time + settings</text></g>
+<path d="M215 515 V690" class="edge" marker-end="url(#data)"/>
+<path d="M365 746 H525" class="edge" marker-end="url(#data)"/>
+<path d="M700 515 V690" class="response" marker-end="url(#action)"/>
+<path d="M880 746 H990" class="edge" marker-end="url(#data)"/>
+<path d="M1667 777 V845" class="edge" marker-end="url(#data)"/>
+<path d="M1845 900 H1900 V720 H1950" class="edge" marker-end="url(#data)"/>
+<path d="M2065 665 V515" class="edge" marker-end="url(#data)"/>
+<text x="1958" y="630" class="label">review items</text>
+<path d="M2230 515 V605 H2390 V815 H2220 V845" class="response" marker-end="url(#action)"/>
+<text x="2250" y="604" class="label">user input</text>
+<path d="M2335 915 H2455 V465 H2500" class="edge" marker-end="url(#data)"/>
+<text x="2470" y="865" class="label">change set</text>
+<path d="M2675 515 V690" class="response" marker-end="url(#action)"/>
+<text x="2690" y="620" class="label">Yes · explicit approval</text>
+<path d="M2855 746 H3030" class="edge" marker-end="url(#data)"/>
+<path d="M3245 690 V515" class="edge" marker-end="url(#data)"/>
+<g id="account"><rect x="525" y="1120" width="355" height="105" rx="15" class="external"/><text x="545" y="1158" class="heading">Connected account / route</text><text x="545" y="1190" class="copy">Preconfigured by the user</text></g>
+<g id="model-service"><rect x="1020" y="1120" width="740" height="105" rx="15" class="external"/><text x="1040" y="1158" class="heading">Selected LLM service</text><text x="1040" y="1190" class="copy">CLI request / model response</text></g>
+<path d="M1095 835 V1120" class="edge" marker-end="url(#data)"/>
+<text x="1108" y="1030" class="label">scoped input</text>
+
+<text x="1465" y="1035" class="label">per-call response</text>
+<path d="M880 1172 H1020" class="association" marker-end="url(#data)"/>
+<text x="550" y="1253" class="small">Authentication mechanism remains open</text>
+<path d="M215 690 V625 H1910 V465 H1950" class="association" marker-end="url(#data)"/>
+<text x="1380" y="615" class="small">source evidence</text>
+<path d="M2140 957 V1000 H465 V465 H525" class="control" marker-end="url(#action)"/>
+<text x="840" y="987" class="label">Rerun request → revise plan → user approval</text>
+<text x="1965" y="814" class="small">Current document protected during active review</text>
+
+<rect x="20" y="1300" width="3500" height="100" rx="16" fill="#e5f7f7"/>
+<text x="45" y="1340" class="lane-label">LOCAL STORAGE</text>
+<text x="45" y="1375" class="copy">source/ · runs/ · review/ · current/ · full history</text>
+<text x="970" y="1340" class="lane-label">CONCURRENCY</text>
+<text x="970" y="1375" class="copy">Other papers and approved calls continue during review.</text>
+<text x="2200" y="1340" class="lane-label">LIFECYCLE</text>
+<text x="2200" y="1375" class="copy">Background / force stop / prepare &amp; exit</text>
+<g id="model-response-route"><path d="M1600 1120 V1065 H1450 V1012 C1434 1009 1434 991 1450 988 V720 H1490" fill="none" stroke="#f5fbfb" stroke-width="9"/><path d="M1600 1120 V1065 H1450 V1012 C1434 1009 1434 991 1450 988 V720 H1490" class="edge" marker-end="url(#data)"/></g>
+<g id="confirmation-no-route"><path d="M2580 515 V550 H2467 C2464 534 2446 534 2443 550 H2300 V515" fill="none" stroke="#eef3fc" stroke-width="9"/><path d="M2580 515 V550 H2467 C2464 534 2446 534 2443 550 H2300 V515" class="response" marker-end="url(#action)"/><text x="2360" y="541" class="label">No</text></g>
+</svg>

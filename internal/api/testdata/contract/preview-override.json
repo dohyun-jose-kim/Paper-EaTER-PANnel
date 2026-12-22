@@ -1,0 +1,35 @@
+{
+  "method": "POST",
+  "path": "/api/changeset/preview",
+  "request": {
+    "override": true,
+    "paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "run": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "status": 200,
+  "response": {
+    "previewId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-dddddddddddddddddddddddddddddddd",
+    "digest": "ff812c398b106c776f1bbddcdf051afe87084c592148ba5d6b3d88a83c585c32",
+    "changes": [
+      {
+        "item": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority",
+        "items": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority"
+        ],
+        "run": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "page": 1,
+        "callKind": "page",
+        "kind": "no-majority",
+        "basis": "query1-fallback",
+        "proposed": "Alpha",
+        "warnings": [
+          "arbitrary fallback, not a verified result"
+        ]
+      }
+    ],
+    "unresolved": [],
+    "warnings": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority: arbitrary fallback, not a verified result"
+    ]
+  }
+}

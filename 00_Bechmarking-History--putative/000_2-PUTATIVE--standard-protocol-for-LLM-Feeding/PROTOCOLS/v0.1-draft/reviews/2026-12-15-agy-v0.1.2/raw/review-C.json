@@ -1,0 +1,272 @@
+{
+  "conversation_id": "c4df661a-657d-4a03-a353-dc6bec04e344",
+  "status": "SUCCESS",
+  "response": "{\"findings\":[{\"evidence\":\"Whether the original-heading rule of decision 8 extends to other fixed sections, for example \\\"Concluding remarks\\\" under 05.\",\"id\":\"F01\",\"location\":\"protocol-decisions.md — Open items (Output structure)\",\"perspective\":\"consistency\",\"problem\":\"protocol-decisions.md lists extending D8's original-heading rule to section 05 as an unresolved open item (O-4), yet Protocol-for-LLM-Feed-v0.1.2.md §2 already mandates \\\"Keep its original heading as ###.\\\" in 05. Conclusion and \\\"Keep the original headings as ###.\\\" in 06. Resources and 07. Declarations, while leaving 08. References and 09. Supplementary Materials unspecified.\",\"proposed_fix\":\"Either resolve O-4 in protocol-decisions.md to confirm that the original-heading rule applies to sections 05–07 (and state whether it applies to 08–09), or remove the ### original-heading mandate from sections 05–07 in v0.1.2 until O-4 is decided.\",\"rule_ref\":\"O-4\",\"severity\":\"medium\",\"type\":\"contradiction\"},{\"evidence\":\"- Structured-abstract parts (for example \\\"Background\\\", \\\"Results\\\") are `####` (D8).\\n- If the abstract has no printed heading, the text follows `## 02. Abstract` directly.\",\"id\":\"F02\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 02. Abstract\",\"perspective\":\"consistency\",\"problem\":\"When a paper has a structured abstract (e.g., \\\"Background\\\", \\\"Methods\\\", \\\"Results\\\") without a printed \\\"Abstract\\\" heading above it, these two rules place `####` headings directly under `## 02. Abstract`, skipping level `###` and contradicting §1 and D3 (\\\"Original headings of the paper start at `###`\\\").\",\"proposed_fix\":\"Specify that structured-abstract subheadings use `####` when preceded by a printed `###` abstract heading, and `###` when no printed abstract heading exists.\",\"rule_ref\":\"D8\",\"severity\":\"medium\",\"type\":\"contradiction\"},{\"evidence\":\"A value that the PDF does not show must be `null`. It must not be inferred or looked up.\",\"id\":\"F03\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 01. Bibliographic Metadata\",\"perspective\":\"consistency\",\"problem\":\"Scientific PDFs almost never print an explicit language field or ISO 639-1 code, yet §3 Mini-example populates `\\\"language\\\": \\\"en\\\"`. Following the no-inference rule literally produces `\\\"language\\\": null` on nearly every paper, whereas following the mini-example requires inferring the language from the body text.\",\"proposed_fix\":\"Either explicitly exempt `language` from the no-inference rule and define its encoding (e.g., ISO 639-1 code detected from the text), or set `\\\"language\\\": null` in §3 Mini-example and state that `language` is populated only if printed.\",\"rule_ref\":\"none\",\"severity\":\"high\",\"type\":\"contradiction\"},{\"evidence\":\"The heading, with the printed label: `### Figure 1`, `### Table 1`.\",\"id\":\"F04\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 03. Figures \\u0026 Tables\",\"perspective\":\"consistency\",\"problem\":\"The rule requires using the \\\"printed label\\\" in the entry heading, but §3 Mini-example outputs `### Figure 1` even though the verbatim printed caption immediately below uses `Fig. 1` (`**Fig. 1 | Placeholder caption title.**`). An executing LLM cannot tell whether to copy abbreviated printed labels verbatim (`### Fig. 1`, `### FIG. 1`) or normalize them to `Figure N` / `Table N`.\",\"proposed_fix\":\"Clarify whether headings normalize labels to `Figure \\u003cN\\u003e` / `Table \\u003cN\\u003e` or copy the exact printed label verbatim, and align §3 Mini-example with that choice.\",\"rule_ref\":\"D3\",\"severity\":\"medium\",\"type\":\"contradiction\"},{\"evidence\":\"Whether `keywords` stays here in addition to 02 is open (O-3).\",\"id\":\"F05\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 01. Bibliographic Metadata\",\"perspective\":\"consistency\",\"problem\":\"Section 01 includes `keywords` in its field list and in §3 Mini-example (`\\\"keywords\\\": [\\\"example\\\"]`) while simultaneously flagging its inclusion as open (O-3). Moreover, §3 Mini-example has mismatched keyword values between section 01 (`[\\\"example\\\"]`) and section 02 (`example; placeholder`), leaving an executing LLM unsure whether to emit or omit `keywords` in section 01.\",\"proposed_fix\":\"State a binding v0.1.2 behavior for `keywords` in section 01 (either require it in both 01 and 02, or remove it from 01) while keeping O-3 in protocol-decisions.md, and make the mini-example keywords match across sections 01 and 02.\",\"rule_ref\":\"O-3\",\"severity\":\"medium\",\"type\":\"ambiguity\"},{\"evidence\":\"Generated descriptions are not part of this version. If any text is generated, it must be labelled as generated and kept apart from the printed caption.\",\"id\":\"F06\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 03. Figures \\u0026 Tables\",\"perspective\":\"consistency\",\"problem\":\"Saying generated descriptions \\\"are not part of this version\\\" while adding \\\"If any text is generated, it must be labelled as generated\\\" makes it unclear whether generation is prohibited or optional, conflicts with the active `Non-hallucination` principle in v0.1.1 §4 (\\\"원본에 존재하지 않는 content를 생성하지 않는다\\\"), and defines no label or heading format. Similarly, \\\"A structured cell-level copy is not required. If a structured copy is added...\\\" omits format and placement rules for optional table copies.\",\"proposed_fix\":\"Replace the conditional clauses with explicit prohibitions for v0.1.2 (must not generate descriptions; must not add cell-level table copies), or specify exact headings, labels, and Markdown/HTML formats for both optional additions.\",\"rule_ref\":\"D4\",\"severity\":\"medium\",\"type\":\"contradiction\"},{\"evidence\":\"Supplementary content printed inside the main PDF goes here, under the same rules as 03 and 04. Supplementary figures and tables stay in 09, not in 03.\",\"id\":\"F07\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 09. Supplementary Materials\",\"perspective\":\"consistency\",\"problem\":\"Section 03 mandates `###` headings and `fig-N`/`tab-N` IDs for figures/tables, while section 04 preserves original headings starting at `###`. In section 09, if in-PDF supplementary material has a printed `### Supplementary Figures` heading (as illustrated in v0.1.1 §3.7), supplementary figures are demoted to `####`, conflicting with section 03 and D3; additionally, supplementary IDs and image filenames are undefined and risk colliding with `fig-1`/`tab-1` in section 03.\",\"proposed_fix\":\"Specify whether supplementary figures and tables in section 09 sit directly at `###` or nest under original `###` headings, and define a distinct ID and image-filename pattern (e.g., `fig-s1`, `tab-s1`).\",\"rule_ref\":\"D3\",\"severity\":\"medium\",\"type\":\"contradiction\"},{\"evidence\":\"One fenced `json` block. The fields follow v0.1.1 §3.1: `title`, `authors`, `affiliations`, `corresponding_authors`, `journal`, `publisher`, `publication_date`, `volume`, `issue`, `pages_or_article_number`, `doi`, `keywords`, `article_type`, `language`.\",\"id\":\"F08\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 01. Bibliographic Metadata\",\"perspective\":\"executability\",\"problem\":\"Neither v0.1.2 nor v0.1.1 §3.1 defines the JSON types, formats, or normalization rules for these 14 fields (the mini-example shows only one placeholder instance). An executing LLM must guess: `null` vs. `[]` for missing array fields; full author names vs. initials and whether to strip footnote markers; flat vs. author-mapped affiliations; whether `corresponding_authors` includes emails; which printed date (Received, Accepted, Published online, issue date) and format (`YYYY-MM-DD` vs. verbatim) to use for `publication_date`; string vs. integer for `volume`/`issue`; and bare DOI vs. URL.\",\"proposed_fix\":\"Add a compact field specification table in section 01 defining each field's JSON type, empty-value representation (`null` vs. `[]`), string format/normalization rule, and date-selection rule.\",\"rule_ref\":\"none\",\"severity\":\"high\",\"type\":\"ambiguity\"},{\"evidence\":\"`bbox` (region on the page, in PDF points, `[x0, y0, x1, y1]`), or `null` if unknown;\",\"id\":\"F09\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 03. Figures \\u0026 Tables\",\"perspective\":\"executability\",\"problem\":\"The `bbox` field omits both the coordinate origin (PDF standard bottom-left vs. PyMuPDF/image top-left) and region scope (graphic/table only vs. graphic plus caption and footnotes). Furthermore, an LLM reading a PDF directly cannot measure PDF-point coordinates or emit PNG image files (open item M-3), yet the image link rule (`![Figure 1](figures/fig-1.png)`) neither states the directory/filename pattern for tables nor provides a fallback when image bytes cannot be written.\",\"proposed_fix\":\"Specify the `bbox` coordinate origin and boundary scope, state the image path/filename convention for both figures and tables (`figures/\\u003cid\\u003e.png`), and define a fallback representation when image extraction is unavailable.\",\"rule_ref\":\"D1\",\"severity\":\"high\",\"type\":\"unimplementable\"},{\"evidence\":\"Each figure and each table is one `###` entry, in the order of first appearance in the paper.\",\"id\":\"F10\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 03. Figures \\u0026 Tables\",\"perspective\":\"executability\",\"problem\":\"\\\"Order of first appearance\\\" is ambiguous between first visual placement on a PDF page and first in-text citation in the body, which often differ in typeset floats or end-of-manuscript figure sections. It is also unspecified whether figures and tables are interleaved or grouped by type.\",\"proposed_fix\":\"Define the exact ordering key (e.g., physical PDF page order top-to-bottom, or order of first in-text mention) and state whether figures and tables are interleaved or grouped.\",\"rule_ref\":\"none\",\"severity\":\"medium\",\"type\":\"ambiguity\"},{\"evidence\":\"If text cannot be read, omit it and mark the gap. Do not reconstruct it.\",\"id\":\"F11\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 04. Main Text\",\"perspective\":\"executability\",\"problem\":\"The protocol mandates marking unreadable gaps but specifies no literal marker syntax (e.g., `[UNREADABLE]`, `[...]`, or an HTML comment), causing inconsistent output that downstream tools cannot reliably detect. In the same section, verbatim paragraph joining omits any rule for end-of-line/column/page hyphenation (whether to rejoin split words like `electro-\\\\nchemical` while keeping true compound hyphens), which occurs on nearly every scientific PDF page.\",\"proposed_fix\":\"Define a fixed literal token for unreadable gaps (e.g., `[UNREADABLE]`) and add an explicit de-hyphenation rule for words broken across line, column, or page breaks.\",\"rule_ref\":\"none\",\"severity\":\"high\",\"type\":\"ambiguity\"},{\"evidence\":\"If the paper has more than four levels, the extra levels must not be invented as headings. Record the case as an open issue for the next version.\",\"id\":\"F12\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 1. Document skeleton\",\"perspective\":\"executability\",\"problem\":\"The rule forbids inventing headings deeper than `######` and instructs recording the case \\\"as an open issue for the next version\\\", but neither specifies how to render the 5th-level heading text in the Markdown output (e.g., bold lead-in text vs. flattened `######`) nor where or in what format an executing LLM is supposed to record an open issue.\",\"proposed_fix\":\"Specify how headings beyond four original levels must be rendered in Markdown (e.g., bold standalone line or flattened `######`), and either remove the process instruction or define a structured location for conversion warnings.\",\"rule_ref\":\"D3\",\"severity\":\"medium\",\"type\":\"unimplementable\"},{\"evidence\":\"Data availability, Code availability, and printed links or identifiers: repositories (GitHub, Zenodo, Hugging Face), accession IDs (NCBI, GenBank, or others), and websites (D6, v0.1.1 §3.5.1).\",\"id\":\"F13\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 06. Resources\",\"perspective\":\"executability\",\"problem\":\"Many papers embed repository URLs or accession IDs inside Methods or Results paragraphs rather than in a dedicated availability section. The protocol does not specify whether an LLM should leave inline identifiers in `04. Main Text`, copy them into `06. Resources` (and under what heading when none exists), or move them out of `04`. Similarly, `07. Declarations` (\\\"and similar back matter\\\") lacks placement rules for Ethics/IRB statements, Clinical Trial Registration, Copyright/License notices, and combined back-matter sections (e.g., \\\"Acknowledgments and Data Availability\\\").\",\"proposed_fix\":\"Clarify whether `06. Resources` captures only dedicated resource sections or also copies inline links/IDs from `04` (with a fixed fallback heading if copied), and define explicit placement and tie-breaking rules for Ethics statements, copyright/license blocks, and mixed back-matter sections.\",\"rule_ref\":\"D6\",\"severity\":\"high\",\"type\":\"ambiguity\"},{\"evidence\":\"One entry per line, verbatim, with the printed label (`1.`, `[12]`, or the author-year form) (D10).\",\"id\":\"F14\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 08. References\",\"perspective\":\"executability\",\"problem\":\"Two executability issues arise: (1) In standard Markdown (CommonMark/GFM), placing `[12]` or author-year entries on consecutive lines without blank lines or list markers collapses all references into a single paragraph, whereas `1.` parses as an ordered list that may renumber skipped indices. (2) Author-year reference lists (e.g., APA/Harvard) have no separate printed label prefix, leaving \\\"with the printed label\\\" and \\\"The printed label is the reference ID\\\" undefined for author-year papers.\",\"proposed_fix\":\"Specify exact Markdown separation between reference entries for all styles (e.g., blank line between entries or `- ` bullet items) and clarify that author-year entries are kept verbatim without an added prefix.\",\"rule_ref\":\"D10\",\"severity\":\"high\",\"type\":\"ambiguity\"},{\"evidence\":\"A separate supplementary PDF is listed by file name only. It is not converted in this version (D11).\",\"id\":\"F15\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 09. Supplementary Materials\",\"perspective\":\"executability\",\"problem\":\"A paper's main PDF almost never contains the local file name of a separate supplementary PDF (such as `example_supplementary.pdf` in §3 Mini-example); it typically provides only prose, a DOI, or a URL. Because the protocol defines no companion-file input manifest, an LLM converting a PDF cannot supply external file names, nor does it define the output format for multiple files, non-PDF files (`.xlsx`, `.zip`), or supplementary URLs/DOIs.\",\"proposed_fix\":\"State that separate supplementary file names are listed only when provided alongside the input PDF, specify a fixed list format (e.g., Markdown bullet list), and define how to record supplementary files mentioned only by text or URL inside the main PDF.\",\"rule_ref\":\"D11\",\"severity\":\"high\",\"type\":\"unimplementable\"},{\"evidence\":\"If the paper has no such section, state this explicitly, for example `_No separate conclusion section in the source._` Do not write a conclusion.\",\"id\":\"F16\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 05. Conclusion\",\"perspective\":\"executability\",\"problem\":\"Section 1 requires all nine fixed `##` headings to appear \\\"even when a section is empty\\\", and section 05 gives a non-normative phrasing (\\\"for example\\\") for absence, but no rule defines whether other empty sections (`02`, `03`, `06`, `07`, `08`, `09`) should be left blank or contain a standard absence notice, leading to inconsistent output.\",\"proposed_fix\":\"Define one normative rule for all empty fixed sections (either empty body under the `##` heading or a fixed literal marker such as `_None in source._`) and make the absence text for `05. Conclusion` exact rather than illustrative.\",\"rule_ref\":\"none\",\"severity\":\"medium\",\"type\":\"ambiguity\"},{\"evidence\":\"| O-1 | Equation notation: LaTeX or verbatim text. |\\n| O-2 | Footnotes in the Main Text: position and format. |\",\"id\":\"F17\",\"location\":\"protocol-decisions.md — Open items (Output structure)\",\"perspective\":\"executability\",\"problem\":\"Although v0.1.1 §3.4 and §4 require preserving mathematical expressions and equations, and real papers routinely include equations and main-text footnotes, v0.1.2 provides no syntax or placement rule for inline/display equations, equation numbers, or main-text footnotes (deferring both as O-1 and O-2). An executing LLM must invent conventions on its own, producing inconsistent outputs.\",\"proposed_fix\":\"Resolve O-1 and O-2 in v0.1.2 by specifying an explicit equation notation (e.g., LaTeX `$...$` / `$$...$$` with preserved equation numbers) and a concrete main-text footnote syntax and placement (e.g., GFM `[^n]` definitions at the end of section 04).\",\"rule_ref\":\"O-1, O-2\",\"severity\":\"high\",\"type\":\"gap\"},{\"evidence\":\"\",\"id\":\"F18\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 03. Figures \\u0026 Tables\",\"perspective\":\"coverage\",\"problem\":\"Real papers frequently include multi-page tables (e.g., \\\"Table 1 (continued)\\\"), multi-page figures, figures whose caption sits on a different page from the graphic, and rotated/landscape tables or figures (noted in v0.1.1 §3.3 but omitted in v0.1.2). These break section 03's schema, which assumes a single integer `page`, a single 4-number `bbox`, and a single image link per entry, with no rule for image orientation or multi-page image linking.\",\"proposed_fix\":\"Allow multi-page location metadata in section 03 JSON (e.g., an array of `{page, bbox}` entries), permit multiple ordered image links per entry (e.g., `tab-1-p1.png`, `tab-1-p2.png`), and state whether landscape tables/figures are rotated upright in the saved image.\",\"rule_ref\":\"D1, D4\",\"severity\":\"high\",\"type\":\"gap\"},{\"evidence\":\"\",\"id\":\"F19\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 04. Main Text\",\"perspective\":\"coverage\",\"problem\":\"Scientific PDFs routinely contain non-content page chrome—running headers, running footers, page numbers, margin line numbers (common in preprints and review manuscripts), and watermarks—yet neither v0.1.1 nor v0.1.2 defines an exclusion rule. This breaks verbatim paragraph joining in `04. Main Text`, where literal extraction without a chrome-stripping rule can splice headers, page numbers, or line numbers into joined paragraphs.\",\"proposed_fix\":\"Add an explicit rule in section 04 (or §1) instructing the converter to omit non-content layout chrome (running headers, running footers, page numbers, margin line numbers, and watermarks) when extracting and joining text.\",\"rule_ref\":\"none\",\"severity\":\"high\",\"type\":\"gap\"},{\"evidence\":\"\",\"id\":\"F20\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 04. Main Text\",\"perspective\":\"coverage\",\"problem\":\"Scientific text depends on semantic inline formatting—subscripts and superscripts in chemical formulas (`H₂O`), units (`m² s⁻¹`), exponents (`10⁻⁶`), and isotopes (`¹³C`), plus italics for species and gene names (`*TP53*` vs. protein `TP53`). Standard Markdown lacks native sub/superscript syntax and v0.1.2 defines no encoding convention (its mini-example silently uses Unicode `ᵃ`), breaking content fidelity across `02. Abstract`, `03. Figures \\u0026 Tables` captions/footnotes, and `04. Main Text`.\",\"proposed_fix\":\"Add a formatting rule specifying how to encode subscripts, superscripts (e.g., HTML `\\u003csub\\u003e`/`\\u003csup\\u003e` or Unicode), italics/bold, and Greek/special symbols consistently across all text sections.\",\"rule_ref\":\"none\",\"severity\":\"high\",\"type\":\"gap\"},{\"evidence\":\"\",\"id\":\"F21\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 03. Figures \\u0026 Tables\",\"perspective\":\"coverage\",\"problem\":\"Real scientific papers contain display objects beyond numbered Figures and Tables: Nature-family `Extended Data Fig./Table` (printed inside the main PDF after References), chemistry `Scheme`/`Chart` items, CS/math floating `Algorithm`/`Listing`/`Theorem` blocks, unnumbered inline tables, and `Graphical Abstracts`. These break section 03 (which only defines `Figure`/`Table` headings and `fig-N`/`tab-N` IDs), section 02 (no image rule for Graphical Abstracts), section 04 (unclear whether Algorithms/Theorems stay inline), and section 09 (ambiguous placement of Extended Data).\",\"proposed_fix\":\"Add explicit placement and ID rules for these display classes: e.g., route `Extended Data` to 03 or 09 with a defined ID prefix (`edfig-1`), support `Scheme`/`Chart` in 03, keep `Algorithm`/`Theorem`/`Listing` inline in 04 as text or fenced code, and state where `Graphical Abstracts` belong.\",\"rule_ref\":\"D1, D3\",\"severity\":\"high\",\"type\":\"gap\"},{\"evidence\":\"\",\"id\":\"F22\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 09. Supplementary Materials\",\"perspective\":\"coverage\",\"problem\":\"Many CS, math, physics, and engineering papers contain numbered `Appendix A/B/...` sections inside the main PDF after References (with their own subsections, figures, tables, and references), and journals such as Nature include a second `Methods References` list after Methods. These break the boundaries among `04. Main Text`, `08. References`, and `09. Supplementary Materials`, as the protocol specifies neither where in-PDF appendices belong nor how to place or sub-head multiple reference lists.\",\"proposed_fix\":\"State explicitly whether in-PDF `Appendix` sections belong in `09. Supplementary Materials` or `04. Main Text`, and define how multiple reference lists (e.g., Main vs. Methods vs. Appendix/Supplementary references) are merged or separated in `08` and `09`.\",\"rule_ref\":\"D6, D11\",\"severity\":\"medium\",\"type\":\"gap\"},{\"evidence\":\"\",\"id\":\"F23\",\"location\":\"Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section \\u003e 02. Abstract\",\"perspective\":\"coverage\",\"problem\":\"Common front-matter and authorship elements—`Highlights`, `Significance Statements`, `Plain Language Summaries`, bilingual titles/abstracts, author footnotes (equal-contribution and present-address notes), and consortium/group author member lists—have no defined placement or schema fields. These break `01. Bibliographic Metadata` (which has only flat `authors`, `affiliations`, and `corresponding_authors` fields and a single `title`/`language`) and `02. Abstract` (which lists only `Keywords, Key points, Glossary, and Box sidebars` under D9, and does not address Box sidebars that contain internal subheadings, figures, or tables).\",\"proposed_fix\":\"Specify how additional front-matter summaries and bilingual abstracts map into `02. Abstract` (and how nested elements inside Box sidebars are handled), and state whether author footnotes and consortium lists are recorded in `01. Bibliographic Metadata`, `07. Declarations`, or omitted.\",\"rule_ref\":\"D9\",\"severity\":\"medium\",\"type\":\"gap\"}],\"overall_assessment\":\"Protocol-for-LLM-Feed-v0.1.2.md establishes a clear high-level skeleton (nine fixed top-level sections, fixed heading levels, and a pragmatic image-first policy for figures and tables), backed by a traceable decision record. However, it is not yet fit for deterministic, direct execution by an LLM without substantial guesswork. Key output details remain underspecified or unimplementable—including the JSON schema for bibliographic metadata, `bbox` coordinate conventions, mandatory image links without extraction fallbacks, Markdown line breaks for non-numbered references, external supplementary filenames absent from the main PDF, and unresolved open items for equations and footnotes (`O-1`, `O-2`). Several rules also contradict the decision record or the mini-example (such as `O-4` vs. sections 05–07, `\\\"language\\\": \\\"en\\\"` vs. the no-inference rule, and `Figure 1` vs. `Fig. 1`). Finally, routine elements of real scientific papers—multi-page or rotated tables, page chrome, inline sub/superscripts, Extended Data/Schemes/Algorithms, and in-PDF appendices—lack handling rules and would cause inconsistent or corrupted conversions.\"}\n",
+  "duration_seconds": 241.853589,
+  "num_turns": 1,
+  "structured_output": {
+    "findings": [
+      {
+        "evidence": "Whether the original-heading rule of decision 8 extends to other fixed sections, for example \"Concluding remarks\" under 05.",
+        "id": "F01",
+        "location": "protocol-decisions.md — Open items (Output structure)",
+        "perspective": "consistency",
+        "problem": "protocol-decisions.md lists extending D8's original-heading rule to section 05 as an unresolved open item (O-4), yet Protocol-for-LLM-Feed-v0.1.2.md §2 already mandates \"Keep its original heading as ###.\" in 05. Conclusion and \"Keep the original headings as ###.\" in 06. Resources and 07. Declarations, while leaving 08. References and 09. Supplementary Materials unspecified.",
+        "proposed_fix": "Either resolve O-4 in protocol-decisions.md to confirm that the original-heading rule applies to sections 05–07 (and state whether it applies to 08–09), or remove the ### original-heading mandate from sections 05–07 in v0.1.2 until O-4 is decided.",
+        "rule_ref": "O-4",
+        "severity": "medium",
+        "type": "contradiction"
+      },
+      {
+        "evidence": "- Structured-abstract parts (for example \"Background\", \"Results\") are `####` (D8).\n- If the abstract has no printed heading, the text follows `## 02. Abstract` directly.",
+        "id": "F02",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 02. Abstract",
+        "perspective": "consistency",
+        "problem": "When a paper has a structured abstract (e.g., \"Background\", \"Methods\", \"Results\") without a printed \"Abstract\" heading above it, these two rules place `####` headings directly under `## 02. Abstract`, skipping level `###` and contradicting §1 and D3 (\"Original headings of the paper start at `###`\").",
+        "proposed_fix": "Specify that structured-abstract subheadings use `####` when preceded by a printed `###` abstract heading, and `###` when no printed abstract heading exists.",
+        "rule_ref": "D8",
+        "severity": "medium",
+        "type": "contradiction"
+      },
+      {
+        "evidence": "A value that the PDF does not show must be `null`. It must not be inferred or looked up.",
+        "id": "F03",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 01. Bibliographic Metadata",
+        "perspective": "consistency",
+        "problem": "Scientific PDFs almost never print an explicit language field or ISO 639-1 code, yet §3 Mini-example populates `\"language\": \"en\"`. Following the no-inference rule literally produces `\"language\": null` on nearly every paper, whereas following the mini-example requires inferring the language from the body text.",
+        "proposed_fix": "Either explicitly exempt `language` from the no-inference rule and define its encoding (e.g., ISO 639-1 code detected from the text), or set `\"language\": null` in §3 Mini-example and state that `language` is populated only if printed.",
+        "rule_ref": "none",
+        "severity": "high",
+        "type": "contradiction"
+      },
+      {
+        "evidence": "The heading, with the printed label: `### Figure 1`, `### Table 1`.",
+        "id": "F04",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 03. Figures & Tables",
+        "perspective": "consistency",
+        "problem": "The rule requires using the \"printed label\" in the entry heading, but §3 Mini-example outputs `### Figure 1` even though the verbatim printed caption immediately below uses `Fig. 1` (`**Fig. 1 | Placeholder caption title.**`). An executing LLM cannot tell whether to copy abbreviated printed labels verbatim (`### Fig. 1`, `### FIG. 1`) or normalize them to `Figure N` / `Table N`.",
+        "proposed_fix": "Clarify whether headings normalize labels to `Figure <N>` / `Table <N>` or copy the exact printed label verbatim, and align §3 Mini-example with that choice.",
+        "rule_ref": "D3",
+        "severity": "medium",
+        "type": "contradiction"
+      },
+      {
+        "evidence": "Whether `keywords` stays here in addition to 02 is open (O-3).",
+        "id": "F05",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 01. Bibliographic Metadata",
+        "perspective": "consistency",
+        "problem": "Section 01 includes `keywords` in its field list and in §3 Mini-example (`\"keywords\": [\"example\"]`) while simultaneously flagging its inclusion as open (O-3). Moreover, §3 Mini-example has mismatched keyword values between section 01 (`[\"example\"]`) and section 02 (`example; placeholder`), leaving an executing LLM unsure whether to emit or omit `keywords` in section 01.",
+        "proposed_fix": "State a binding v0.1.2 behavior for `keywords` in section 01 (either require it in both 01 and 02, or remove it from 01) while keeping O-3 in protocol-decisions.md, and make the mini-example keywords match across sections 01 and 02.",
+        "rule_ref": "O-3",
+        "severity": "medium",
+        "type": "ambiguity"
+      },
+      {
+        "evidence": "Generated descriptions are not part of this version. If any text is generated, it must be labelled as generated and kept apart from the printed caption.",
+        "id": "F06",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 03. Figures & Tables",
+        "perspective": "consistency",
+        "problem": "Saying generated descriptions \"are not part of this version\" while adding \"If any text is generated, it must be labelled as generated\" makes it unclear whether generation is prohibited or optional, conflicts with the active `Non-hallucination` principle in v0.1.1 §4 (\"원본에 존재하지 않는 content를 생성하지 않는다\"), and defines no label or heading format. Similarly, \"A structured cell-level copy is not required. If a structured copy is added...\" omits format and placement rules for optional table copies.",
+        "proposed_fix": "Replace the conditional clauses with explicit prohibitions for v0.1.2 (must not generate descriptions; must not add cell-level table copies), or specify exact headings, labels, and Markdown/HTML formats for both optional additions.",
+        "rule_ref": "D4",
+        "severity": "medium",
+        "type": "contradiction"
+      },
+      {
+        "evidence": "Supplementary content printed inside the main PDF goes here, under the same rules as 03 and 04. Supplementary figures and tables stay in 09, not in 03.",
+        "id": "F07",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 09. Supplementary Materials",
+        "perspective": "consistency",
+        "problem": "Section 03 mandates `###` headings and `fig-N`/`tab-N` IDs for figures/tables, while section 04 preserves original headings starting at `###`. In section 09, if in-PDF supplementary material has a printed `### Supplementary Figures` heading (as illustrated in v0.1.1 §3.7), supplementary figures are demoted to `####`, conflicting with section 03 and D3; additionally, supplementary IDs and image filenames are undefined and risk colliding with `fig-1`/`tab-1` in section 03.",
+        "proposed_fix": "Specify whether supplementary figures and tables in section 09 sit directly at `###` or nest under original `###` headings, and define a distinct ID and image-filename pattern (e.g., `fig-s1`, `tab-s1`).",
+        "rule_ref": "D3",
+        "severity": "medium",
+        "type": "contradiction"
+      },
+      {
+        "evidence": "One fenced `json` block. The fields follow v0.1.1 §3.1: `title`, `authors`, `affiliations`, `corresponding_authors`, `journal`, `publisher`, `publication_date`, `volume`, `issue`, `pages_or_article_number`, `doi`, `keywords`, `article_type`, `language`.",
+        "id": "F08",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 01. Bibliographic Metadata",
+        "perspective": "executability",
+        "problem": "Neither v0.1.2 nor v0.1.1 §3.1 defines the JSON types, formats, or normalization rules for these 14 fields (the mini-example shows only one placeholder instance). An executing LLM must guess: `null` vs. `[]` for missing array fields; full author names vs. initials and whether to strip footnote markers; flat vs. author-mapped affiliations; whether `corresponding_authors` includes emails; which printed date (Received, Accepted, Published online, issue date) and format (`YYYY-MM-DD` vs. verbatim) to use for `publication_date`; string vs. integer for `volume`/`issue`; and bare DOI vs. URL.",
+        "proposed_fix": "Add a compact field specification table in section 01 defining each field's JSON type, empty-value representation (`null` vs. `[]`), string format/normalization rule, and date-selection rule.",
+        "rule_ref": "none",
+        "severity": "high",
+        "type": "ambiguity"
+      },
+      {
+        "evidence": "`bbox` (region on the page, in PDF points, `[x0, y0, x1, y1]`), or `null` if unknown;",
+        "id": "F09",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 03. Figures & Tables",
+        "perspective": "executability",
+        "problem": "The `bbox` field omits both the coordinate origin (PDF standard bottom-left vs. PyMuPDF/image top-left) and region scope (graphic/table only vs. graphic plus caption and footnotes). Furthermore, an LLM reading a PDF directly cannot measure PDF-point coordinates or emit PNG image files (open item M-3), yet the image link rule (`![Figure 1](figures/fig-1.png)`) neither states the directory/filename pattern for tables nor provides a fallback when image bytes cannot be written.",
+        "proposed_fix": "Specify the `bbox` coordinate origin and boundary scope, state the image path/filename convention for both figures and tables (`figures/<id>.png`), and define a fallback representation when image extraction is unavailable.",
+        "rule_ref": "D1",
+        "severity": "high",
+        "type": "unimplementable"
+      },
+      {
+        "evidence": "Each figure and each table is one `###` entry, in the order of first appearance in the paper.",
+        "id": "F10",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 03. Figures & Tables",
+        "perspective": "executability",
+        "problem": "\"Order of first appearance\" is ambiguous between first visual placement on a PDF page and first in-text citation in the body, which often differ in typeset floats or end-of-manuscript figure sections. It is also unspecified whether figures and tables are interleaved or grouped by type.",
+        "proposed_fix": "Define the exact ordering key (e.g., physical PDF page order top-to-bottom, or order of first in-text mention) and state whether figures and tables are interleaved or grouped.",
+        "rule_ref": "none",
+        "severity": "medium",
+        "type": "ambiguity"
+      },
+      {
+        "evidence": "If text cannot be read, omit it and mark the gap. Do not reconstruct it.",
+        "id": "F11",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 04. Main Text",
+        "perspective": "executability",
+        "problem": "The protocol mandates marking unreadable gaps but specifies no literal marker syntax (e.g., `[UNREADABLE]`, `[...]`, or an HTML comment), causing inconsistent output that downstream tools cannot reliably detect. In the same section, verbatim paragraph joining omits any rule for end-of-line/column/page hyphenation (whether to rejoin split words like `electro-\\nchemical` while keeping true compound hyphens), which occurs on nearly every scientific PDF page.",
+        "proposed_fix": "Define a fixed literal token for unreadable gaps (e.g., `[UNREADABLE]`) and add an explicit de-hyphenation rule for words broken across line, column, or page breaks.",
+        "rule_ref": "none",
+        "severity": "high",
+        "type": "ambiguity"
+      },
+      {
+        "evidence": "If the paper has more than four levels, the extra levels must not be invented as headings. Record the case as an open issue for the next version.",
+        "id": "F12",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 1. Document skeleton",
+        "perspective": "executability",
+        "problem": "The rule forbids inventing headings deeper than `######` and instructs recording the case \"as an open issue for the next version\", but neither specifies how to render the 5th-level heading text in the Markdown output (e.g., bold lead-in text vs. flattened `######`) nor where or in what format an executing LLM is supposed to record an open issue.",
+        "proposed_fix": "Specify how headings beyond four original levels must be rendered in Markdown (e.g., bold standalone line or flattened `######`), and either remove the process instruction or define a structured location for conversion warnings.",
+        "rule_ref": "D3",
+        "severity": "medium",
+        "type": "unimplementable"
+      },
+      {
+        "evidence": "Data availability, Code availability, and printed links or identifiers: repositories (GitHub, Zenodo, Hugging Face), accession IDs (NCBI, GenBank, or others), and websites (D6, v0.1.1 §3.5.1).",
+        "id": "F13",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 06. Resources",
+        "perspective": "executability",
+        "problem": "Many papers embed repository URLs or accession IDs inside Methods or Results paragraphs rather than in a dedicated availability section. The protocol does not specify whether an LLM should leave inline identifiers in `04. Main Text`, copy them into `06. Resources` (and under what heading when none exists), or move them out of `04`. Similarly, `07. Declarations` (\"and similar back matter\") lacks placement rules for Ethics/IRB statements, Clinical Trial Registration, Copyright/License notices, and combined back-matter sections (e.g., \"Acknowledgments and Data Availability\").",
+        "proposed_fix": "Clarify whether `06. Resources` captures only dedicated resource sections or also copies inline links/IDs from `04` (with a fixed fallback heading if copied), and define explicit placement and tie-breaking rules for Ethics statements, copyright/license blocks, and mixed back-matter sections.",
+        "rule_ref": "D6",
+        "severity": "high",
+        "type": "ambiguity"
+      },
+      {
+        "evidence": "One entry per line, verbatim, with the printed label (`1.`, `[12]`, or the author-year form) (D10).",
+        "id": "F14",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 08. References",
+        "perspective": "executability",
+        "problem": "Two executability issues arise: (1) In standard Markdown (CommonMark/GFM), placing `[12]` or author-year entries on consecutive lines without blank lines or list markers collapses all references into a single paragraph, whereas `1.` parses as an ordered list that may renumber skipped indices. (2) Author-year reference lists (e.g., APA/Harvard) have no separate printed label prefix, leaving \"with the printed label\" and \"The printed label is the reference ID\" undefined for author-year papers.",
+        "proposed_fix": "Specify exact Markdown separation between reference entries for all styles (e.g., blank line between entries or `- ` bullet items) and clarify that author-year entries are kept verbatim without an added prefix.",
+        "rule_ref": "D10",
+        "severity": "high",
+        "type": "ambiguity"
+      },
+      {
+        "evidence": "A separate supplementary PDF is listed by file name only. It is not converted in this version (D11).",
+        "id": "F15",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 09. Supplementary Materials",
+        "perspective": "executability",
+        "problem": "A paper's main PDF almost never contains the local file name of a separate supplementary PDF (such as `example_supplementary.pdf` in §3 Mini-example); it typically provides only prose, a DOI, or a URL. Because the protocol defines no companion-file input manifest, an LLM converting a PDF cannot supply external file names, nor does it define the output format for multiple files, non-PDF files (`.xlsx`, `.zip`), or supplementary URLs/DOIs.",
+        "proposed_fix": "State that separate supplementary file names are listed only when provided alongside the input PDF, specify a fixed list format (e.g., Markdown bullet list), and define how to record supplementary files mentioned only by text or URL inside the main PDF.",
+        "rule_ref": "D11",
+        "severity": "high",
+        "type": "unimplementable"
+      },
+      {
+        "evidence": "If the paper has no such section, state this explicitly, for example `_No separate conclusion section in the source._` Do not write a conclusion.",
+        "id": "F16",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 05. Conclusion",
+        "perspective": "executability",
+        "problem": "Section 1 requires all nine fixed `##` headings to appear \"even when a section is empty\", and section 05 gives a non-normative phrasing (\"for example\") for absence, but no rule defines whether other empty sections (`02`, `03`, `06`, `07`, `08`, `09`) should be left blank or contain a standard absence notice, leading to inconsistent output.",
+        "proposed_fix": "Define one normative rule for all empty fixed sections (either empty body under the `##` heading or a fixed literal marker such as `_None in source._`) and make the absence text for `05. Conclusion` exact rather than illustrative.",
+        "rule_ref": "none",
+        "severity": "medium",
+        "type": "ambiguity"
+      },
+      {
+        "evidence": "| O-1 | Equation notation: LaTeX or verbatim text. |\n| O-2 | Footnotes in the Main Text: position and format. |",
+        "id": "F17",
+        "location": "protocol-decisions.md — Open items (Output structure)",
+        "perspective": "executability",
+        "problem": "Although v0.1.1 §3.4 and §4 require preserving mathematical expressions and equations, and real papers routinely include equations and main-text footnotes, v0.1.2 provides no syntax or placement rule for inline/display equations, equation numbers, or main-text footnotes (deferring both as O-1 and O-2). An executing LLM must invent conventions on its own, producing inconsistent outputs.",
+        "proposed_fix": "Resolve O-1 and O-2 in v0.1.2 by specifying an explicit equation notation (e.g., LaTeX `$...$` / `$$...$$` with preserved equation numbers) and a concrete main-text footnote syntax and placement (e.g., GFM `[^n]` definitions at the end of section 04).",
+        "rule_ref": "O-1, O-2",
+        "severity": "high",
+        "type": "gap"
+      },
+      {
+        "evidence": "",
+        "id": "F18",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 03. Figures & Tables",
+        "perspective": "coverage",
+        "problem": "Real papers frequently include multi-page tables (e.g., \"Table 1 (continued)\"), multi-page figures, figures whose caption sits on a different page from the graphic, and rotated/landscape tables or figures (noted in v0.1.1 §3.3 but omitted in v0.1.2). These break section 03's schema, which assumes a single integer `page`, a single 4-number `bbox`, and a single image link per entry, with no rule for image orientation or multi-page image linking.",
+        "proposed_fix": "Allow multi-page location metadata in section 03 JSON (e.g., an array of `{page, bbox}` entries), permit multiple ordered image links per entry (e.g., `tab-1-p1.png`, `tab-1-p2.png`), and state whether landscape tables/figures are rotated upright in the saved image.",
+        "rule_ref": "D1, D4",
+        "severity": "high",
+        "type": "gap"
+      },
+      {
+        "evidence": "",
+        "id": "F19",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 04. Main Text",
+        "perspective": "coverage",
+        "problem": "Scientific PDFs routinely contain non-content page chrome—running headers, running footers, page numbers, margin line numbers (common in preprints and review manuscripts), and watermarks—yet neither v0.1.1 nor v0.1.2 defines an exclusion rule. This breaks verbatim paragraph joining in `04. Main Text`, where literal extraction without a chrome-stripping rule can splice headers, page numbers, or line numbers into joined paragraphs.",
+        "proposed_fix": "Add an explicit rule in section 04 (or §1) instructing the converter to omit non-content layout chrome (running headers, running footers, page numbers, margin line numbers, and watermarks) when extracting and joining text.",
+        "rule_ref": "none",
+        "severity": "high",
+        "type": "gap"
+      },
+      {
+        "evidence": "",
+        "id": "F20",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 04. Main Text",
+        "perspective": "coverage",
+        "problem": "Scientific text depends on semantic inline formatting—subscripts and superscripts in chemical formulas (`H₂O`), units (`m² s⁻¹`), exponents (`10⁻⁶`), and isotopes (`¹³C`), plus italics for species and gene names (`*TP53*` vs. protein `TP53`). Standard Markdown lacks native sub/superscript syntax and v0.1.2 defines no encoding convention (its mini-example silently uses Unicode `ᵃ`), breaking content fidelity across `02. Abstract`, `03. Figures & Tables` captions/footnotes, and `04. Main Text`.",
+        "proposed_fix": "Add a formatting rule specifying how to encode subscripts, superscripts (e.g., HTML `<sub>`/`<sup>` or Unicode), italics/bold, and Greek/special symbols consistently across all text sections.",
+        "rule_ref": "none",
+        "severity": "high",
+        "type": "gap"
+      },
+      {
+        "evidence": "",
+        "id": "F21",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 03. Figures & Tables",
+        "perspective": "coverage",
+        "problem": "Real scientific papers contain display objects beyond numbered Figures and Tables: Nature-family `Extended Data Fig./Table` (printed inside the main PDF after References), chemistry `Scheme`/`Chart` items, CS/math floating `Algorithm`/`Listing`/`Theorem` blocks, unnumbered inline tables, and `Graphical Abstracts`. These break section 03 (which only defines `Figure`/`Table` headings and `fig-N`/`tab-N` IDs), section 02 (no image rule for Graphical Abstracts), section 04 (unclear whether Algorithms/Theorems stay inline), and section 09 (ambiguous placement of Extended Data).",
+        "proposed_fix": "Add explicit placement and ID rules for these display classes: e.g., route `Extended Data` to 03 or 09 with a defined ID prefix (`edfig-1`), support `Scheme`/`Chart` in 03, keep `Algorithm`/`Theorem`/`Listing` inline in 04 as text or fenced code, and state where `Graphical Abstracts` belong.",
+        "rule_ref": "D1, D3",
+        "severity": "high",
+        "type": "gap"
+      },
+      {
+        "evidence": "",
+        "id": "F22",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 09. Supplementary Materials",
+        "perspective": "coverage",
+        "problem": "Many CS, math, physics, and engineering papers contain numbered `Appendix A/B/...` sections inside the main PDF after References (with their own subsections, figures, tables, and references), and journals such as Nature include a second `Methods References` list after Methods. These break the boundaries among `04. Main Text`, `08. References`, and `09. Supplementary Materials`, as the protocol specifies neither where in-PDF appendices belong nor how to place or sub-head multiple reference lists.",
+        "proposed_fix": "State explicitly whether in-PDF `Appendix` sections belong in `09. Supplementary Materials` or `04. Main Text`, and define how multiple reference lists (e.g., Main vs. Methods vs. Appendix/Supplementary references) are merged or separated in `08` and `09`.",
+        "rule_ref": "D6, D11",
+        "severity": "medium",
+        "type": "gap"
+      },
+      {
+        "evidence": "",
+        "id": "F23",
+        "location": "Protocol-for-LLM-Feed-v0.1.2.md — 2. Rules per section > 02. Abstract",
+        "perspective": "coverage",
+        "problem": "Common front-matter and authorship elements—`Highlights`, `Significance Statements`, `Plain Language Summaries`, bilingual titles/abstracts, author footnotes (equal-contribution and present-address notes), and consortium/group author member lists—have no defined placement or schema fields. These break `01. Bibliographic Metadata` (which has only flat `authors`, `affiliations`, and `corresponding_authors` fields and a single `title`/`language`) and `02. Abstract` (which lists only `Keywords, Key points, Glossary, and Box sidebars` under D9, and does not address Box sidebars that contain internal subheadings, figures, or tables).",
+        "proposed_fix": "Specify how additional front-matter summaries and bilingual abstracts map into `02. Abstract` (and how nested elements inside Box sidebars are handled), and state whether author footnotes and consortium lists are recorded in `01. Bibliographic Metadata`, `07. Declarations`, or omitted.",
+        "rule_ref": "D9",
+        "severity": "medium",
+        "type": "gap"
+      }
+    ],
+    "overall_assessment": "Protocol-for-LLM-Feed-v0.1.2.md establishes a clear high-level skeleton (nine fixed top-level sections, fixed heading levels, and a pragmatic image-first policy for figures and tables), backed by a traceable decision record. However, it is not yet fit for deterministic, direct execution by an LLM without substantial guesswork. Key output details remain underspecified or unimplementable—including the JSON schema for bibliographic metadata, `bbox` coordinate conventions, mandatory image links without extraction fallbacks, Markdown line breaks for non-numbered references, external supplementary filenames absent from the main PDF, and unresolved open items for equations and footnotes (`O-1`, `O-2`). Several rules also contradict the decision record or the mini-example (such as `O-4` vs. sections 05–07, `\"language\": \"en\"` vs. the no-inference rule, and `Figure 1` vs. `Fig. 1`). Finally, routine elements of real scientific papers—multi-page or rotated tables, page chrome, inline sub/superscripts, Extended Data/Schemes/Algorithms, and in-PDF appendices—lack handling rules and would cause inconsistent or corrupted conversions."
+  },
+  "usage": {
+    "input_tokens": 19609,
+    "output_tokens": 35550,
+    "thinking_tokens": 29167,
+    "cache_read_tokens": 0,
+    "total_tokens": 55159
+  }
+}

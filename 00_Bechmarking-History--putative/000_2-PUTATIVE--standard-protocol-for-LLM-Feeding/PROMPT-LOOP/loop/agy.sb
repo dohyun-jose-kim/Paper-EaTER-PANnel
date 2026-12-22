@@ -1,0 +1,15 @@
+;; Seatbelt profile for agy (judge): read one input dir; write nothing outside agy state.
+(version 1)
+(allow default)
+(deny file-read-data (subpath (param "HOME")))
+(deny file-write* (subpath (param "HOME")))
+(allow file-read-data (subpath (param "AGY_BIN")))
+(allow file-read-data (subpath (param "AGY_HOME")))
+(allow file-write* (subpath (param "AGY_HOME")))
+(allow file-read-data (subpath (param "KEYCHAINS")))
+(allow file-write* (subpath (param "KEYCHAINS")))
+(allow file-read-data (subpath (param "READ_DIR")))
+(allow file-read-data (subpath (param "READ_DIR2")))
+;; Block prior agy memory so earlier sessions cannot leak in.
+(deny file-read-data (subpath (param "BRAIN")))
+(deny file-read-data (subpath (param "IMPLICIT")))

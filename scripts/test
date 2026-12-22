@@ -1,0 +1,82 @@
+#!/bin/sh
+# test: one-off check of the app in headless Chrome with the fake CLI.
+# It builds the current source, starts the app on a new temporary data
+# folder under .tmp/, runs scripts/test-ui/lifecycle-flow-check.mjs and
+# stops the app and Chrome. It makes no model call and never uses the real
+# Application Support folder.
+#
+# Usage: scripts/test [--keep]
+#   --keep  Keep the temporary folder (data, log, screenshots).
+#           Without --keep the folder is removed after a pass; after a
+#           failure it is kept for inspection and its path is printed.
+# Needs: Google Chrome, Node 22+, Go, and the fixture PDFs in
+# testdata/fixtures/ (arxiv-2612.17337v1, arxiv-2612.13658v1, arxiv-2612.17307v1).
+set -eu
+repo=$(cd "$(dirname "$0")/.." && pwd -P)
+keep=false
+case "${1:-}" in
+  "") ;;
+  --keep) keep=true ;;
+  -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "test: unknown argument $1" >&2; exit 2 ;;
+esac
+chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+fixtures="$repo/testdata/fixtures"
+for f in arxiv-2612.17337v1 arxiv-2612.13658v1 arxiv-2612.17307v1; do
+  [ -f "$fixtures/$f.pdf" ] || { echo "test: missing $fixtures/$f.pdf" >&2; exit 2; }
+done
+[ -x "$chrome" ] || { echo "test: Google Chrome not found" >&2; exit 2; }
+
+mkdir -p "$repo/.tmp"
+tmp=$(mktemp -d "$repo/.tmp/test-run.XXXXXX")
+app_pid="" chrome_pid="" status=1
+finish() {
+  [ -n "$app_pid" ] && kill "$app_pid" 2>/dev/null || true
+  [ -n "$chrome_pid" ] && kill "$chrome_pid" 2>/dev/null || true
+  wait 2>/dev/null || true
+  if [ "$status" -eq 0 ] && ! $keep; then
+    # Remove only the folder that mktemp made for this run.
+    case "$tmp" in
+      "$repo"/.tmp/test-run.?*) rm -rf -- "$tmp" ;;
+    esac
+  else
+    echo "test: kept $tmp"
+  fi
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
+
+cd "$repo"
+echo "test: build"
+[ -d web/node_modules ] || (cd web && npm ci --prefer-offline --no-audit --no-fund --loglevel=error)
+(cd web && npm run --silent build >/dev/null)
+mkdir -p "$tmp/bin/fake" "$tmp/shots"
+go build -o "$tmp/bin/paper-eater-pannel" ./cmd/paper-eater-pannel
+go build -o "$tmp/bin/fake/fakecli" ./cmd/fakecli
+printf 'not a PDF\n' > "$tmp/not-a-pdf.txt"
+
+"$tmp/bin/paper-eater-pannel" -dev-fake-cli "$tmp/bin/fake" -data-root "$tmp/data" -browser none > "$tmp/app.log" 2>&1 &
+app_pid=$!
+url=""
+for _ in $(seq 1 100); do
+  url=$(grep -o 'http://127\.0\.0\.1:[0-9]*/ui/#t=[0-9a-f]*' "$tmp/app.log" | head -1 || true)
+  [ -n "$url" ] && break
+  sleep 0.1
+done
+[ -n "$url" ] || { echo "test: the app did not start; see $tmp/app.log" >&2; exit 1; }
+
+"$chrome" --headless=new --disable-gpu --no-first-run --no-default-browser-check \
+  --remote-debugging-port=0 --user-data-dir="$tmp/chrome" about:blank > "$tmp/chrome.log" 2>&1 &
+chrome_pid=$!
+port=""
+for _ in $(seq 1 100); do
+  [ -f "$tmp/chrome/DevToolsActivePort" ] && port=$(head -1 "$tmp/chrome/DevToolsActivePort") && break
+  sleep 0.1
+done
+[ -n "$port" ] || { echo "test: Chrome did not start; see $tmp/chrome.log" >&2; exit 1; }
+
+echo "test: run"
+if node scripts/test-ui/lifecycle-flow-check.mjs "$url" "$port" "$fixtures" "$tmp/not-a-pdf.txt" "$tmp/shots"; then
+  status=0
+fi
+exit "$status"

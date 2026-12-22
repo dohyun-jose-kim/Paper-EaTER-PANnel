@@ -1,0 +1,31 @@
+;; macOS Seatbelt profile for one category survey run.
+;; Parameters (passed with sandbox-exec -D):
+;;   HOME        user home directory
+;;   CODEX_HOME  Codex state directory (auth, sessions, logs)
+;;   WS          the category workspace directory
+;;
+;; Effect:
+;;   - No file contents or directory listings under HOME can be read,
+;;     except CODEX_HOME and WS. File metadata (stat) stays available
+;;     so that path resolution works.
+;;   - No file under HOME can be written, except CODEX_HOME and WS.
+;;   - The instruction files inside WS are read-only.
+;;   - Network access is not restricted (web search needs it).
+;; Later rules take precedence over earlier rules, but only for the same
+;; operation name: `allow file-read*` does not override `deny file-read-data`
+;; (verified 2026-12-14). Keep allow and deny operation names identical.
+
+(version 1)
+(allow default)
+
+(deny file-read-data (subpath (param "HOME")))
+(deny file-write* (subpath (param "HOME")))
+
+(allow file-read-data (subpath (param "CODEX_HOME")))
+(allow file-write* (subpath (param "CODEX_HOME")))
+(allow file-read-data (subpath (param "WS")))
+(allow file-write* (subpath (param "WS")))
+
+(deny file-write*
+  (literal (string-append (param "WS") "/SURVEY-INSTRUCTIONS.md"))
+  (literal (string-append (param "WS") "/ENTRY-TEMPLATE.md")))

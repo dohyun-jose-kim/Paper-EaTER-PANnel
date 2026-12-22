@@ -1,0 +1,23 @@
+{
+  "method": "POST",
+  "path": "/api/papers",
+  "request": {
+    "contentType": "multipart/form-data",
+    "file": "paper.pdf"
+  },
+  "status": 200,
+  "response": {
+    "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "filename": "paper.pdf",
+    "title": "paper",
+    "pages": 3,
+    "latestRun": null,
+    "reviewCounts": {
+      "resolved": 0,
+      "unresolved": 0
+    },
+    "stage": "",
+    "status": "",
+    "confirmed": false
+  }
+}

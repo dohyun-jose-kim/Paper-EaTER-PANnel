@@ -1,0 +1,20 @@
+{
+  "method": "POST",
+  "path": "/api/review/responses",
+  "request": {
+    "requestId": "choice-1",
+    "paper": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "run": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "item": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:p1:page:e1:no-majority",
+    "kind": "select",
+    "candidate": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-000001:p1:e1",
+    "baseResponseVersion": 0,
+    "baseEligibilityVersion": 4
+  },
+  "status": 200,
+  "response": {
+    "requestId": "choice-1",
+    "responseVersion": 1,
+    "eligibilityVersion": 4
+  }
+}

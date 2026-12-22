@@ -1,0 +1,4 @@
+# p007-holdout2: verified critical issues and gate failures
+
+- [codex/natcomm19] protocol · 04. Main Text · x4: Four third-level Methods headings are represented as bold paragraph prefixes, losing their position in the Markdown heading hierarchy. These are Data submission, Data ingestion, Processing, and Provenance. | FIX: Convert printed run-in subsection headings to the corresponding Markdown heading level, using ##### for these Methods subheadings.
+- [codex/natcomm19] misplacement · 07. Declarations · x1: The first-page bibliographic footnote associated with the HuBMAP Consortium byline appears as an isolated declaration before Acknowledgements. Its corresponding asterisk is absent from the metadata author entry. | FIX: Keep consortium byline footnotes associated with bibliographic metadata and exclude them from declarations.

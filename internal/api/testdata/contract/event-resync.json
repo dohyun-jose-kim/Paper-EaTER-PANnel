@@ -1,0 +1,8 @@
+{
+  "id": "epoch:8",
+  "type": "resync",
+  "data": {
+    "epoch": "epoch",
+    "seq": 8
+  }
+}

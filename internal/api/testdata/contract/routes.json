@@ -1,0 +1,26 @@
+{
+  "method": "GET",
+  "path": "/api/routes",
+  "status": 200,
+  "response": [
+    {
+      "cli": "agy",
+      "model": "gemini-4-neon-medium",
+      "effort": "",
+      "available": false,
+      "reason": "route not configured"
+    },
+    {
+      "cli": "claude",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "available": true
+    },
+    {
+      "cli": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "available": true
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+/* Stage screens (Plan U2, 2026-12-22): stage name as title, optional left paper list. Loaded after paper.css. */
+
+/* Title row: the stage name, and Paper management on the right. */
+.stage-head { align-items: center; margin-bottom: 12px; }
+.stage-title { margin: 0; }
+
+/* Left list + right work area. The list has a fixed width so selection never moves the right side. */
+.stage-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--gap) 24px; align-items: start; }
+@media (max-width: 720px) {
+  .stage-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+.side-list { min-width: 0; border-right: 1px solid var(--rule); padding-right: 12px; }
+.side-list h2 { font-size: 15px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.side-list h3 { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: none; margin: 12px 0 4px; }
+.side-list ul { list-style: none; margin: 0; padding: 0; }
+.side-list li { margin: 0; }
+/* Selected: fill and left bar only. Weight and padding stay the same, so the selection moves nothing. */
+.side-list li > a,
+.side-list li > label {
+  display: block;
+  padding: 4px 8px;
+  border-left: 3px solid transparent;
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-list li > a:hover { background: var(--surface-soft); }
+.side-list li > a[aria-current] { background: var(--surface-soft); border-left-color: var(--ink); }
+@media (max-width: 720px) {
+  .side-list { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
+}
+
+/* Library: the Catalog under a rule heading (O4, 2026-12-22). */
+.catalog { margin-top: 24px; }
+.catalog h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+
+/* Review below 960 px (O1, 2026-12-22): the list is one select above the panes. */
+.side-select { display: none; }
+@media (max-width: 959.98px) {
+  .side-list.narrow-select { border: 0; padding: 0; }
+  .narrow-select .side-items { display: none; }
+  .narrow-select .side-select { display: flex; align-items: center; gap: 8px; }
+  .side-select select { flex: 1; min-width: 0; }
+}
+
+/* Import (U2b, 2026-12-22): drop box on the left, one aligned row per file on the right. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.import-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--gap) 24px; align-items: start; }
+.import-drop { margin: 0; min-height: 160px; box-sizing: border-box; }
+.import-drop h2 { font-size: 15px; margin: 0 0 12px; }
+.import-drop label { display: flex; flex-direction: column; gap: 6px; }
+.import-files { min-width: 0; }
+.import-row { display: grid; grid-template-columns: minmax(120px, 1.1fr) minmax(160px, 2.4fr) minmax(90px, 1fr) 200px; gap: 4px 12px; align-items: center; }
+.import-head { font-size: 12px; font-weight: 700; color: var(--muted); padding: 0 8px 6px; border-bottom: 1px solid var(--ink); }
+.import-file { margin: 0; padding: 8px; border: 0; border-bottom: 1px solid var(--rule); min-width: 0; }
+.import-name { overflow-wrap: anywhere; font-size: 13px; }
+.import-row select { width: 100%; }
+.import-more:empty { display: none; }
+.import-more > * { margin: 6px 0 0; }
+.import-file > .similar { margin: 6px 0 0; }
+.similar > span { margin-left: 12px; }
+.import-files > .actions { margin-top: 12px; }
+.imported-papers h2 { font-size: 15px; margin: 0 0 8px; }
+.import-files > :not(.imported-papers) + .imported-papers { margin-top: 24px; }
+@media (max-width: 960px) {
+  .import-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .import-row { grid-template-columns: minmax(0, 1fr); }
+  .import-head { display: none; }
+}

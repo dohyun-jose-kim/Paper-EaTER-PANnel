@@ -1,0 +1,94 @@
+#!/bin/sh
+# test-outline: check of the Review outline on the CropBox and /Rotate 90
+# fixture PDFs at two viewport widths (#39), in headless Chrome with the fake
+# CLI. It builds the current source, starts the app on a new temporary data
+# folder under .tmp/, runs scripts/test-ui/review-outline-cropbox-check.mjs and
+# stops the app and Chrome. It makes no model call and never uses the real
+# Application Support folder.
+#
+# Usage: scripts/test-outline [--keep] [--shots DIR]
+#   --keep       Keep the temporary folder (data, log, screenshots).
+#                Without --keep the folder is removed after a pass; after a
+#                failure it is kept for inspection and its path is printed.
+#   --shots DIR  Write the screenshots to DIR instead of the temporary folder.
+# Needs: Google Chrome, Node 22+, Go and Poppler.
+set -eu
+repo=$(cd "$(dirname "$0")/.." && pwd -P)
+keep=false shots=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --keep) keep=true ;;
+    --shots) shift; shots=${1:?test-outline: --shots needs a folder} ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "test-outline: unknown argument $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+fixtures="$repo/00_Bechmarking-History--putative/000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/SCRIPTS-without-LLM/fixtures"
+[ -x "$chrome" ] || { echo "test-outline: Google Chrome not found" >&2; exit 2; }
+
+mkdir -p "$repo/.tmp"
+tmp=$(mktemp -d "$repo/.tmp/outline-run.XXXXXX")
+app_pid="" chrome_pid="" status=1
+finish() {
+  [ -n "$app_pid" ] && kill "$app_pid" 2>/dev/null || true
+  [ -n "$chrome_pid" ] && kill "$chrome_pid" 2>/dev/null || true
+  wait 2>/dev/null || true
+  if [ "$status" -eq 0 ] && ! $keep; then
+    # Remove only the folder that mktemp made for this run.
+    case "$tmp" in
+      "$repo"/.tmp/outline-run.?*) rm -rf -- "$tmp" ;;
+    esac
+  else
+    echo "test-outline: kept $tmp"
+  fi
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
+
+# A relative --shots folder is relative to the caller, not to the repository.
+if [ -n "$shots" ]; then
+  mkdir -p "$shots"
+  shots=$(cd "$shots" && pwd -P)
+fi
+cd "$repo"
+echo "test-outline: build"
+[ -d web/node_modules ] || (cd web && npm ci --prefer-offline --no-audit --no-fund --loglevel=error)
+(cd web && npm run --silent build >/dev/null)
+mkdir -p "$tmp/bin/fake"
+[ -n "$shots" ] || shots="$tmp/shots"
+mkdir -p "$shots"
+shots=$(cd "$shots" && pwd -P)
+go build -o "$tmp/bin/paper-eater-pannel" ./cmd/paper-eater-pannel
+go build -o "$tmp/bin/fake/fakecli" ./cmd/fakecli
+
+"$tmp/bin/paper-eater-pannel" -dev-fake-cli "$tmp/bin/fake" -data-root "$tmp/data" -browser none > "$tmp/app.log" 2>&1 &
+app_pid=$!
+url=""
+for _ in $(seq 1 100); do
+  url=$(grep -o 'http://127\.0\.0\.1:[0-9]*/ui/#t=[0-9a-f]*' "$tmp/app.log" | head -1 || true)
+  [ -n "$url" ] && break
+  sleep 0.1
+done
+[ -n "$url" ] || { echo "test-outline: the app did not start; see $tmp/app.log" >&2; exit 1; }
+
+"$chrome" --headless=new --disable-gpu --no-first-run --no-default-browser-check \
+  --remote-debugging-port=0 --user-data-dir="$tmp/chrome" about:blank > "$tmp/chrome.log" 2>&1 &
+chrome_pid=$!
+port=""
+for _ in $(seq 1 100); do
+  # The file can exist before its port line is written.
+  if [ -s "$tmp/chrome/DevToolsActivePort" ]; then
+    port=$(head -1 "$tmp/chrome/DevToolsActivePort")
+    [ -n "$port" ] && break
+  fi
+  sleep 0.1
+done
+[ -n "$port" ] || { echo "test-outline: Chrome did not start; see $tmp/chrome.log" >&2; exit 1; }
+
+echo "test-outline: run"
+if node scripts/test-ui/review-outline-cropbox-check.mjs "$url" "$port" "$fixtures" "$shots"; then
+  status=0
+fi
+exit "$status"

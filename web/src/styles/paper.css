@@ -1,0 +1,44 @@
+/* Paper tabs: Plan, Run, Review, Finalize, Done (ui-design 2026-12-22). Loaded after app.css. */
+
+/* Run tab */
+.run-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 8px 0; }
+.run-facts dt { color: var(--muted); }
+.run-facts dd { margin: 0; min-width: 8ch; }
+
+/* Review: rerun and confirm panels */
+.rerun, .review-confirm { margin-bottom: var(--gap); padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.prompt-editor { margin-top: 8px; }
+.prompt-editor h3 { margin-top: 0; }
+.prompt-mode { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 8px 0; }
+.prompt-text { display: block; width: 100%; max-width: var(--measure); box-sizing: border-box; margin: 4px 0 8px; }
+/* The mode note keeps its height for both texts. */
+.prompt-editor > p.meta, .prompt-editor > p.notice { min-height: 3em; }
+.prompt-problem { min-width: 16ch; }
+
+/* Plan: prompt selector. Rename and Hide stay in place for the standard prompt. */
+.prompt-choice { margin: 12px 0; }
+.prompt-actions { min-height: 36px; }
+
+/* Finalize: solid warning fill with ink text, and the write steps. */
+.warn-solid { background: #f2c14e; color: var(--ink); border: 1px solid var(--ink); padding: 8px 12px; margin: 8px 0; }
+.warn-solid p { margin: 4px 0; }
+.apply-steps td.apply-state { min-width: 9ch; font-weight: 700; }
+.apply-steps tr.step-stopped td { background: #f2c14e; color: var(--ink); }
+.apply-steps tr.step-waiting td.apply-state { color: var(--muted); }
+
+/* Plan: the batch notice slot keeps its height, so a second tick moves nothing. */
+.batch-slot { min-height: 6em; margin: 8px 0; }
+.batch-slot .notice { margin: 0; }
+.plan-main, .review-main { min-width: 0; }
+.side-list li > label input { margin-right: 4px; }
+
+/* Review: PDF and Markdown stay side by side (U2b, 2026-12-22). The paper list is narrower here. */
+.stage-layout.review-layout { grid-template-columns: 180px minmax(0, 1fr); gap: var(--gap) 16px; }
+@media (max-width: 959.98px) {
+  .stage-layout.review-layout { grid-template-columns: minmax(0, 1fr); }
+}
+/* Old voted runs only: their three-pane queue stacks beside the list. */
+@media (max-width: 1280px) {
+  .stage-layout .review-grid { grid-template-columns: minmax(0, 1fr); }
+  .stage-layout .review-grid .queue { max-height: 220px; overflow-y: auto; }
+}
