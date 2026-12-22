@@ -181,6 +181,10 @@ The user reviewed screenshots of the first screen implementation and asked for t
 
 **Checks (2026-12-22).** `go vet ./...` and `go test ./...` pass, including the restored checks. `npm run typecheck` passes. `scripts/test` passes 27 of 27; the new check reloads the Run screen before approval and finds the same plan table, prompt and Approve button. The driver accepts leave-page dialogs.
 
+**Commit and sync (2026-12-22).** `cd5b61c` on `front-n-back`; `ui-design` fast-forwarded to it. A record commit for the two design documents follows it.
+
+**Confirmed (user, 2026-12-22).** Commit the record on both branches and sync: `dev`, `front-n-back`, `llm-centric-parser`, `output-spec` and `ui-design` move to the same commit and are pushed. `main` stays.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.
