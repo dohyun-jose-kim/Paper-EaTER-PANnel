@@ -58,21 +58,26 @@ Observed on the development Mac on 2026-12-13. These are the versions the code i
 | Go | 1.27.5 (`toolchain go1.27.5` in `go.mod`) | backend; `build-app.sh` builds with `GOPROXY=off` and `-mod=readonly` from the local module cache |
 | Node / npm | v26.8.1 / 11.19.0 | **build time only**: `web/` is built with Vite and embedded in the Go binary; users need no Node |
 | Swift | 6.4.2 (Command Line Tools, no Xcode) | `.app` launcher |
-| Google Chrome | 158 | supported browser; browser tests use it |
+| Google Chrome | 158 | supported browser; `scripts/test` uses it headless |
 | Poppler | 26.12.0 | `pdfinfo`, `pdftotext`, `pdftoppm` for import and evidence |
 | Python | 3.12, standard library only | `build/macos/check-launcher.py`; no virtual environment needed |
 
 Frontend packages are pinned at exact versions in `web/package-lock.json` (`npm ci`). PDF.js comes from `pdfjs-dist` 6.5.438 and is bundled.
 
-Development run with fake provider CLIs (no model calls):
+Two scripts run the current source with fake provider CLIs. Neither makes a model call or uses the real `Application Support` folder.
 
 ```sh
-(cd web && npm ci && npm run build)
-go build -o .tmp/fake/fakecli ./cmd/fakecli
-go run ./cmd/paper-eater-pannel -dev-fake-cli .tmp/fake
+scripts/dev              # build, run the app on .tmp/dev/data and open Chrome
+scripts/dev --app        # same data, through the dev app bundle (menu bar, native windows)
+scripts/dev --data .tmp/dev/fresh-1   # a new data folder under .tmp/ for a fresh start
+scripts/test             # one-off lifecycle check in headless Chrome; removes its data after a pass
+scripts/test --keep      # keep the data, log and screenshots of the check
 ```
 
-The backend opens Chrome at the launch URL. The product UI is at `/ui/`; `/` redirects there. Fake mode uses its own data root (`Paper-EaTER-PANnel-dev`).
+- `scripts/dev` keeps its data between runs. The data folder must be under `.tmp/`. `--no-browser` prints the launch URL instead of opening Chrome. `--app` uses `build/macos/build-app.sh --dev` and sets no new bundle ID.
+- `scripts/test` builds the app, starts it on a new folder `.tmp/test-run.*`, and runs `scripts/test-ui/lifecycle-flow-check.mjs`: profile, Home, Import (non-PDF stop, three PDFs in one batch), Plan (single-paper halt), Run (preview and run on one screen), Review, Finalize, Done (export), the Dashboard Done filter, and the shell layout at 800×600, 1024×768 and 200 % zoom. It needs Node 22+, Google Chrome and the fixture PDFs in `testdata/fixtures/`. After a failure it keeps the folder and prints its path.
+
+The product UI is at `/ui/`; `/` redirects there. Without `-data-root`, fake mode uses its own data root (`Paper-EaTER-PANnel-dev`).
 
 With profiles, the browser first asks whose profile to use. Legacy single-root workspaces need migration: run `-migration-inventory` first. `-migrate-owner NAME` and `-rollback-profile-migration` act on a stopped app; real migration needs the user's approval. All flags are listed in the [runtime specification](docs/system-design/local-runtime-spec.md#command-line-flags-as-built-2026-12-13).
 

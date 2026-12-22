@@ -111,6 +111,22 @@ The user reviewed screenshots of the first screen implementation and asked for t
 
 **Known limits.** The side list reloads briefly when the paper changes. At 800 px the PDF pane toolbar takes two rows. The browser tests `TestProfileImportStopsMultiplePDFs` and `TestImportDropStopsMultiplePDFs` expect the old stop for several PDFs and now fail; Phase T replaces them. Batch runs stay blocked in Plan.
 
+### Scripts “dev” and “test” (Phase T) — 2026-12-22 (`ui-design`)
+
+**Confirmed (user, 2026-12-21).** Two scripts: “dev” runs the current source; “test” replaces the separate headless Chrome UI tests in `internal/api/`. A test run is temporary and leaves no data.
+
+**Implemented**
+- `scripts/dev` builds the UI, the backend and the fake CLI and runs the app on `.tmp/dev/data` (or `--data` under `.tmp/`). It opens Chrome, or prints the URL with `--no-browser`. `--app` runs the dev app bundle through `build/macos/build-app.sh --dev` with the bundle ID in `Info.plist`.
+- `scripts/test` builds the current source into a new `.tmp/test-run.*` folder, starts the app and a headless Chrome there and runs `scripts/test-ui/lifecycle-flow-check.mjs` (26 checks). It removes the folder after a pass and keeps it after a failure.
+
+**LLM-Proposed.** The scripts reject data folders outside `.tmp/` before they create anything. The check uses the fixture PDFs in `testdata/fixtures/`. A failed run keeps its folder for inspection.
+
+**Checks.** `scripts/test` passed twice (26 of 26, about 53 s); the second run removed its folder. `scripts/dev --no-browser` started on `.tmp/dev/data-check`. `scripts/dev --app` was not run: it builds the bundle and starts the launcher, which registers with macOS.
+
+**Old browser tests (2026-12-22).** One run of the browser tests in `internal/api/` on this branch: nine failed (`TestBrowserPrimitives`, `TestBrowserQuit`, `TestDuplicateDashboardTab`, `TestUIMarkdownResult`, `TestUINameAndExport`, `TestProfileImportStopsMultiplePDFs`, `TestImportDropStopsMultiplePDFs`, `TestFirstProfileSetup`, `TestUIPlanFollowsInputs`). The package hit the 10-minute test limit before `TestProfileBatchAndRunInChrome`, `TestUIReviewFailures`, `TestUILoop` and `TestFakeQuotaAndRecovery` reported. `TestUIServing` (no browser) passes.
+
+**Confirmed (user, 2026-12-22).** The old browser tests are no longer used and are removed: `browser_test.go`, `dashboard_ui_test.go`, `document_ui_e2e_test.go`, `export_ui_e2e_test.go`, `import_selection_test.go`, `plan_ui_e2e_test.go`, `profile_e2e_test.go`, `quota_e2e_test.go`, `review_ui_e2e_test.go`, `ui_e2e_test.go` in `internal/api/`. `chromedp` left `go.mod`. `TestUIServing` stays. The remaining `internal/api` tests pass. Some checks of the removed tests are not covered by `scripts/test`: the quota hold and recovery, a duplicate Dashboard tab, failed review loads, unsaved edits and the plan preset race (#31). Whether to restore them is open.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.
