@@ -18,11 +18,59 @@ The 2026-12-15 plan supersedes the branch and task order in older handoffs. All 
 
 **Still open.** Decide whether the Dashboard should display connected tab counts. Investigate activating an existing Chrome tab. The optional notification milestones are dropped: the alert set is decided (2026-12-22, #41). Verify the temporary batch restriction before reporting it as active. Mascot usage terms remain open ([#20](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/20)). The project name spelling changes from “PANnel” to “PANel” at the next version update, after the three branches are merged ([#45](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/45), 2026-12-22).
 
+**Issue cleanup (2026-12-22).** The user approved closing 13 issues; 21 stay open. The links go to the closing comments. This record supersedes the older next steps for these issues in this file.
+
+- Completed: [#39](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/39#issuecomment-7952734175).
+- Obsolete, closed as not planned: [#3](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/3#issuecomment-7952738142), [#5](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/5#issuecomment-7952739580), [#17](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/17#issuecomment-7952736958), [#26](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/26#issuecomment-7952735613), [#34](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/34#issuecomment-7952741212). The treatment of omissions and uncertainty in a single run (#5) and the cause of the batch instability (#34) are not resolved.
+- Completed on the user's qualitative judgement: [#25](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/25#issuecomment-7952742665), [#35](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/35#issuecomment-7952744078), [#36](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/36#issuecomment-7952745353), [#37](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/37#issuecomment-7952746804), [#38](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/38#issuecomment-7952748149), [#41](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/41#issuecomment-7952749516), [#42](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/42#issuecomment-7952750869). Their acceptance criteria were not all checked one by one.
+- [#40](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/40) stays open: the single working Dashboard is still in use. Whether to close it waits on the user.
+
+**Under consideration (2026-12-22).** Runs with several papers. Read the [timing and code findings](#multi-paper-runs-timing-and-code-findings--2026-12-22) before work on this feature. Tracked in [#49](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/49), which continues the open part of #34.
+
 **Needs separate authorization (2026-12-21).** Real runs with `claude` and `agy`, other papers, and parallel, failed and long calls ([#23](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/23)). macOS checks of signing, restart and restore ([#23](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/23)). The user's profile acceptance ([#24](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/24)).
 
 **Waiting on the user (2026-12-21).** The source-aware reading mode, the combined mode and the default mode ([#1](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/1), [#8](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/8), [#18](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/18)). The supported concurrency maximum; 8 is LLM-Proposed ([#4](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/4)). Mascot usage terms ([#20](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/20)). Whether to close [#6](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/6), [#7](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/7) and [#8](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/8) as an exception to the completion rule.
 
 **Earlier records.** The profile implementation and launcher commits are in `dev`. Dates, branch names, session budgets, link counts and publication plans below describe their original checkpoints. They do not set the current work order. Retain the [profile evidence](#implementation-verification).
+
+## Multi-paper runs: timing and code findings — 2026-12-22
+
+Status: the user is considering multi-paper runs. No implementation, default change or test run is authorized. The findings come from reading the code; none was reproduced. The fixes and their order are LLM-Proposed.
+
+### Where the time goes
+
+Source: the `call_timings` table of the app, four whole-paper runs on 2026-12-22, concurrency 1, effort `medium`. All four ended `usable`. Output quality was not compared.
+
+| Input | Model | Wait before the call | LLM call | Output tokens | Tokens/s |
+|---|---|---|---|---|---|
+| 14 pages | `gpt-6.3-astra` | 0 s | 414 s | 20,085 | 48.6 |
+| 18 pages | `gpt-6.3-astra` | 339 s | 279 s | 13,592 | 48.6 |
+| 10 pages | `claude-sonnet-5-5` | 0 s | 122 s | 23,597 | 193 |
+| 10 pages, supplement | `claude-sonnet-5-5` | 108 s | 49 s | 8,764 | 178 |
+
+- **Observation.** The LLM call takes most of the processing time. Page rendering took about 7 s for the 14-page paper, CLI start about 0.2 s, and Apply 1–2 s.
+- **Observation.** The second paper of each pair waited for the first call, because the default concurrency is 1.
+- **Interpretation.** Call time follows output length. At concurrency 2 and unchanged speed, the pairs would take about 414 s instead of 693 s, and 122 s instead of 172 s. Provider limits can reduce this gain.
+- **Limit of concurrency.** It does not shorten one paper: the app makes [one whole-paper call per paper](design-status.md#standard-parser-pipeline--2026-12-20).
+- **Hypothesis, not tested.** The app starts Codex with `--ignore-user-config` (`internal/cli/run.go`), so `service_tier = "fast"` in the user's Codex configuration does not apply. The protocol runner does not use this flag. It processed the 14-page paper at about 69 tokens/s on 2026-12-20. Passing the tier explicitly may shorten a single run and may use more quota.
+
+### Code findings
+
+The scheduler already runs calls of different papers in parallel, up to the concurrency setting (1–8). A fake-CLI test covers this. The code reading found no lock-order problem. The findings concern the parts around it.
+
+| # | Priority | Finding | Location | Proposed direction |
+|---|---|---|---|---|
+| M1 | High; also at concurrency 1 | A real Codex usage limit is not detected. The check expects one JSON object with the code `quota_exhausted`, which the fake CLI prints. The failed run of 2026-12-18 returned several JSONL lines and a message without a code. The queue would continue, and the remaining papers could fail one after another. | `quotaExhausted`, `internal/scheduler/allowance.go` | Read the JSONL error events of the real CLI. Test with the recorded format. Check the `claude` and `agy` formats separately. |
+| M2 | High | The backend reports only the oldest running call. The Run tab of a second running paper shows no time and cannot cancel its call until the first call ends. | `Snapshot` and `CurrentFor`, `internal/scheduler/scheduler.go`; `web/src/screens/RunTab.tsx` | Report the running call per run. |
+| M3 | Medium | An internal error of one paper, such as a failed result save or database write, stops dispatch for all papers until a restart. An ordinary failed LLM call does not. | `s.failure`, `internal/scheduler/scheduler.go` | Limit paper-specific errors to their run. Keep the global stop for database errors. |
+| M4 | Medium | A CLI update while papers wait pauses each run separately. The user must decide once per paper. | `pauseForChange`, `internal/scheduler/change.go` | Offer one decision for all runs with the same CLI change. |
+| M5 | Medium | No limit per CLI is set, although the scheduler supports it (`PerCLI`). At concurrency 8, all calls can use one account. | `cmd/paper-eater-pannel/main.go` | Set a limit per CLI after a measurement. |
+
+### Decisions and next steps
+
+- **Open product decision: batch approval.** Import accepts several PDFs, but the user builds and approves each plan separately. Decide whether one approval can cover several papers.
+- **Open: default concurrency.** Changing it from 1 to 2 needs a user decision. First measure tokens/s and rate-limit errors with two papers in parallel. That run needs separate authorization ([#23](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/23)), and the user chooses the papers. The maximum of 8 stays open in [#4](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/4).
+- **Proposed order:** M1, M2, batch approval, then M3–M5. Branch: `front-n-back`; the layout part of M2 belongs to `ui-design`.
 
 ## Layout backlog for `ui-design`
 
