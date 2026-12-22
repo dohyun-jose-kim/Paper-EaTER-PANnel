@@ -113,55 +113,44 @@ func TestDuplicatePageCannotChangeState(t *testing.T) {
 	}
 }
 
-func TestAlertsPerRunWithoutDuplicates(t *testing.T) {
-	reviewed := map[string]bool{}
-	run := func(r scheduler.RunSummary, open int) string { return classifyRun(r, open, reviewed) }
+func TestClassifyRun(t *testing.T) {
 	base := scheduler.RunSummary{Run: "r1", Paper: "p", ThisSession: true}
 
 	r := base
 	r.Active = true // one call is done, another still runs
 	r.Usable = 1
-	if run(r, 0) != "" {
+	if classifyRun(r, 0) != "" {
 		t.Fatal("a single finished call announced the pipeline")
 	}
 	r.Active, r.ReviewWaiting = false, 1
-	if run(r, 0) != "" {
+	if classifyRun(r, 0) != "" {
 		t.Fatal("an unsettled result announced")
 	}
-	// Complete and action required: one alert, the review one. Repeated checks give the same alert.
-	for range 3 {
-		if run(r, 2) != AlertReview {
-			t.Fatal("want review")
-		}
+	if classifyRun(r, 2) != AlertReview {
+		t.Fatal("want review")
 	}
-	// The review is resolved: the reason ends and no completion alert follows.
 	r.ReviewWaiting = 0
-	if run(r, 0) != "" {
-		t.Fatal("a resolved review turned into a completion alert")
-	}
-
-	done := scheduler.RunSummary{Run: "r2", Paper: "p", ThisSession: true, Usable: 1}
-	if run(done, 0) != AlertComplete {
-		t.Fatal("want complete")
+	if classifyRun(r, 0) != "" {
+		t.Fatal("a usable finished run without open review announced")
 	}
 	failed := scheduler.RunSummary{Run: "r3", Paper: "p", ThisSession: true, Failed: 1}
-	if run(failed, 0) != AlertFailed {
+	if classifyRun(failed, 0) != AlertFailed {
 		t.Fatal("want failed")
 	}
 	failed.Cancelled = 1
-	if run(failed, 0) != "" {
+	if classifyRun(failed, 0) != "" {
 		t.Fatal("a user cancel announced a failure")
 	}
-	old := scheduler.RunSummary{Run: "r4", Paper: "p", Usable: 1}
-	if run(old, 0) != "" {
-		t.Fatal("an old run announced completion")
+	failed.Cancelled, failed.ThisSession = 0, false
+	if classifyRun(failed, 0) != "" {
+		t.Fatal("an old run announced a failure")
 	}
-	old.ReviewWaiting = 1
-	if run(old, 1) != AlertReview {
+	old := scheduler.RunSummary{Run: "r4", Paper: "p", Usable: 1, ReviewWaiting: 1}
+	if classifyRun(old, 1) != AlertReview {
 		t.Fatal("an old run that waits for review still needs the user")
 	}
 	held := scheduler.RunSummary{Run: "r5", Paper: "p", ThisSession: true, Waiting: true}
-	if run(held, 0) != "" {
+	if classifyRun(held, 0) != "" {
 		t.Fatal("a run held by a limit announced")
 	}
 }

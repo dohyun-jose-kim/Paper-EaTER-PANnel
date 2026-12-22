@@ -25,6 +25,28 @@ type Candidate struct {
 	Source string `json:"source"`
 	Metadata
 }
+
+// ImportBatches maps a library entry to the import batch that registered it.
+// An entry without a record is its own batch: it was registered before the
+// record existed, or it came from a Catalog link. A row stays when its entry
+// goes to the trash, so Put back restores the membership.
+func (s *Store) ImportBatches(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.Reader().QueryContext(ctx, "SELECT entry,batch FROM import_batches")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var entry, batch string
+		if err := rows.Scan(&entry, &batch); err != nil {
+			return nil, err
+		}
+		out[entry] = batch
+	}
+	return out, rows.Err()
+}
+
 type Query interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
 }
@@ -278,6 +300,16 @@ func (s *Store) Register(ctx context.Context, profile string, in Registration, f
 				return err
 			}
 			out.Entries = append(out.Entries, id)
+			// The latest import that holds an entry owns it. A Catalog link
+			// is not an import.
+			if in.Batch != "catalog" {
+				if _, err = tx.ExecContext(ctx, "INSERT OR REPLACE INTO import_batches(entry,batch) VALUES(?,?)", id, in.Batch); err != nil {
+					return err
+				}
+			} else if _, err = tx.ExecContext(ctx, "DELETE FROM import_batches WHERE entry=?", id); err != nil {
+				// A re-linked entry leaves its earlier import batch.
+				return err
+			}
 		}
 		encoded, err := json.Marshal(out)
 		if err != nil {

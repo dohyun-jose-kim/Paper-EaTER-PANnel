@@ -310,7 +310,7 @@ Poppler's developer manual documents best-effort layout and block/line/word boxe
 The [UX decisions](../design-status.md#frontend-and-launcher-decisions) define the target. The current launcher opens Chrome and provides a panel. The native Dashboard window and Chrome duplicate restrictions still need implementation and acceptance.
 
 - Keep navigation among all three views separate from activation of a specific Chrome tab. If an existing tab cannot be focused, explain that the Dashboard is already open. A new connection must not silently replace unsaved work.
-- Default notifications cover required actions, pipeline completion and failure. Settings may add major stage updates. Preserve independent review and CLI-change links. Recheck the target before handling an action (LLM-Proposed).
+- macOS shows four alerts: import finished, run error, review needed and CLI change (Confirmed (user), 2026-12-22, [#41](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/41)). A successful Run end is part of review needed, which counts `k/n` per import batch: `n` is the papers (role main) of the batch, `k` those whose latest run waits for review (LLM-Confirmed). There is no completion alert and no stage-progress setting. Preserve independent review and CLI-change links. Recheck the target before handling an action (LLM-Proposed).
 - Preserve the current tab-close grace period and reconnect handling. Suppress the tab-close notice after an explicit background choice. Check the case where the native window remains open. Keep the notification preference separate from the OS permission.
 - Keep temporary icon resources replaceable. Test the app and Dock icons, menu bar icon, progress badge and Chrome favicon.
 

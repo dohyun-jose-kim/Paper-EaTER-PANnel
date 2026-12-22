@@ -259,6 +259,9 @@ func (s *Server) commitBatch(_ http.ResponseWriter, r *http.Request) (any, error
 		log.Printf("deferred batch cleanup: %v", err)
 	}
 	s.notify("paper", "", "")
+	if len(out.Entries) > 0 {
+		s.announceImport(context.Background(), in.Batch)
+	}
 	return out, nil
 }
 func (s *Server) linkCatalog(_ http.ResponseWriter, r *http.Request) (any, error) {

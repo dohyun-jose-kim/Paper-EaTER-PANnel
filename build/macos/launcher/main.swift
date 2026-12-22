@@ -45,8 +45,8 @@ struct Snap: Decodable {
 }
 
 // One reason to notify the user. The backend derives the set from run state
-// (issue 41). Kinds: review, change, complete, failed. The ID is stable for
-// one run and kind. It is also the notification identifier.
+// (issue 41). Kinds: import, failed, review, change. The ID is stable for one
+// batch or run and kind. It is also the notification identifier.
 struct Alert: Decodable {
     var id: String
     var kind: String
@@ -54,6 +54,7 @@ struct Alert: Decodable {
     var paper: String?
     var title: String?
     var count: Int?
+    var total: Int?
 }
 
 enum Choice: String { case stop, background, cancel, force }
@@ -467,18 +468,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
     }
     // MARK: alert notifications
 
-    // Alert IDs already posted or seen. The set survives reconnects, so a
-    // repeated set posts nothing. An ID leaves the set when its reason ends.
-    var posted = Set<String>()
+    // Alert IDs already posted or seen, with their counts. They survive
+    // reconnects, so a repeated set posts nothing. An ID leaves when its reason ends.
+    var posted: [String: (count: Int, total: Int)] = [:]
 
     func alertsChanged(_ list: [Alert], seed: Bool) {
         let ids = Set(list.map(\.id))
         let center = UNUserNotificationCenter.current()
-        let gone = posted.subtracting(ids)
+        let gone = Set(posted.keys).subtracting(ids)
         if !gone.isEmpty {
             center.removeDeliveredNotifications(withIdentifiers: Array(gone))
             center.removePendingNotificationRequests(withIdentifiers: Array(gone))
-            posted.subtract(gone)
+            for id in gone { posted[id] = nil }
         }
         if seed {
             // Old alerts are not announced again. Remove notices of an earlier launch whose reason ended.
@@ -489,9 +490,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
                 center.removeDeliveredNotifications(withIdentifiers: old)
             }
         }
-        for a in list where !posted.contains(a.id) {
-            posted.insert(a.id)
-            if !seed { postAlert(a) }
+        for a in list {
+            let old = posted[a.id]
+            let new = (count: a.count ?? 0, total: a.total ?? 0)
+            posted[a.id] = new
+            if seed { continue }
+            if let old {
+                // A review notice shows k/n. A higher k announces again; other changes are quiet.
+                if a.kind == "review" && old != new { postAlert(a, quiet: new.count <= old.count) }
+            } else {
+                postAlert(a)
+            }
         }
     }
 
@@ -502,19 +511,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             subject = name.isEmpty ? "A paper" : "\u{201C}\(name)\u{201D}"
         }
         switch a.kind {
+        case "import":
+            let n = a.total ?? 1
+            // n counts the registered PDFs of the batch, supplements included.
+            let papers = "\(n) \(n == 1 ? "PDF" : "PDFs") imported"
+            return ("Import finished", a.own ? "\(papers)." : "\(papers) in another profile.")
         case "review":
-            let n = a.count ?? 0
-            return ("Review needed", n > 0
-                ? "\(subject) has \(n) review \(n == 1 ? "item" : "items") waiting." : "\(subject) waits for your review.")
+            let k = a.count ?? 1, n = a.total ?? 1
+            if n == 1 { return ("Review needed", "\(subject) waits for your review (\(k)/\(n)).") }
+            let batch = a.own ? "an import" : "an import in another profile"
+            return ("Review needed", "\(k)/\(n) papers of \(batch) wait for review.")
         case "change": return ("CLI change needs a decision", "\(subject) is paused until you decide.")
-        case "failed": return ("Pipeline failed", "\(subject) failed.")
-        default: return ("Pipeline complete", "\(subject) is complete.")
+        default: return ("Run error", "\(subject) failed.")  // failed
         }
     }
 
-    func postAlert(_ a: Alert) {
+    // A quiet post only replaces the text of a notice that is still shown.
+    func postAlert(_ a: Alert, quiet: Bool = false) {
         Task {
             let center = UNUserNotificationCenter.current()
+            if quiet {
+                let shown = await center.deliveredNotifications().map(\.request.identifier)
+                guard shown.contains(a.id) else { return }
+            }
             let st = await center.notificationSettings()
             guard st.authorizationStatus == .authorized || st.authorizationStatus == .provisional else {
                 log("notify-fallback", ["status": st.authorizationStatus.rawValue, "kind": a.kind])
@@ -524,8 +543,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             let c = UNMutableNotificationContent()
             (c.title, c.body) = alertText(a)
             c.userInfo = ["alert": a.id]
+            if quiet { c.interruptionLevel = .passive }
+            // The alert may have ended or changed while this task waited.
+            guard let cur = posted[a.id], cur == (count: a.count ?? 0, total: a.total ?? 0) else { return }
             do {
-                // The same identifier replaces an earlier notice of this run and kind.
+                // The same identifier replaces an earlier notice of this batch or run and kind.
                 try await center.add(UNNotificationRequest(identifier: a.id, content: c, trigger: nil))
                 log("notify-post", ["kind": a.kind])
             } catch {
@@ -557,7 +579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
 
     nonisolated func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification)
         async -> UNNotificationPresentationOptions
-    { [.banner, .list] }
+    { n.request.content.interruptionLevel == .passive ? [.list] : [.banner, .list] }
     nonisolated func userNotificationCenter(
         _ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse
     ) async {
