@@ -136,13 +136,34 @@ func (s *Server) dashboardRoutes(mux *http.ServeMux) {
 			http.Error(w, "bad view", http.StatusBadRequest)
 			return
 		}
+		// Without a Dashboard tab the caller opens one instead.
+		if s.cfg.Lifecycle == nil || s.cfg.Lifecycle.Snapshot().Tabs == 0 {
+			writeJSON(w, http.StatusConflict, Conflict{Error: "No Dashboard tab is open."})
+			return
+		}
 		data, _ := json.Marshal(map[string]string{"view": in.View})
 		s.Publish("navigate", data)
 		writeJSON(w, http.StatusOK, struct{}{})
 	})))
+	// The working Dashboard asks the launcher to show its native window or
+	// its menu bar panel (issue 38). Showing a view changes no state.
+	mux.Handle("POST /api/launcher/show", s.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ View string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in) != nil || in.View != "window" && in.View != "panel" {
+			http.Error(w, "bad view", http.StatusBadRequest)
+			return
+		}
+		if s.cfg.Lifecycle == nil || s.cfg.Lifecycle.Snapshot().Spines == 0 {
+			writeJSON(w, http.StatusConflict, Conflict{Error: "The app is not connected."})
+			return
+		}
+		data, _ := json.Marshal(map[string]string{"view": in.View})
+		s.Publish("show", data)
+		writeJSON(w, http.StatusOK, struct{}{})
+	})))
 }
 
-var viewPattern = regexp.MustCompile(`^(reviews|pauses|paper/[0-9a-f]{64}/(plan|review|confirm|result))$`)
+var viewPattern = regexp.MustCompile(`^(reviews|pauses|paper/[0-9a-f]{64}/(plan|run|review|finalize|done|confirm|result))$`)
 
 // ValidView accepts the views that a launcher link can request.
 func ValidView(v string) bool { return viewPattern.MatchString(v) }

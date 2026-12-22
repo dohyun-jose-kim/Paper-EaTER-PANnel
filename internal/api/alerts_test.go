@@ -3,6 +3,7 @@ package api
 import (
 	"database/sql"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
@@ -100,7 +101,14 @@ func TestBatchAlerts(t *testing.T) {
 		t.Fatalf("review target: %+v", a)
 	}
 	run("r2", three[1], "usable", 1, 1)
-	check("batch:b3:review", 2, 3)
+	if a := check("batch:b3:review", 2, 3); !slices.Equal(slices.Sorted(slices.Values(a.Waiting)), slices.Sorted(slices.Values(three[:2]))) {
+		t.Fatalf("waiting papers: %+v", a)
+	}
+	s.profile.active = "other"
+	if a := check("batch:b3:review", 2, 3); a.Own || a.Waiting != nil || a.Paper != "" {
+		t.Fatalf("another profile: %+v", a)
+	}
+	s.profile.active = profile.ID
 	if len(alerts()) != 1 { // no "complete" beside the review alert
 		t.Fatalf("one alert per batch: %+v", alerts())
 	}

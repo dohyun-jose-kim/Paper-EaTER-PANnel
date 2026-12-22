@@ -52,6 +52,9 @@ type Alert struct {
 	// review alert goes when k is 0.
 	Count int `json:"count,omitempty"`
 	Total int `json:"total,omitempty"`
+	// Waiting lists the papers that Count counts. Only an own review alert has
+	// it. The launcher's native window lists these papers.
+	Waiting []string `json:"waiting,omitempty"`
 }
 
 type alertState struct {
@@ -134,6 +137,9 @@ func (s *Server) currentAlerts(ctx context.Context) ([]Alert, error) {
 		if a.Own && name {
 			a.Paper, a.Title = e.ID, s.paperTitle(ctx, e)
 		}
+		if !a.Own {
+			a.Waiting = nil
+		}
 		out = append(out, a)
 	}
 	addRun := func(run, kind, paper string, count int) {
@@ -159,6 +165,7 @@ func (s *Server) currentAlerts(ctx context.Context) ([]Alert, error) {
 		k, n, files int
 		first       workspace.Entry // names the profile
 		waiting     workspace.Entry // the first paper that waits for review
+		papers      []string        // the k papers
 		runs        []string
 	}
 	groups := map[string]*batch{}
@@ -187,11 +194,12 @@ func (s *Server) currentAlerts(ctx context.Context) ([]Alert, error) {
 				g.waiting = e
 			}
 			g.k++
+			g.papers = append(g.papers, e.ID)
 		}
 	}
 	for key, g := range groups {
 		if g.k > 0 {
-			add(Alert{ID: "batch:" + key + ":" + AlertReview, Kind: AlertReview, Count: g.k, Total: g.n}, g.waiting, true)
+			add(Alert{ID: "batch:" + key + ":" + AlertReview, Kind: AlertReview, Count: g.k, Total: g.n, Waiting: g.papers}, g.waiting, true)
 		}
 	}
 	s.alerts.mu.Lock()

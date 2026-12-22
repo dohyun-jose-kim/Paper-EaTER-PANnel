@@ -123,6 +123,14 @@ export function TopBar({ route, s, ui, children }: { route: Route; s: Selection;
     }
   };
 
+  const showLauncher = async (view: "window" | "panel") => {
+    try {
+      await ep.showLauncher(view);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not reach the backend.");
+    }
+  };
+
   const active = state?.phase === "processing" && state.current;
   const pipelines = state ? `${state.pipelines} active ${state.pipelines === 1 ? "pipeline" : "pipelines"}` : "";
   const phaseSummary = state ? (phaseLabel[state.phase] ?? state.phase) : "";
@@ -171,6 +179,16 @@ export function TopBar({ route, s, ui, children }: { route: Route; s: Selection;
         )}
         <span className="spacer" />
         {s.enabled && !home && <div className="profile-control">{ui.control}</div>}
+        {!!state?.spines && state.phase !== "stopped" && (
+          <>
+            <button type="button" onClick={() => void showLauncher("window")}>
+              Open native window
+            </button>
+            <button type="button" onClick={() => void showLauncher("panel")}>
+              Show panel
+            </button>
+          </>
+        )}
         <button type="button" data-testid="quit" onClick={onQuit} disabled={!state || state.phase === "stopped"}>
           Quit…
         </button>

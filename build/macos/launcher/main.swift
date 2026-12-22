@@ -37,10 +37,12 @@ struct Snap: Decodable {
     var elapsedS: Double
     var reviewsWaiting: Int
     var callsPaused: Int
+    var callsWaiting: Int
     var forceAvailable: Bool
     var longCall: Bool
     var tabs: Int
     var spines: Int
+    var pipelines: Int
     var background: Bool
 }
 
@@ -55,6 +57,7 @@ struct Alert: Decodable {
     var title: String?
     var count: Int?
     var total: Int?
+    var waiting: [String]?  // own review alerts: the k papers
 }
 
 enum Choice: String { case stop, background, cancel, force }
@@ -62,6 +65,11 @@ enum Choice: String { case stop, background, cancel, force }
 @MainActor final class Model: ObservableObject {
     @Published var s: Snap?
     @Published var connected = false
+    @Published var alerts: [Alert] = []
+    @Published var papers: [Paper]?  // nil until a profile's list was read
+    @Published var profileName = ""
+    @Published var needsProfile = false  // profiles are on and none is active
+    @Published var selection: SidebarItem = .stage("review")
     var active: Bool {
         guard let s else { return false }
         return ["processing", "waiting", "stopping"].contains(s.phase)
@@ -78,6 +86,10 @@ enum Choice: String { case stop, background, cancel, force }
     var onState: ((Snap) -> Void)?
     var onAlerts: (([Alert], Bool) -> Void)?  // the full set; true for the first set since launch
     var alertsSeen = false
+    var onShow: ((String) -> Void)?
+    var onPapers: (() -> Void)?
+    var refreshing = false, refreshAgain = false
+    var profileID = ""
     var onExit: (() -> Void)?
     init(model: Model) { self.model = model }
 
@@ -151,13 +163,53 @@ enum Choice: String { case stop, background, cancel, force }
         return try? JSONSerialization.jsonObject(with: d) as? [String: Any]
     }
 
-    func getAlerts() async -> [Alert]? {
-        var r = URLRequest(url: URL(string: origin + "/api/alerts")!, timeoutInterval: 10)
+    func getAlerts() async -> [Alert]? { await get([Alert].self, "/api/alerts") }
+
+    func get<T: Decodable>(_ type: T.Type, _ path: String, scope: String? = nil) async -> T? {
+        var r = URLRequest(url: URL(string: origin + path)!, timeoutInterval: 10)
         r.setValue(token, forHTTPHeaderField: "X-App-Token")
+        r.setValue(scope, forHTTPHeaderField: "X-Profile-Scope")
         guard let (d, response) = try? await URLSession.shared.data(for: r),
             (response as? HTTPURLResponse)?.statusCode == 200
         else { return nil }
-        return try? JSONDecoder().decode([Alert].self, from: d)
+        return try? JSONDecoder().decode(T.self, from: d)
+    }
+
+    // Read the paper list for the panel and the native window. Requests are
+    // coalesced: at most one read per second.
+    func refreshPapers() {
+        if refreshing {
+            refreshAgain = true
+            return
+        }
+        refreshing = true
+        Task {
+            repeat {
+                refreshAgain = false
+                await loadPapers()
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            } while refreshAgain
+            refreshing = false
+        }
+    }
+
+    // A failed read keeps the last list. A profile switch sends another event.
+    func loadPapers() async {
+        guard let p = await get(ProfileChoices.self, "/api/profiles") else { return }
+        model.needsProfile = p.enabled && p.active.isEmpty
+        if model.needsProfile {
+            model.papers = nil
+            model.profileName = ""
+            profileID = ""
+        } else {
+            if p.active != profileID {
+                model.papers = nil  // never show the previous profile's papers
+                profileID = p.active
+            }
+            model.profileName = p.profiles?.first { $0.id == p.active }?.name ?? ""
+            if let list = await get([Paper].self, "/api/papers", scope: p.scope) { model.papers = list }
+        }
+        onPapers?()
     }
 
     // The event stream starts at the newest event, so read the current set after each connect.
@@ -182,6 +234,7 @@ enum Choice: String { case stop, background, cancel, force }
                 }
                 model.connected = true
                 Task { await seedAlerts() }
+                refreshPapers()
                 var type = ""
                 var id = ""
                 for try await line in bytes.lines {
@@ -192,8 +245,26 @@ enum Choice: String { case stop, background, cancel, force }
                     } else if line.hasPrefix("data: "), let d = line.dropFirst(6).data(using: .utf8) {
                         lastID = id
                         if type == "lifecycle", let s = try? JSONDecoder().decode(Snap.self, from: d) {
+                            let old = model.s
                             model.s = s
                             onState?(s)
+                            // A new snapshot every second during a call is not a paper change.
+                            if old?.phase != s.phase || old?.done != s.done || old?.pipelines != s.pipelines
+                                || old?.reviewsWaiting != s.reviewsWaiting || old?.callsPaused != s.callsPaused
+                                || old?.callsWaiting != s.callsWaiting
+                            {
+                                refreshPapers()
+                            }
+                        }
+                        if ["profile", "paper", "paper-summary", "review", "run", "trash", "resync", "alerts"]
+                            .contains(type)
+                        {
+                            refreshPapers()
+                        }
+                        if type == "show", let o = try? JSONDecoder().decode([String: String].self, from: d),
+                            let view = o["view"]
+                        {
+                            onShow?(view)
                         }
                         if type == "alerts", let list = try? JSONDecoder().decode([Alert].self, from: d) {
                             onAlerts?(list, false)
@@ -220,7 +291,7 @@ enum Choice: String { case stop, background, cancel, force }
 struct SpineView: View {
     @ObservedObject var model: Model
     let navigate: (String) -> Void
-    let open: () -> Void, cancelCall: () -> Void, quit: () -> Void, force: () -> Void
+    let open: () -> Void, openWindow: () -> Void, cancelCall: () -> Void, quit: () -> Void, force: () -> Void
     func mmss(_ s: Double) -> String { String(format: "%d:%02d", Int(s) / 60, Int(s) % 60) }
     var title: String {
         switch model.s?.phase {
@@ -243,13 +314,15 @@ struct SpineView: View {
                 if let s = model.s { Text(mmss(s.elapsedS)).monospacedDigit().foregroundStyle(.secondary) }
             }
             if let s = model.s {
-                ProgressView(value: Double(s.done), total: Double(max(s.planned, 1)))
-                Text(
-                    s.phase == "processing"
-                        ? "Call \(s.done + 1) of \(s.planned) · \(s.current) · \(Int(s.callElapsedS))s"
-                        : "\(s.done) of \(s.planned) calls done"
-                )
-                .font(.callout)
+                if let progress = model.paperProgress {
+                    Text(progress).font(.callout)
+                    if !model.stageSummary.isEmpty {
+                        Text(model.stageSummary).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if s.phase == "processing" && !s.current.isEmpty {
+                    Text("Current call: \(s.current) · \(Int(s.callElapsedS))s").font(.callout)
+                }
                 if s.longCall {
                     Label(
                         "Long-running call. You decide whether to cancel.",
@@ -273,6 +346,9 @@ struct SpineView: View {
             Divider()
             HStack {
                 Button("Open dashboard", action: open)
+                Button("Open window", action: openWindow)
+            }
+            HStack {
                 Button("Cancel call…", action: cancelCall).disabled(model.s?.phase != "processing")
                 Spacer()
                 Button("Quit…", action: quit)
@@ -326,6 +402,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
                 model: model,
                 navigate: { [weak self] view in self?.openDashboard(view: view) },
                 open: { [weak self] in self?.openDashboard() },
+                openWindow: { [weak self] in self?.showWindow() },
                 cancelCall: { [weak self] in self?.cancelCall() },
                 quit: { [weak self] in
                     self?.quitFromSpine = true
@@ -350,7 +427,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
 
         backend.onTabClosed = { [weak self] s in self?.tabClosed(s) }
         backend.onExit = { [weak self] in self?.backendExited() }
-        backend.onAlerts = { [weak self] list, seed in self?.alertsChanged(list, seed: seed) }
+        backend.onAlerts = { [weak self] list, seed in
+            guard let self else { return }
+            self.model.alerts = list
+            // A selected alert that ended does not come back on its own.
+            if case .alert(let id) = self.model.selection, !self.model.attention.contains(where: { $0.id == id }) {
+                self.model.selection = .stage("review")
+            }
+            self.alertsChanged(list, seed: seed)
+        }
+        backend.onShow = { [weak self] view in
+            log("show", ["view": view])
+            if view == "window" { self?.showWindow() } else if view == "panel" { self?.showPopover() }
+        }
+        backend.onPapers = { [weak self] in
+            self?.refreshIcon()
+            self?.updateWindowTitle()
+        }
         backend.onState = { [weak self] s in
             self?.refreshIcon()
             if s.forceAvailable { self?.offerForce() }
@@ -366,24 +459,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
 
     func refreshIcon() {
         guard let s = model.s else { return }
+        // Papers done of all papers. No screen shows call counts.
+        let count = model.papers.map { "\($0.filter { $0.stageKey == "done" }.count)/\($0.count)" }
         let t =
             s.phase == "processing"
-            ? " \(s.done)/\(s.planned)" : (s.phase == "waiting" ? " Waiting" : "")
+            ? " \(count ?? "Processing")" : (s.phase == "waiting" ? " Waiting" : "")
         item.button?.title = t + (s.longCall ? " ⏱" : "")
-        NSApp.dockTile.badgeLabel = s.phase == "processing" ? "\(s.done)/\(s.planned)" : nil
+        NSApp.dockTile.badgeLabel = s.phase == "processing" ? count : nil
     }
 
     @objc func togglePopover() {
         if popover.isShown { popover.performClose(nil) } else { showPopover() }
     }
     func showPopover() {
+        // Activate first: activating after show can raise the window and close the transient panel.
+        NSApp.activate(ignoringOtherApps: true)
         if popover.isShown {
             popover.contentViewController?.view.window?.makeKeyAndOrderFront(nil)
         } else if let b = item.button {
             popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
-            NSApp.activate(ignoringOtherApps: true)
         }
+        // A request from Chrome arrives while another app is in front.
+        popover.contentViewController?.view.window?.orderFrontRegardless()
+        popover.contentViewController?.view.window?.makeKey()
     }
+
+    // MARK: native window
+
+    // One instance. Closing hides it; opening it again restores it.
+    var dashboardWindow: NSWindow?
+
+    func makeWindow() -> NSWindow {
+        let host = NSHostingController(
+            rootView: DashboardView(
+                model: model,
+                showPanel: { [weak self] in self?.showPopover() },
+                openChrome: { [weak self] view in self?.openDashboard(view: view) }))
+        host.sizingOptions = []
+        let w = NSWindow(contentViewController: host)
+        w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        w.isReleasedWhenClosed = false
+        w.setContentSize(NSSize(width: 720, height: 440))
+        w.contentMinSize = NSSize(width: 560, height: 320)
+        w.center()
+        w.setFrameAutosaveName("Dashboard")
+        return w
+    }
+
+    func updateWindowTitle() {
+        dashboardWindow?.title =
+            model.profileName.isEmpty ? "Paper-EaTER-PANnel" : "Paper-EaTER-PANnel — \(model.profileName)"
+    }
+
+    func showWindow() {
+        let window = dashboardWindow ?? makeWindow()
+        dashboardWindow = window
+        updateWindowTitle()
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
+        backend.refreshPapers()
+    }
+
     func popoverShouldDetach(_ p: NSPopover) -> Bool {
         log("popover-detach")
         return true
@@ -453,8 +591,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             }
             let c = UNMutableNotificationContent()
             c.title = "Processing continues in the background"
-            c.body =
-                "\(s.done) of \(s.planned) calls done · \(s.reviewsWaiting) review items waiting. The menu bar icon shows progress."
+            let progress = model.paperProgress.map { "\($0) · " } ?? ""
+            c.body = "\(progress)\(s.reviewsWaiting) review items waiting. The menu bar icon shows progress."
             c.categoryIdentifier = "TAB"
             do {
                 try await center.add(
@@ -661,8 +799,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, UNU
             let alert = NSAlert()
             alert.messageText = "Processing is still running"
             if let s = model.s {
-                alert.informativeText =
-                    "\(s.done) of \(s.planned) calls done, \(s.reviewsWaiting) review items waiting."
+                let progress = model.paperProgress.map { "\($0), " } ?? ""
+                alert.informativeText = "\(progress)\(s.reviewsWaiting) review items waiting."
             }
             for title in ["Stop and quit", "Keep running in background", "Don't quit"] {
                 alert.addButton(withTitle: title).keyEquivalent = ""

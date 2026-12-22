@@ -17,6 +17,7 @@ export type Lifecycle = {
   callsWaiting: number;
   callsPaused: number; // calls paused by a detected CLI change
   pipelines: number; // runs not finished, for the selected profile
+  spines: number; // connected launchers
   longCall: boolean;
   needsQuitChoice?: boolean;
   background: boolean;
