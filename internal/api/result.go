@@ -68,6 +68,17 @@ type ResultPending struct {
 	PreviewID string `json:"previewId"`
 	Remaining int    `json:"remaining"`
 	Blocked   string `json:"blocked,omitempty"`
+	// LLM-Proposed: write steps and the last Apply error sentence for Finalize.
+	Steps []ApplyStep `json:"steps"`
+	Error string      `json:"error,omitempty"`
+}
+
+// ApplyStep is the state of one write step of Apply.
+type ApplyStep struct {
+	Step  string `json:"step"`            // "images" | "document" | "published" | "pointer" | "name" | "record"
+	State string `json:"state"`           // "done" | "stopped" | "waiting"
+	File  string `json:"file,omitempty"`  // workspace-relative path of the step's target, for display
+	Count int    `json:"count,omitempty"` // images: number still missing
 }
 type ResultState struct {
 	Paper     string           `json:"paper"`
@@ -80,12 +91,6 @@ type ContinueRequest struct {
 	Paper     string `json:"paper"`
 	PreviewID string `json:"previewId"`
 	Remaining *int   `json:"remaining"`
-}
-type UseRevisionRequest struct {
-	RequestID string  `json:"requestId"`
-	Paper     string  `json:"paper"`
-	Revision  string  `json:"revision"`
-	Expected  *string `json:"expected"` // the current revision the user saw; empty for none
 }
 
 // served marks a handler that wrote its own response.
@@ -107,7 +112,6 @@ func (s *Server) resultRoutes(m *http.ServeMux) {
 		"GET /api/result":           s.resultState,
 		"GET /api/result/image":     s.resultImage,
 		"POST /api/result/continue": s.continueApply,
-		"POST /api/result/revision": s.useRevision,
 	})
 }
 
@@ -136,6 +140,9 @@ type applyPlan struct {
 	named     bool   // approved name is already stored, or approval has no name
 	remaining int
 	blocked   string
+	steps     []ApplyStep
+	root      string // the root that holds the entry folder; step files are relative to it
+	errText   string // the stored error sentence of the last stopped Apply
 }
 
 func (pl *applyPlan) block(reason string) *applyPlan {
@@ -161,7 +168,8 @@ func (s *Server) inspect(ctx context.Context, p string, h history) (*applyPlan, 
 	if err != nil {
 		return nil, err
 	}
-	pl := &applyPlan{approval: d, entry: filepath.Join(base, e.Directory()), source: e.Source, pdf: filepath.Join(s.cfg.Root, e.Source, "source.pdf")}
+	pl := &applyPlan{approval: d, root: base, entry: filepath.Join(base, e.Directory()), source: e.Source, pdf: filepath.Join(s.cfg.Root, e.Source, "source.pdf")}
+	_, pl.errText = s.readApplyError(p, d.PreviewID)
 	b, err := s.previewFile(p, d.PreviewID)
 	if err != nil {
 		return nil, err
@@ -268,12 +276,152 @@ func (s *Server) inspect(ctx context.Context, p string, h history) (*applyPlan, 
 		result.Check(pl.images, pl.pages)
 		pl.remaining += result.Missing(filepath.Join(resultfs.Staging(pl.entry, d.PreviewID), resultfs.Figures), pl.images)
 	}
+	pl.steps = s.applySteps(pl)
 	return pl, nil
+}
+
+// applyStepNames lists the write steps in the order of apply.
+var applyStepNames = []string{"images", "document", "published", "pointer", "name", "record"}
+
+// applySteps derives the state of each write step from what inspect found.
+// The first step that is not done is stopped when an Apply error is stored.
+// LLM-Proposed.
+func (s *Server) applySteps(pl *applyPlan) []ApplyStep {
+	staging := resultfs.Staging(pl.entry, pl.approval.PreviewID)
+	figures := filepath.Join(staging, resultfs.Figures)
+	rel := func(parts ...string) string {
+		path := filepath.Join(parts...)
+		if r, err := filepath.Rel(pl.root, path); err == nil {
+			return r
+		}
+		return path
+	}
+	published := pl.published != ""
+	missing := 0
+	if !published {
+		missing = result.Missing(figures, pl.images)
+	}
+	stagedText := false
+	if !published {
+		b, err := os.ReadFile(filepath.Join(staging, resultfs.Markdown))
+		stagedText = err == nil && string(b) == pl.doc.Text
+	}
+	var out []ApplyStep
+	for _, name := range applyStepNames {
+		st := ApplyStep{Step: name, State: "waiting"}
+		switch name {
+		case "images":
+			st.File = rel(figures)
+			if published || missing == 0 {
+				st.State = "done"
+			} else {
+				st.Count = missing
+			}
+		case "document":
+			st.File = rel(staging, resultfs.Markdown)
+			if published || stagedText {
+				st.State = "done"
+			}
+		case "published":
+			if published {
+				st.State = "done"
+				st.File = rel(resultfs.Dir(pl.entry), pl.published)
+			} else {
+				st.File = rel(resultfs.Dir(pl.entry))
+			}
+		case "pointer":
+			st.File = rel(pl.entry, resultfs.PointerFile)
+			if pl.pointer {
+				st.State = "done"
+			}
+		case "name":
+			if pl.prev.Name == nil {
+				continue
+			}
+			if pl.named {
+				st.State = "done"
+			}
+		case "record":
+			st.File = rel(pl.entry, "review", "events.jsonl")
+		}
+		out = append(out, st)
+	}
+	if pl.errText != "" {
+		for i := range out {
+			if out[i].State != "done" {
+				out[i].State = "stopped"
+				break
+			}
+		}
+	}
+	return out
+}
+
+// applyErrorFile is the stored last Apply error of one approval.
+type applyErrorFile struct {
+	Step  string `json:"step"`
+	Error string `json:"error"`
+	Time  string `json:"time"`
+}
+
+func (s *Server) applyErrorPath(p, previewID string) string {
+	dir := s.reviewDir(p)
+	if dir == "" || previewID == "" || filepath.Base(previewID) != previewID || previewID == "." || previewID == ".." {
+		return ""
+	}
+	return filepath.Join(dir, "apply-errors", previewID+".json")
+}
+
+// readApplyError returns the step and the user-facing sentence of the last
+// stopped Apply of an approval. Both are empty when none is stored.
+func (s *Server) readApplyError(p, previewID string) (step, msg string) {
+	path := s.applyErrorPath(p, previewID)
+	if path == "" {
+		return "", ""
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", ""
+	}
+	var f applyErrorFile
+	if json.Unmarshal(b, &f) != nil {
+		return "", ""
+	}
+	return f.Step, f.Error
+}
+
+// writeApplyError stores the error sentence of a stopped Apply. The cause stays in the log.
+func (s *Server) writeApplyError(p, previewID, step string, err error) {
+	path := s.applyErrorPath(p, previewID)
+	if path == "" {
+		return
+	}
+	b, e := json.Marshal(applyErrorFile{step, resultMessage(err), time.Now().UTC().Format(time.RFC3339)})
+	if e == nil {
+		e = os.MkdirAll(filepath.Dir(path), 0700)
+	}
+	if e == nil {
+		e = paperfs.WriteAtomic(path, b, 0600)
+	}
+	if e != nil {
+		log.Printf("store apply error: %v", e)
+	}
 }
 
 // apply runs the remaining operations of the approval. The caller holds the
 // paper lock. A closed browser tab does not stop it.
 func (s *Server) apply(ctx context.Context, p, previewID string) error {
+	cur := ""
+	err := s.applyRun(ctx, p, previewID, &cur)
+	if err != nil && cur != "" {
+		s.writeApplyError(p, previewID, cur, err)
+	}
+	return err
+}
+
+// applyRun is apply. It sets cur to the step in progress; after a step it
+// names the next one, so a stored error matches the stopped step.
+func (s *Server) applyRun(ctx context.Context, p, previewID string, cur *string) error {
 	ctx = context.WithoutCancel(ctx)
 	h, err := s.history(p)
 	if err != nil {
@@ -289,6 +437,16 @@ func (s *Server) apply(ctx context.Context, p, previewID string) error {
 	if pl.blocked != "" {
 		return commandError{409, Conflict{Error: pl.blocked, Latest: "/api/result?paper=" + p}}
 	}
+	switch {
+	case pl.published == "":
+		*cur = "images"
+	case !pl.pointer:
+		*cur = "pointer"
+	case !pl.named:
+		*cur = "name"
+	default:
+		*cur = "record"
+	}
 	if err = step("start"); err != nil {
 		return err
 	}
@@ -302,12 +460,14 @@ func (s *Server) apply(ctx context.Context, p, previewID string) error {
 		if err = result.Crop(ctx, pl.pdf, figures, pl.images, pl.pages); err != nil {
 			return err
 		}
+		*cur = "document"
 		if err = step("images"); err != nil {
 			return err
 		}
 		if err = paperfs.WriteAtomic(filepath.Join(staging, resultfs.Markdown), []byte(pl.doc.Text), 0600); err != nil {
 			return err
 		}
+		*cur = "published"
 		if err = step("document"); err != nil {
 			return err
 		}
@@ -331,7 +491,8 @@ func (s *Server) apply(ctx context.Context, p, previewID string) error {
 			Approval: resultfs.Approval{PreviewID: previewID, Digest: pl.approval.Digest},
 			Base:     pl.prev.BaseRevision,
 			Route: resultfs.Route{CLI: string(pl.call.Profile.CLI), Model: pl.call.Profile.Model, Effort: pl.call.Profile.Effort,
-				PromptVersion: pl.call.PromptVersion, SchemaVersion: pl.call.SchemaVersion, PromptDigest: paperfs.Digest([]byte(pl.call.Prompt))},
+				PromptVersion: pl.call.PromptVersion, SchemaVersion: pl.call.SchemaVersion, PromptDigest: paperfs.Digest([]byte(pl.call.Prompt)),
+				PromptMode: pl.call.PromptMode, PromptName: pl.call.PromptName, PromptText: pl.call.PromptText},
 			Warnings: append([]string{}, pl.prev.Warnings...), Override: pl.prev.Override,
 			Created: time.Now().UTC(), Images: pl.images,
 		})
@@ -339,6 +500,7 @@ func (s *Server) apply(ctx context.Context, p, previewID string) error {
 			return err
 		}
 		rev = prov.Revision
+		*cur = "pointer"
 		if err = step("published"); err != nil {
 			return err
 		}
@@ -346,6 +508,10 @@ func (s *Server) apply(ctx context.Context, p, previewID string) error {
 	if !pl.pointer {
 		if err = resultfs.WritePointer(pl.entry, rev); err != nil {
 			return err
+		}
+		*cur = "record"
+		if !pl.named {
+			*cur = "name"
 		}
 		if err = step("pointer"); err != nil {
 			return err
@@ -360,6 +526,7 @@ func (s *Server) apply(ctx context.Context, p, previewID string) error {
 		if err = s.storeApprovedName(ctx, p, *pl.prev.Name); err != nil {
 			return err
 		}
+		*cur = "record"
 		if err = step("name"); err != nil {
 			return err
 		}
@@ -431,7 +598,11 @@ func (s *Server) readResult(ctx context.Context, p string) (ResultState, error) 
 	if pl, err := s.inspect(ctx, p, h); err != nil {
 		return out, err
 	} else if pl != nil {
-		out.Pending = &ResultPending{pl.approval.PreviewID, pl.remaining, pl.blocked}
+		steps := pl.steps
+		if steps == nil {
+			steps = []ApplyStep{}
+		}
+		out.Pending = &ResultPending{pl.approval.PreviewID, pl.remaining, pl.blocked, steps, pl.errText}
 	}
 	return out, nil
 }
@@ -494,56 +665,6 @@ func (s *Server) continueApply(_ http.ResponseWriter, r *http.Request) (any, err
 	if e = s.apply(r.Context(), in.Paper, in.PreviewID); e != nil {
 		return nil, e
 	}
-	return s.readResult(r.Context(), in.Paper)
-}
-
-func (s *Server) useRevision(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var in UseRevisionRequest
-	if e := decode(r, &in); e != nil {
-		return nil, e
-	}
-	if !digestID(in.Paper) || in.RequestID == "" || in.Expected == nil || !resultfs.ValidRevision(in.Revision) {
-		return nil, invalid("paper, requestId, revision and expected required")
-	}
-	unlock := s.cfg.Loop.Scheduler.LockPaper(in.Paper)
-	defer unlock()
-	h, e := s.history(in.Paper)
-	if e != nil {
-		return nil, e
-	}
-	if saved, ok := h.rollbacks[in.RequestID]; ok {
-		if saved.Paper != in.Paper || saved.To != in.Revision || saved.From != *in.Expected {
-			return nil, stale(in.Paper)
-		}
-		return s.readResult(r.Context(), in.Paper)
-	}
-	dir, e := s.entryDir(in.Paper)
-	if e != nil {
-		return nil, e
-	}
-	from := ""
-	if ptr, _, e := resultfs.ReadPointer(dir); e == nil {
-		from = ptr.Revision
-	} else if !errors.Is(e, os.ErrNotExist) {
-		return nil, e
-	}
-	if from != *in.Expected {
-		return nil, stale(in.Paper)
-	}
-	if from == in.Revision {
-		return nil, invalid("this revision is already the current one")
-	}
-	if e = resultfs.WritePointer(dir, in.Revision); e != nil {
-		if errors.Is(e, os.ErrNotExist) {
-			return nil, invalid("unknown revision")
-		}
-		return nil, e
-	}
-	if e = s.appendRecord(in.Paper, "rollback", Rollback{in.RequestID, in.Paper, from, in.Revision}); e != nil {
-		log.Printf("record revision change: %v", e)
-		return nil, e
-	}
-	s.notify("result", in.Paper, "")
 	return s.readResult(r.Context(), in.Paper)
 }
 

@@ -2,9 +2,62 @@
 
 Status: Confirmed requirements preserved; system design draft 0.2 separates LLM-Confirmed engineering, human proposals, and evidence gaps.
 
-Updated: 2026-12-20.
+Updated: 2026-12-21.
 
 Project version: `v1.2` (2026-12-13).
+
+## Paper lifecycle redefinition — 2026-12-21
+
+The user redefined the confirmation steps after the first UI walk-through. The old design had a person check each section. The new flow has the user check the LLM result and confirm it once. Rerun stays possible. These decisions supersede parts of the [result decisions](#result-decisions) and the [backend implementation record](#backend-implementation-record--2026-12-20); each replaced item is named below.
+
+```text
+Profile → Import → Plan → Run → Review → Finalize → Done
+                    ↑                │
+                    └── Re-run ──────┘   (through Plan approval)
+```
+
+**Confirmed (user)**
+- **Seven stages.** The pipeline has Profile, Import, Plan, Run, Review, Finalize and Done.
+- **Finalize.** Finalize is the step from the Review confirmation to Done. It writes the result files. A stopped write is inspected and continued here.
+- **Done.** Done holds only fully finished papers. It is the later entry to an LLM-WIKI. That design does not exist and is out of scope.
+- **Paper tabs.** Plan, Run, Review, Finalize and Done. The Run tab is new: progress, elapsed time and Cancel. The Confirm tab is removed.
+- **One confirmation in Review.** Review shows the name editor. One confirm approves the Markdown result and the name together. This moves the [joint approval](#result-decisions) from Confirm to Review. Finalize then starts.
+- **Finalize detail.** Finalize shows the remaining writes, the blocking reason, the error sentence and `Continue Apply`. It also shows each write step as done, stopped or waiting, with the stopped file. It does not show raw logs.
+- **Done tab.** The written result (read-only), the revision history (view only) and the export. This removes the rollback and the later name change of the [Result tab](#paper-names-and-export). Name management waits for the LLM-WIKI design.
+- **Rerun.** Two buttons, `Re-run` and `Re-run with custom prompt`, exist only in Review. A rerun goes through Plan approval again. The CLI and the model are chosen in Plan. The earlier result stays in the run history. Review shows and confirms only the latest run's result.
+- **Custom prompt.** By default the user adds instructions to the standard prompt. An advanced mode replaces the whole prompt. Its editor is filled with `p011-base.md`; the CLI input instructions (`input-*.md`) stay fixed and hidden. A replacement prompt gives a warning on the Plan approval screen and is not blocked. The existing omitted-text check still applies.
+- **Named prompts.** A custom prompt must get a name before it is saved. Names are unique per profile. The content is fixed: a change needs a new name. Rename and hide are allowed. The user selects a saved prompt in Plan. Copy between profiles is out of scope. The record keeps the base prompt version.
+- **Provenance.** The run record and the result revision keep the prompt name, its text and the base prompt version.
+- **Earlier records.** A written result shows as Done. An unconfirmed result shows as Review. A stopped Apply shows as Finalize, with `Continue Apply`.
+- **Earlier routes.** `confirm` redirects to Review, or to Finalize when the result is already confirmed. `result` redirects to Done. The backend keeps the change-set and Apply endpoints that the new flow uses and removes the ones it no longer uses.
+- **Home.** `#/home` is the Peter Pan cover with a “Continue <profile>” card in place of the active profile. The card shows one status word: running, waiting, error or done. The lifecycle continues while the cover is shown.
+- **Pipeline bar.** Click goes directly to the context of the stage, without exception. Ink text on Gold, an outer ink ring for the selection, a solid warning fill for stopped stages, and the frontier rule for the workspace. No “Viewing” text. Selection causes no layout shift.
+- **Done in the Dashboard.** Done is a Dashboard filter that lists the finished papers. The Library stays the full list.
+
+**LLM-Proposed.** When states overlap, the Continue card shows the first of error, running, waiting and done.
+
+**Confirmed (user), 2026-12-22**
+- **Top bar layout S-A.** Bar 1 is a dark app bar with the brand, Dashboard, Library, Settings, Trash, the profile and `Quit…`. Bar 2 is a light workflow panel: a status row (active pipelines, elapsed time, the review link, `Cancel current call…`) above the seven stage boxes. `Import` exists only as a pipeline stage. A selected menu item gets a 2 px white bar in a slot that is always reserved. Candidates: `.tmp/ui-candidates/top-bar/` (local only).
+- **Endpoint removal.** Remove `POST /api/result/revision` (rollback), `POST /api/name` (later rename) and `POST /api/name/check`. Keep `GET /api/name`, so Done can show the stored name read-only. The review log still reads earlier rollback records.
+
+**Status on 2026-12-21:** decided, implementation started on `front-n-back` (backend) and planned on `ui-design` (screens).
+
+### Backend implementation — 2026-12-22 (`front-n-back`)
+
+**Implemented**, checked with the fake CLI and unit tests only. The screens do not use it yet; that is `ui-design` work.
+- **Stage summary.** `GET /api/papers`, `GET /api/papers/{id}` and `GET /api/result` carry `stage` (import, plan, run, review, finalize, done), `status` (running, waiting, error, done), `confirmed`, `finalize` (remaining writes, blocking reason, last error) and `current` (revision and run). One list request gives the stage of every paper.
+- **Finalize steps.** The pending Apply in `GET /api/result` lists the write steps (images, document, published, pointer, name, record) as done, stopped or waiting, with the target file. The last Apply error sentence is kept in `review/apply-errors/<previewId>.json`; the cause stays in the server log. No new review-log event type was added.
+- **Custom prompt.** `POST /api/plans` accepts `prompt`: added text, a replacement, or a saved prompt. The standard prompt bytes are unchanged. A replacement gets a warning in the draft. Nothing is called before approval.
+- **Named prompts.** Table `named_prompts` in `app.sqlite`; routes `GET /api/prompts` (with the `p011` base text), `POST /api/prompts`, `/api/prompts/rename`, `/api/prompts/hide`. Text and mode cannot change.
+- **Provenance.** The frozen call in `plan.json` and the route in `provenance.json` hold the prompt mode, name and text; the prompt version stays the base version.
+- **Removed endpoints.** `POST /api/result/revision`, `POST /api/name`, `POST /api/name/check`. `GET /api/name` stays.
+
+**LLM-Proposed**
+- Run states: queued, dispatching and running → run/running; paused, change_paused, hard_limit and provider_quota → run/waiting; interrupted and unknown states → run/error.
+- Custom prompt text is at most 64 KiB. Added text follows the standard prompt under `# Additional instructions`. A replacement without `{{INPUT_SECTION}}` gets the input section appended.
+- Prompt names have 1–80 characters and are unique per profile without regard to case, hidden ones included.
+
+**Known limits.** A paper in Finalize makes the list request inspect its pending Apply; many stopped papers slow the list. The current screens on `front-n-back` still call the removed endpoints from the Result tab. Browser tests that open the `confirm` route will fail after the `ui-design` change and are not fixed now: `TestUIMarkdownResult`, `TestUINameAndExport`, `TestUIReviewFailures`, `TestUILoop`.
 
 ## Standard parser pipeline — 2026-12-20
 

@@ -242,40 +242,11 @@ func TestWorkspaceNameAndExport(t *testing.T) {
 		t.Fatalf("second POST export: %+v", dup)
 	}
 
-	// Rename on the Result tab gives a new export folder and leaves the old one unchanged.
-	renamed := NameInput{Year: "2026", Journal: "Tiny Journal", ShortName: "Nova", Title: "Nova toy model", OtherDetails: "optics"}
-	var checked NameProposal
-	w.call("POST", "/api/name/check", NameCheckRequest{Paper: w.entry, Fields: renamed}, 200, &checked)
-	if hist, err := w.store.NameHistory(ctx, w.entry); err != nil || len(hist) != 1 {
-		t.Fatalf("check wrote a name row: %+v %v", hist, err)
-	}
-	var saved NameState
-	w.call("POST", "/api/name", NameSaveRequest{Paper: w.entry, Fields: renamed, DisplayName: checked.DisplayName, Expected: checked.Expected}, 200, &saved)
-	if saved.Current == nil || saved.Current.DisplayName != checked.DisplayName {
-		t.Fatalf("saved name: %+v", saved)
-	}
-	var nextPlan ExportState
-	w.call("GET", "/api/export?paper="+w.entry, nil, 200, &nextPlan)
-	if nextPlan.Exported || nextPlan.Name != checked.DisplayName || nextPlan.Folder == wantFolder {
-		t.Fatalf("export plan after rename: %+v", nextPlan)
-	}
-	var nextExported ExportState
-	w.call("POST", "/api/export", ExportRequest{Paper: w.entry, Name: nextPlan.Name, Revision: nextPlan.Revision, NameRevision: nextPlan.NameRevision}, 200, &nextExported)
-	if !nextExported.Exported {
-		t.Fatalf("second folder export: %+v", nextExported)
-	}
-	afterMD, err := os.ReadFile(filepath.Join(wantFolder, wantFirst+".md"))
-	if err != nil || !bytes.Equal(afterMD, firstMD) {
-		t.Fatalf("old export changed: %v", err)
-	}
-
 	// Another profile is refused on every name and export route.
 	w.s.profile.active, w.s.profile.scope = w.p2.ID, "scope-2"
 	w.call("GET", "/api/name?paper="+w.entry, nil, 404, nil)
-	w.call("POST", "/api/name/check", NameCheckRequest{Paper: w.entry, Fields: renamed}, 404, nil)
-	w.call("POST", "/api/name", NameSaveRequest{Paper: w.entry, Fields: renamed, DisplayName: checked.DisplayName, Expected: saved.Current.Revision}, 404, nil)
 	w.call("GET", "/api/export?paper="+w.entry, nil, 404, nil)
-	w.call("POST", "/api/export", ExportRequest{Paper: w.entry, Name: nextPlan.Name, Revision: nextPlan.Revision, NameRevision: nextPlan.NameRevision}, 404, nil)
+	w.call("POST", "/api/export", ExportRequest{Paper: w.entry, Name: plan.Name, Revision: plan.Revision, NameRevision: plan.NameRevision}, 404, nil)
 }
 
 func TestWorkspaceApplyCrashAfterPointerStoresNameOnce(t *testing.T) {

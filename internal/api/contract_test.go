@@ -54,7 +54,7 @@ func TestContract(t *testing.T) {
 	selectReq := ResponseRequest{RequestID: "choice-1", Paper: paper, Run: run, Item: item, Kind: "select", Candidate: cohort.Pages[0].Observations[0].Candidates[0].ID, BaseResponseVersion: &base.ResponseVersion, BaseEligibilityVersion: &base.EligibilityVersion}
 	saved := SavedResponse{"choice-1", Versions{1, 4}}
 	review := ReviewSnapshot{pipeline.Snapshot{Paper: paper, Runs: []pipeline.Run{cohort}}, saved.Versions, map[string]ResponseRequest{item: selectReq}, map[string]string{item: "resolved"}}
-	draft := DraftResponse{run, digest, 1, []RouteCount{{"whole-paper", cli.DefaultProfiles[cli.Claude], 1, "claude fakecli/v1"}}, []PlanBenchmark{}}
+	draft := DraftResponse{run, digest, 1, []RouteCount{{"whole-paper", cli.DefaultProfiles[cli.Claude], 1, "claude fakecli/v1"}}, []PlanBenchmark{}, nil}
 	sample := benchmark.Record{Key: benchmark.Key{Kind: "whole-paper", CLI: cli.Claude, Model: cli.DefaultProfiles[cli.Claude].Model}, Calls: 3, Outcomes: map[string]float64{"usable": 1}, P50: 30, P90: 42, Max: 42, UsageSource: "none", Cohorts: 1}
 	draft.Benchmark = []PlanBenchmark{{Kind: sample.Kind, CLI: sample.CLI, Model: sample.Model, CallCount: 3, OutcomeRates: sample.Outcomes, WallMSP50: 30, WallMSP90: 42, WallMSMax: 42, UsageSource: "none", CompletedPageCohorts: 1}}
 	imported := record

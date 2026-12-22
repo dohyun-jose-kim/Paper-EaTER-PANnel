@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/protocol"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/transcript"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
@@ -100,5 +101,34 @@ func TestCallContract(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCustomPrompt(t *testing.T) {
+	for _, name := range []string{"pdfinfo", "pdftotext", "pdftoppm"} {
+		if _, err := exec.LookPath(name); err != nil {
+			t.Skip("poppler not installed")
+		}
+	}
+	pdf := filepath.Join("..", "..", "..", "00_Bechmarking-History--putative", "000_2-PUTATIVE--standard-protocol-for-LLM-Feeding", "SCRIPTS-without-LLM", "fixtures", "cropbox-offset-and-rotate-90.pdf")
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	route := []Route{{Profile: cli.DefaultProfiles[cli.Claude], Executable: executable}}
+	custom := &protocol.Custom{Mode: "add", Text: "Be brief.", Name: "Brief"}
+	d, err := Build(t.Context(), t.TempDir(), pdf, Config{RunID: "run", Repeats: 1, Routes: route, Custom: custom})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := d.Plan.Calls[0]
+	if c.PromptMode != "add" || c.PromptName != "Brief" || c.PromptText != "Be brief." || c.PromptVersion != protocol.PromptVersion || !strings.Contains(c.Prompt, "# Additional instructions") {
+		t.Fatalf("%+v", c)
+	}
+	if _, err := Build(t.Context(), t.TempDir(), pdf, Config{RunID: "run", Repeats: 3, Routes: []Route{route[0]}, Custom: custom}); err == nil {
+		t.Error("a custom prompt on the JSON path was accepted")
+	}
+	if _, err := Build(t.Context(), t.TempDir(), pdf, Config{RunID: "run", Repeats: 1, Routes: route, Custom: &protocol.Custom{Mode: "add", Text: " "}}); err == nil {
+		t.Error("an empty prompt was accepted")
 	}
 }

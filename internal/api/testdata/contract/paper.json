@@ -16,6 +16,9 @@
       "resolved": 1,
       "unresolved": 0
     },
+    "stage": "",
+    "status": "",
+    "confirmed": false,
     "runs": [
       {
         "runId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
