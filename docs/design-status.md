@@ -214,6 +214,35 @@ Decided before one combined run of the three branches. The user confirms the run
 
 **Acceptance limits.** macOS alerts and the native window are checked with unit tests, the Swift typecheck and the fake CLI. Their check in the real macOS app stays with the user.
 
+#### Results of the combined run — 2026-12-22
+
+The user confirmed the run. All goals are implemented and committed locally; nothing is pushed. A Sonnet subagent implemented each task; Gemini reviewed each diff; the valid findings were fixed.
+
+| Goal | Commit | Check | Open |
+|---|---|---|---|
+| F1 trash period (#22) | `7a050b5` | Go tests, `scripts/test` | A stored period of 366–3650 days loads and stays until changed |
+| F2 cancelled picker (#34) | `167c1b6` | `scripts/test`: 31 passed | — |
+| F3 CropBox and `/Rotate 90` Go tests (#39) | `dabcc84` (earlier) | `go test ./internal/source/poppler/` | — |
+| F4 four alerts (#41) | `d4ab301` | Go tests, Swift typecheck | Real macOS alerts. An earlier race can repost old review alerts when the app starts |
+| F5 native window and navigation (#38) | `de0ff3e` | Go tests, Swift typecheck, `scripts/test` | Real macOS window, activation and the #38 matrix |
+| O1, O3, O4 (U2) | `0189d27` | `scripts/test` | User visual review |
+| O2 Settings rows (U2) | `9c822b2` | `scripts/test` | User visual review |
+| U3 Review outline check (#39) | `27eeaec` | `scripts/test-outline`: 36 passed | — |
+| P1–P3 (#43) | `916c844` (`llm-centric-parser`) | Equation-number check without a model: 7 of 8 printed numbers found, 0 false positives | One miss on `arxiv18` (label 2) |
+
+`front-n-back` is merged into `ui-design` (`2b67414`, `02c6fe2`).
+
+**LLM-Confirmed during the run.**
+- Alerts: `n` and `k` count papers with role main. The import alert counts all imported PDFs, supplements included.
+- Review outline: an outline box is clamped to the displayed page and a box with no area on the page is not drawn, as `poppler.Crop` limits a figure crop to the page. Before, a box partly off a CropBox page extended past the page.
+- `POST /api/dashboard/navigate` answers 409 when no Dashboard tab is open; the launcher then opens a tab.
+- The menu bar title, Dock badge, tab-close notice and quit alert show paper progress instead of call counts.
+
+**Open after the run.**
+- The panel and Chrome still show “N calls paused after a CLI change”. It is a count of paused calls, not a progress count. Whether the Screen consequences cover it is not decided.
+- The native window lists each failed run as its own Run error row, so one paper can appear twice.
+- A restarted test data folder showed “Records and files disagree in 2 places … The entry folder is missing”. It is not investigated.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.
