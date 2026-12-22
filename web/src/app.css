@@ -339,16 +339,6 @@ td:first-child, th:first-child { padding-left: 0; }
   border-top: 1px solid var(--rule);
   font-size: 13px;
 }
-.workspace-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--rule);
-  font-size: 13px;
-}
-
 /* Dashboard stage filter cards (#35) */
 .stage-cards {
   display: grid;

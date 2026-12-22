@@ -56,7 +56,7 @@ export function ReviewTab({ paper, review }: Props) {
   return (
     <div className="stage-layout review-layout">
       {/* LLM-Proposed: "processed" means stage Run or later. */}
-      <PaperSideList heading="Processed papers" current={paper.digest} tab="review" include={(p) => ["run", "review", "finalize", "done"].includes(p.stage)} />
+      <PaperSideList heading="Processed papers" current={paper.digest} tab="review" include={(p) => ["run", "review", "finalize", "done"].includes(p.stage)} narrowSelect />
       <div className="review-main">
         <Rerun paper={paper} />
         {doc && showDocument && viewingLatest && <ConfirmPanel paper={paper} review={review} doc={doc} />}

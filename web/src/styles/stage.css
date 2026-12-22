@@ -33,6 +33,19 @@
   .side-list { border-right: 0; padding-right: 0; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
 }
 
+/* Library: the Catalog under a rule heading (O4, 2026-12-22). */
+.catalog { margin-top: 24px; }
+.catalog h2 { margin: 0; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+
+/* Review below 960 px (O1, 2026-12-22): the list is one select above the panes. */
+.side-select { display: none; }
+@media (max-width: 959.98px) {
+  .side-list.narrow-select { border: 0; padding: 0; }
+  .narrow-select .side-items { display: none; }
+  .narrow-select .side-select { display: flex; align-items: center; gap: 8px; }
+  .side-select select { flex: 1; min-width: 0; }
+}
+
 /* Import (U2b, 2026-12-22): drop box on the left, one aligned row per file on the right. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .import-layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--gap) 24px; align-items: start; }
@@ -47,6 +60,8 @@
 .import-row select { width: 100%; }
 .import-more:empty { display: none; }
 .import-more > * { margin: 6px 0 0; }
+.import-file > .similar { margin: 6px 0 0; }
+.similar > span { margin-left: 12px; }
 .import-files > .actions { margin-top: 12px; }
 @media (max-width: 960px) {
   .import-layout { grid-template-columns: minmax(0, 1fr); }

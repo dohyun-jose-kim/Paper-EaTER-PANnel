@@ -60,16 +60,7 @@ function App() {
                 {route.screen === "library" && (
                   <>
                     <Library />
-                    {s.enabled && (
-                      <>
-                        <Catalog />
-                        <nav className="workspace-links" aria-label="Workspace sections">
-                          <a href="#/dashboard">Open Dashboard</a>
-                          <a href="#/settings">Settings and usage</a>
-                          <a href="#/trash">Trash</a>
-                        </nav>
-                      </>
-                    )}
+                    {s.enabled && <Catalog />}
                   </>
                 )}
                 {s.enabled && route.screen === "settings" && <SettingsScreen selection={s} />}

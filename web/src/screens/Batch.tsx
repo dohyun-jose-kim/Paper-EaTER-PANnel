@@ -32,38 +32,41 @@ export function Catalog() {
     }
   }
   return (
-    <details>
-      <summary>Find an existing paper</summary>
-      <label>
-        Search the shared catalog <input value={query} onChange={(e) => search(e.target.value)} />
-      </label>
-      <ul>
-        {options.data
-          ?.filter((p) => label(p).toLowerCase().includes(query.toLowerCase()))
-          .map((p) => (
-            <li key={p.id}>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  select(p);
-                  key.current = newRequestId();
-                }}
-              >
-                {label(p)}
-              </button>
-            </li>
-          ))}
-      </ul>
-      {pending && (
-        <p>
-          {label(pending)}{" "}
-          <button disabled={busy} onClick={() => void link()}>
-            Link to this profile
-          </button>
-        </p>
-      )}
-      {(error || options.error) && <p role="alert">{error || options.error?.message}</p>}
-    </details>
+    <section className="catalog">
+      <h2>Catalog</h2>
+      <details>
+        <summary>Find an existing paper</summary>
+        <label>
+          Search the shared catalog <input value={query} onChange={(e) => search(e.target.value)} />
+        </label>
+        <ul>
+          {options.data
+            ?.filter((p) => label(p).toLowerCase().includes(query.toLowerCase()))
+            .map((p) => (
+              <li key={p.id}>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    select(p);
+                    key.current = newRequestId();
+                  }}
+                >
+                  {label(p)}
+                </button>
+              </li>
+            ))}
+        </ul>
+        {pending && (
+          <p>
+            {label(pending)}{" "}
+            <button disabled={busy} onClick={() => void link()}>
+              Link to this profile
+            </button>
+          </p>
+        )}
+        {(error || options.error) && <p role="alert">{error || options.error?.message}</p>}
+      </details>
+    </section>
   );
 }
 
@@ -71,16 +74,15 @@ export function Catalog() {
 export function SimilarPapers({ papers }: { papers?: Similar[] }) {
   if (!papers?.length) return null;
   return (
-    <div className="notice attention">
-      <p>This can be a paper that is already in the catalog. A preprint and its published version stay separate papers.</p>
-      <ul>
-        {papers.map((p) => (
-          <li key={p.id}>
-            Same {p.reason === "doi" ? "DOI" : "title"} · {label(p)}
-          </li>
-        ))}
-      </ul>
-    </div>
+    <p className="notice attention similar">
+      This can be a paper that is already in the catalog. A preprint and its published version stay separate papers.
+      {papers.map((p) => (
+        <span key={p.id}>
+          {" "}
+          Same {p.reason === "doi" ? "DOI" : "title"} · {label(p)}
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -327,6 +329,7 @@ export function BatchImport() {
                     <option value="exclude">Exclude this file</option>
                   </select>
                 </div>
+                <SimilarPapers papers={r.similar} />
                 <div className="import-more">
                 {same.length > 0 && <p>Same bytes as {same.map((s) => s.name).join(", ")}</p>}
                 {options.data
@@ -334,7 +337,6 @@ export function BatchImport() {
                   .map((p) => (
                     <p key={p.id}>Matching original · {label(p)}</p>
                   ))}
-                <SimilarPapers papers={r.similar} />
                 {!!options.data?.length && (
                   <details>
                     <summary>Compare catalog candidates</summary>

@@ -34,7 +34,7 @@
 
 /* Review: PDF and Markdown stay side by side (U2b, 2026-12-22). The paper list is narrower here. */
 .stage-layout.review-layout { grid-template-columns: 180px minmax(0, 1fr); gap: var(--gap) 16px; }
-@media (max-width: 720px) {
+@media (max-width: 959.98px) {
   .stage-layout.review-layout { grid-template-columns: minmax(0, 1fr); }
 }
 /* Old voted runs only: their three-pane queue stacks beside the list. */

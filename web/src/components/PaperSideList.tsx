@@ -3,7 +3,7 @@
 // The list holds only the active profile's papers: /api/papers is profile-scoped.
 import type { ReactNode } from "react";
 import type { PaperRecord, StageStatus } from "../api/types";
-import { href, type PaperTab } from "../lib/hooks";
+import { go, href, type PaperTab } from "../lib/hooks";
 import { usePapers } from "../lib/papers";
 
 const SECTIONS: { status: StageStatus; label: string }[] = [
@@ -24,53 +24,63 @@ type Props = {
   tab: PaperTab;
   /** Which papers of the profile the list holds. */
   include: (p: PaperRecord) => boolean;
+  /** Below 960 px the list is one select (styles/stage.css). */
+  narrowSelect?: boolean;
   /** Optional content under the list. */
   children?: ReactNode;
 };
 
-export function PaperSideList({ heading, current, tab, include, children }: Props) {
+export function PaperSideList({ heading, current, tab, include, narrowSelect, children }: Props) {
   const list = usePapers();
   const papers = (list.data ?? []).filter((p) => p.digest === current || include(p));
+  const sections = SECTIONS.map((s) => ({ ...s, rows: papers.filter((p) => p.status === s.status) })).filter((s) => s.rows.length);
+  // LLM-Proposed: a paper without a status (imported, no run) is listed last without a section header.
+  const unstated = papers.filter((p) => !p.status);
+  const route = (id: string) => ({ screen: "paper" as const, id, tab });
+  const items = (rows: PaperRecord[]) => (
+    <ul>
+      {rows.map((p) => (
+        <li key={p.digest}>
+          <a href={href(route(p.digest))} aria-current={p.digest === current ? "page" : undefined} title={paperLabel(p)}>
+            {paperLabel(p)}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+  const options = (rows: PaperRecord[]) =>
+    rows.map((p) => (
+      <option key={p.digest} value={p.digest}>
+        {paperLabel(p)}
+      </option>
+    ));
   return (
-    <nav className="side-list" aria-label={heading}>
-      <h2>{heading}</h2>
+    <nav className={"side-list" + (narrowSelect ? " narrow-select" : "")} aria-label={heading}>
       {list.error && !list.data && <p className="notice error">{list.error.message}</p>}
-      {SECTIONS.map(({ status, label }) => {
-        const rows = papers.filter((p) => p.status === status);
-        if (!rows.length) return null;
-        return (
-          <section key={status}>
-            <h3>{label}</h3>
-            <ul>
-              {rows.map((p) => (
-                <li key={p.digest}>
-                  <a
-                    href={href({ screen: "paper", id: p.digest, tab })}
-                    aria-current={p.digest === current ? "page" : undefined}
-                    title={paperLabel(p)}
-                  >
-                    {paperLabel(p)}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-      {/* LLM-Proposed: a paper without a status (imported, no run) is listed last without a section header. */}
-      {papers.some((p) => !p.status) && (
-        <ul>
-          {papers
-            .filter((p) => !p.status)
-            .map((p) => (
-              <li key={p.digest}>
-                <a href={href({ screen: "paper", id: p.digest, tab })} aria-current={p.digest === current ? "page" : undefined} title={paperLabel(p)}>
-                  {paperLabel(p)}
-                </a>
-              </li>
+      {/* The select waits until the list holds the current paper, so it never shows another paper as chosen. */}
+      {narrowSelect && papers.some((p) => p.digest === current) && (
+        <label className="side-select">
+          Paper
+          <select value={current} onChange={(e) => e.target.value && go(route(e.target.value))}>
+            {sections.map((s) => (
+              <optgroup key={s.status} label={s.label}>
+                {options(s.rows)}
+              </optgroup>
             ))}
-        </ul>
+            {options(unstated)}
+          </select>
+        </label>
       )}
+      <div className="side-items">
+        <h2>{heading}</h2>
+        {sections.map((s) => (
+          <section key={s.status}>
+            <h3>{s.label}</h3>
+            {items(s.rows)}
+          </section>
+        ))}
+        {unstated.length > 0 && items(unstated)}
+      </div>
       {children}
     </nav>
   );
