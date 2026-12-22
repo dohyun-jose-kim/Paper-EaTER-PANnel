@@ -4,14 +4,16 @@ import { useSyncExternalStore } from "react";
 import { profileScope } from "../api/client";
 import type { NameInput } from "../api/types";
 
-export type UnsavedStage = "plan" | "review" | "confirm" | "result";
+// Only Plan and Review hold unsaved input after 2026-12-21 (Review owns the name editor).
+export type UnsavedStage = "plan" | "review";
 
 export type PaperDraftState = {
   unsaved: Partial<Record<UnsavedStage, boolean>>;
   planRoute?: string;
   planPreset?: string;
-  confirmName?: NameInput;
-  resultName?: NameInput;
+  /** The saved prompt that Plan preselects, e.g. after "Re-run with custom prompt". */
+  planPrompt?: string;
+  reviewName?: NameInput;
 };
 
 type Snapshot = Record<string, PaperDraftState>;

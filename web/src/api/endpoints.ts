@@ -7,13 +7,13 @@ import type {
   DraftResponse,
   ExportState,
   Lifecycle,
-  NameInput,
-  NameProposal,
   NameState,
   Notice,
   PaperDetail,
   PaperRecord,
+  NamedPrompt,
   PlanRequest,
+  PromptList,
   Preview,
   PreviewRequest,
   ResponseRequest,
@@ -63,15 +63,16 @@ export const fileURL = (path: string) => "/api/file?path=" + q(path);
 export const result = (paperId: string) => getJSON<ResultState>("/api/result?paper=" + q(paperId));
 export const continueApply = (paper: string, previewId: string, remaining: number) =>
   postJSON<ResultState>("/api/result/continue", { paper, previewId, remaining });
-export const useRevision = (paper: string, revision: string, expected: string) =>
-  postJSON<ResultState>("/api/result/revision", { requestId: newRequestId(), paper, revision, expected });
 export const resultImageURL = (paper: string, revision: string, id: string) =>
   "/api/result/image?paper=" + q(paper) + "&revision=" + q(revision) + "&id=" + q(id);
 
 export const paperName = (paperId: string) => getJSON<NameState>("/api/name?paper=" + q(paperId));
-export const checkName = (paper: string, fields: NameInput) => postJSON<NameProposal>("/api/name/check", { paper, fields });
-export const saveName = (paper: string, fields: NameInput, displayName: string, expected: string) =>
-  postJSON<NameState>("/api/name", { paper, fields, displayName, expected });
+
+// Named prompts of the active profile. Text and mode never change.
+export const prompts = (hidden = false) => getJSON<PromptList>("/api/prompts" + (hidden ? "?hidden=1" : ""));
+export const savePrompt = (name: string, mode: "add" | "replace", text: string) => postJSON<NamedPrompt>("/api/prompts", { name, mode, text });
+export const renamePrompt = (id: string, name: string) => postJSON<NamedPrompt>("/api/prompts/rename", { id, name });
+export const hidePrompt = (id: string, hidden: boolean) => postJSON<NamedPrompt>("/api/prompts/hide", { id, hidden });
 
 export const exportState = (paperId: string) => getJSON<ExportState>("/api/export?paper=" + q(paperId));
 export const exportPaper = (paper: string, name: string, revision: string, nameRevision: string) =>

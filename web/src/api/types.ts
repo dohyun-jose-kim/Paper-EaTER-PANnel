@@ -107,7 +107,16 @@ export type PaperRecord = {
   latestRun: RunState | null;
   documentStatus?: string; // latest run's Markdown result: usable | invalid | absent | running | execution_unknown
   reviewCounts: { resolved: number; unresolved: number };
+  // Lifecycle summary (backend 2026-12-22). One list request gives every paper's stage.
+  stage: PaperStage | "";
+  status: StageStatus | "";
+  confirmed: boolean;
+  finalize?: { previewId: string; remaining: number; blocked?: string; error?: string };
+  current?: { revision: string; run: string };
 };
+/** The paper's stage. "profile" exists only in the pipeline bar. */
+export type PaperStage = "import" | "plan" | "run" | "review" | "finalize" | "done";
+export type StageStatus = "running" | "waiting" | "error" | "done";
 export type PaperDetail = PaperRecord & { runs: RunState[]; review: string };
 
 // ---- plans ----
@@ -127,7 +136,20 @@ export type ChangePause = {
   calls: number;
 };
 // A plan covers the whole paper with one call (Confirmed 2026-12-20).
-export type PlanRequest = { paper: string; routes: [RouteChoice] };
+export type PlanRequest = { paper: string; routes: [RouteChoice]; prompt?: PromptChoice };
+/** Added text, a replacement, or a saved prompt (by id); not both kinds at once. */
+export type PromptChoice = { mode?: "add" | "replace"; text?: string; saved?: string };
+export type NamedPrompt = {
+  id: string;
+  name: string;
+  mode: "add" | "replace";
+  text: string;
+  baseVersion: string;
+  digest: string;
+  hidden: boolean;
+  created: string;
+};
+export type PromptList = { base: { version: string; text: string }; prompts: NamedPrompt[] };
 export type PlanBenchmark = {
   kind: string;
   cli: string;
@@ -148,6 +170,7 @@ export type DraftResponse = {
   callCount: number;
   calls: (Profile & { kind: CallKind; count: number; accountVersion: string })[];
   benchmark: PlanBenchmark[];
+  prompt?: { mode: "add" | "replace"; name?: string; baseVersion: string; warning?: string };
 };
 
 // ---- change set ----
@@ -198,11 +221,18 @@ export type ResultRevision = {
   current: boolean;
   error?: string;
 };
+/** One write step of a pending Apply, for Finalize. */
+export type ApplyStep = {
+  step: "images" | "document" | "published" | "pointer" | "name" | "record";
+  state: "done" | "stopped" | "waiting";
+  file?: string;
+  count?: number;
+};
 export type ResultState = {
   paper: string;
   current: { revision: string; folder: string; markdown: string; images: ResultImage[]; warnings: string[] } | null;
   revisions: ResultRevision[];
-  pending: { previewId: string; remaining: number; blocked?: string } | null;
+  pending: { previewId: string; remaining: number; blocked?: string; steps: ApplyStep[]; error?: string } | null;
   error?: string;
 };
 

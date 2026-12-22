@@ -16,6 +16,8 @@ import { Profiles } from "./screens/Profiles";
 import { Paper } from "./screens/Paper";
 import { ConsistencyNotice, TrashPanel } from "./screens/Trash";
 import "./app.css";
+import "./styles/shell.css";
+import "./styles/paper.css";
 
 captureToken();
 

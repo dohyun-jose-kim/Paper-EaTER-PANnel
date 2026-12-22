@@ -31,20 +31,27 @@ export function useResource<T>(load: (() => Promise<T>) | null, deps: readonly u
   return { ...state, reload: useCallback(() => reload(), []) };
 }
 
-export type PipelineStage = "profile" | "import" | "plan" | "run" | "review" | "confirm" | "result";
-export const PIPELINE_STAGES: PipelineStage[] = ["profile", "import", "plan", "run", "review", "confirm", "result"];
+// Seven stages (Confirmed 2026-12-21).
+export type PipelineStage = "profile" | "import" | "plan" | "run" | "review" | "finalize" | "done";
+export const PIPELINE_STAGES: PipelineStage[] = ["profile", "import", "plan", "run", "review", "finalize", "done"];
 
 export type Route =
+  | { screen: "home" }
   | { screen: "library" }
   | { screen: "dashboard"; stage?: PipelineStage; paper?: string }
   | { screen: "import" }
   | { screen: "settings" }
   | { screen: "trash" }
-  | { screen: "cover" }
   | { screen: "attention"; kind: string }
-  | { screen: "paper"; id: string; tab: PaperTab };
-export type PaperTab = "plan" | "review" | "confirm" | "result";
-const tabs: PaperTab[] = ["plan", "review", "confirm", "result"];
+  | { screen: "paper"; id: string; tab: PaperTab; legacy?: LegacyTab };
+export type PaperTab = "plan" | "run" | "review" | "finalize" | "done";
+const tabs: PaperTab[] = ["plan", "run", "review", "finalize", "done"];
+/**
+ * Old paper tabs (before 2026-12-21). "confirm" opens Review, or Finalize
+ * when the result is already confirmed; "result" opens Done. The Paper screen
+ * resolves "confirm" because only it knows whether the result is confirmed.
+ */
+export type LegacyTab = "confirm" | "result";
 
 let reviewingBatch = false;
 export function setBatchReviewOpen(open: boolean) {
@@ -55,16 +62,23 @@ function parse(hash: string): Route {
   if (reviewingBatch) return { screen: "import" };
   const [section, second, third] = hash.replace(/^#\/?/, "").split("/");
   if (section === "attention") return { screen: "attention", kind: second === "reviews" ? "reviews" : "pauses" };
+  if (section === "home" || section === "cover") return { screen: "home" };
+  if (section === "library") return { screen: "library" };
   if (section === "dashboard") {
-    const stage = PIPELINE_STAGES.includes(second as PipelineStage) ? (second as PipelineStage) : undefined;
+    const legacy: Record<string, PipelineStage> = { confirm: "review", result: "done" };
+    const name = legacy[second] ?? second;
+    const stage = PIPELINE_STAGES.includes(name as PipelineStage) ? (name as PipelineStage) : undefined;
     return { screen: "dashboard", stage, paper: stage && third ? third : undefined };
   }
   if (section === "import") return { screen: "import" };
   if (section === "settings") return { screen: "settings" };
   if (section === "trash") return { screen: "trash" };
-  if (section === "cover") return { screen: "cover" };
-  if (section === "paper" && second) return { screen: "paper", id: second, tab: tabs.includes(third as PaperTab) ? (third as PaperTab) : "plan" };
-  return { screen: "library" };
+  if (section === "paper" && second) {
+    if (third === "result") return { screen: "paper", id: second, tab: "done" };
+    if (third === "confirm") return { screen: "paper", id: second, tab: "review", legacy: "confirm" };
+    return { screen: "paper", id: second, tab: tabs.includes(third as PaperTab) ? (third as PaperTab) : "plan" };
+  }
+  return { screen: "home" };
 }
 
 export function useRoute(): Route {
@@ -91,12 +105,14 @@ export const href = (r: Route): string => {
       return "#/settings";
     case "trash":
       return "#/trash";
-    case "cover":
-      return "#/cover";
+    case "home":
+      return "#/home";
+    case "library":
+      return "#/library";
     case "attention":
       return `#/attention/${r.kind}`;
     default:
-      return "#/";
+      return "#/home";
   }
 };
 export const go = (r: Route) => {
