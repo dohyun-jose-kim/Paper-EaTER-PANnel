@@ -29,3 +29,4 @@
 /web/node_modules/
 /internal/api/ui/dist/*
 !/internal/api/ui/dist/.gitkeep
+__pycache__/
