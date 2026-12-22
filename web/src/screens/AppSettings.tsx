@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { getJSON, postJSON } from "../api/client";
 import type { AppSettings as Wire } from "../api/types";
 
 // Settings that apply to the whole app, not to one profile.
 export function AppSettings() {
+  const uid = useId();
   const [stored, setStored] = useState<Wire>();
   const [draft, setDraft] = useState("");
   const [daysDraft, setDaysDraft] = useState("");
@@ -46,42 +47,50 @@ export function AppSettings() {
     }
   }
   return (
-    <fieldset>
+    <fieldset className="settings-section">
       <legend>All profiles</legend>
       {stored.problem && <p role="alert">The app settings file is broken and was not changed. The default is in use. {stored.problem}</p>}
-      <label>
-        Model calls at the same time{" "}
-        <input
-          type="number"
-          min="1"
-          max={stored.maxConcurrency}
-          value={draft}
-          aria-label="Model calls at the same time"
-          onChange={(e) => setDraft(e.target.value)}
-        />
-      </label>
-      <p>
-        This applies to all profiles. It counts model calls that run at the same time. The default is 1. The maximum is{" "}
-        {stored.maxConcurrency}. A lower value does not stop running calls. It only limits new ones.
-      </p>
-      <label>
-        Days in the trash{" "}
-        <input
-          type="number"
-          min="1"
-          max={stored.maxTrashRetentionDays}
-          value={daysDraft}
-          aria-label="Days in the trash"
-          onChange={(e) => setDaysDraft(e.target.value)}
-        />
-      </label>
-      <p>
-        When the app starts, it permanently deletes items that have been in the trash for this many days, from 1 to{" "}
-        {stored.maxTrashRetentionDays} (default 30).
-      </p>
-      <button disabled={busy || !valid || !changed || !!stored.problem} onClick={() => void save()}>
-        Save
-      </button>
+      <div className="settings-row">
+        <label htmlFor={uid + "-concurrency"}>Model calls at the same time</label>
+        <div className="settings-value">
+          <input
+            id={uid + "-concurrency"}
+            type="number"
+            min="1"
+            max={stored.maxConcurrency}
+            value={draft}
+            aria-label="Model calls at the same time"
+            onChange={(e) => setDraft(e.target.value)}
+          />
+        </div>
+        <p className="meta">
+          This applies to all profiles. It counts model calls that run at the same time. The default is 1. The maximum is{" "}
+          {stored.maxConcurrency}. A lower value does not stop running calls. It only limits new ones.
+        </p>
+      </div>
+      <div className="settings-row">
+        <label htmlFor={uid + "-trash-days"}>Days in the trash</label>
+        <div className="settings-value">
+          <input
+            id={uid + "-trash-days"}
+            type="number"
+            min="1"
+            max={stored.maxTrashRetentionDays}
+            value={daysDraft}
+            aria-label="Days in the trash"
+            onChange={(e) => setDaysDraft(e.target.value)}
+          />
+        </div>
+        <p className="meta">
+          When the app starts, it permanently deletes items that have been in the trash for this many days, from 1 to{" "}
+          {stored.maxTrashRetentionDays} (default 30).
+        </p>
+      </div>
+      <div className="actions settings-actions">
+        <button disabled={busy || !valid || !changed || !!stored.problem} onClick={() => void save()}>
+          Save
+        </button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </fieldset>
   );

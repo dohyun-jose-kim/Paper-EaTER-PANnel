@@ -70,7 +70,6 @@ textarea { width: 100%; font-family: inherit; }
 .field { display: grid; gap: 4px; margin: 8px 0; }
 .field.inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 fieldset { border: 0; margin: 8px 0; padding: 0; }
-.indent { margin: 4px 0 8px 24px; }
 progress { width: 100%; height: 8px; }
 
 /* Shared Fluid Left-Anchored Application Shell (#36) */
@@ -279,6 +278,36 @@ details { margin-top: 12px; }
     padding-left: 10px;
     border-left: 2px solid var(--rule);
   }
+}
+
+/* Settings screen: label | value | help rows in sections (O2 variant A) */
+.settings { container-type: inline-size; }
+.settings h2, .settings-section > legend {
+  width: 100%;
+  margin: 24px 0 0;
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 18px;
+  font-weight: 700;
+}
+.settings fieldset { min-width: 0; margin: 0; }
+.settings-row {
+  display: grid;
+  grid-template-columns: 200px 290px minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.settings-row > p, .settings-extra p { margin: 0; }
+.settings-value { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.settings-value input[type="number"] { width: 6rem; }
+.settings-extra { grid-column: 2 / -1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 8px; justify-items: start; }
+.settings-extra button { white-space: normal; text-align: left; }
+.settings-actions { justify-content: flex-end; }
+@container (max-width: 680px) {
+  .settings-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .settings-extra { grid-column: auto; }
 }
 
 /* NameEditor adaptive grid */

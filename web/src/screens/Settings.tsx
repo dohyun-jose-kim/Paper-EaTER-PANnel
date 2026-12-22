@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { getJSON, postJSON } from "../api/client";
 import { shortCall, useResource } from "../lib/hooks";
 import type { Selection } from "./Profiles";
@@ -8,6 +8,7 @@ import type { Limit, ProfileSettings } from "../api/types";
 type Usage = { cli: string; counted: number; possible: number; dayStarts: number; warning: boolean; hold: string; pending: string[] };
 
 function SettingsBody({ selection }: { selection: Selection }) {
+  const uid = useId();
   const stored = useResource(() => getJSON<ProfileSettings>("/api/settings"), [selection.scope], []);
   const usage = useResource(() => getJSON<Usage[]>("/api/usage"), [selection.scope], ["run"]);
   const [draft, edit] = useState<ProfileSettings>();
@@ -65,14 +66,13 @@ function SettingsBody({ selection }: { selection: Selection }) {
     edit({ ...config, limits });
   }
   return (
-    <div className="measure">
+    <div className="measure settings">
       <AppSettings />
-      <hr />
       <h2>Profile settings and daily limits</h2>
-      <div className="setup-row">
-        <label>
-          Settings and presets{" "}
-          <select disabled={busy} value={source} onChange={(e) => void copy(e.target.value)}>
+      <div className="settings-row">
+        <label htmlFor={uid + "-source"}>Settings and presets</label>
+        <div className="settings-value">
+          <select id={uid + "-source"} disabled={busy} value={source} onChange={(e) => void copy(e.target.value)}>
             <option value="">Current profile</option>
             {selection.profiles
               .filter((p) => p.id !== selection.active)
@@ -82,7 +82,7 @@ function SettingsBody({ selection }: { selection: Selection }) {
                 </option>
               ))}
           </select>
-        </label>
+        </div>
       </div>
       {source && (
         <p className="notice">
@@ -90,16 +90,16 @@ function SettingsBody({ selection }: { selection: Selection }) {
           history stay with their owners.
         </p>
       )}
-      <div className="cli-limit-list">
-        {["codex", "claude", "agy"].map((cli) => {
-          const lim = config.limits?.[cli] ?? { mode: "", value: 0 };
-          const prev = stored.data?.limits?.[cli];
-          const u = usage.data?.find((u) => u.cli === cli);
-          const lower = lim.mode === "hard" && (prev?.mode !== "hard" || prev.value > lim.value);
-          return (
-            <fieldset key={cli}>
-              <div className="cli-limit-row">
-                <strong className="mono">{cli}</strong>
+      {["codex", "claude", "agy"].map((cli) => {
+        const lim = config.limits?.[cli] ?? { mode: "", value: 0 };
+        const prev = stored.data?.limits?.[cli];
+        const u = usage.data?.find((u) => u.cli === cli);
+        const lower = lim.mode === "hard" && (prev?.mode !== "hard" || prev.value > lim.value);
+        return (
+          <fieldset key={cli}>
+            <div className="settings-row">
+              <strong className="mono">{cli}</strong>
+              <div className="settings-value">
                 <label>
                   Daily limit{" "}
                   <select value={lim.mode} onChange={(e) => change(cli, { ...lim, mode: e.target.value })}>
@@ -108,22 +108,25 @@ function SettingsBody({ selection }: { selection: Selection }) {
                     <option value="hard">Hard limit</option>
                   </select>
                 </label>
-                <div>
-                  {lim.mode ? (
-                    <input
-                      aria-label={cli + " call limit"}
-                      type="number"
-                      min="1"
-                      value={lim.value || ""}
-                      onChange={(e) => change(cli, { ...lim, value: Number(e.target.value) })}
-                    />
-                  ) : (
-                    <span className="meta">No limit</span>
-                  )}
-                </div>
+                {lim.mode ? (
+                  <input
+                    aria-label={cli + " call limit"}
+                    type="number"
+                    min="1"
+                    value={lim.value || ""}
+                    onChange={(e) => change(cli, { ...lim, value: Number(e.target.value) })}
+                  />
+                ) : (
+                  <span className="meta">No limit</span>
+                )}
               </div>
+              {u && (
+                <p className="meta mono">
+                  {u.dayStarts} starts today · {u.counted} counted in this allowance · {u.possible} possible starts
+                </p>
+              )}
               {lower && (
-                <div className="field indent">
+                <div className="settings-extra">
                   <label>
                     Apply limit{" "}
                     <select value={apply[cli] || ""} onChange={(e) => mode({ ...apply, [cli]: e.target.value })}>
@@ -134,11 +137,8 @@ function SettingsBody({ selection }: { selection: Selection }) {
                   </label>
                 </div>
               )}
-              {u && (
-                <div className="indent">
-                  <p className="meta mono">
-                    {u.dayStarts} starts today · {u.counted} counted in this allowance · {u.possible} possible starts
-                  </p>
+              {u && (u.warning || !!u.pending.length || u.hold) && (
+                <div className="settings-extra">
                   {u.warning && (
                     <p className="notice attention" role="status">
                       Daily warning threshold reached.
@@ -159,11 +159,11 @@ function SettingsBody({ selection }: { selection: Selection }) {
                   )}
                 </div>
               )}
-            </fieldset>
-          );
-        })}
-      </div>
-      <div className="actions">
+            </div>
+          </fieldset>
+        );
+      })}
+      <div className="actions settings-actions">
         <button type="button" className="primary" disabled={busy || !draft} onClick={() => void save()}>
           Save settings and presets
         </button>
