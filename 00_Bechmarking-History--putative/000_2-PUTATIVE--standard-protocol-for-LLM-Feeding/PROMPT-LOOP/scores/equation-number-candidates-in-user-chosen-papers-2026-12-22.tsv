@@ -1,0 +1,4 @@
+date	paper	pages	layout	candidates	with_text_left	alone_on_row	distinct_labels	note
+2026-12-22	natgen-review14	14	not checked	0	0	0	0	no printed equation number found
+2026-12-22	arxiv18	18	single column	5	5	0	5	label 2 printed at a line end but not detected; a miss candidate
+2026-12-22	natmeth24	24	not checked	2	2	0	2	same 2 numbers as known before

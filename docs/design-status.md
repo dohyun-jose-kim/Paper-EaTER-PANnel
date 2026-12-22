@@ -185,6 +185,35 @@ The user reviewed screenshots of the first screen implementation and asked for t
 
 **Confirmed (user, 2026-12-22).** Commit the record on both branches and sync: `dev`, `front-n-back`, `llm-centric-parser`, `output-spec` and `ui-design` move to the same commit and are pushed. `main` stays.
 
+### Next-round decisions and goals — 2026-12-22 (all branches)
+
+Decided before one combined run of the three branches. The user confirms the run before it starts.
+
+**Confirmed (user, 2026-12-22).**
+- **Native alerts ([#41](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/41)).** macOS shows four alerts. (1) Import finished. (2) Run error. (3) Review needed. A successful Run end and Review needed are one alert. Its text counts `k/n`: `n` is the number of papers of the same import batch, `k` the number of them that wait for review. A paper imported alone gives `1/1`. (4) CLI change: the existing alert stays. It reports calls paused because the CLI differs from the approved state; it is not a CLI error. The `complete` alert and the optional stage-progress setting are removed. This replaces the optional progress column of #41.
+- **Native Dashboard window ([#38](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/38)).** SwiftUI. Tailscale (macOS app) and Stats (exelban/stats) are references for principles only. The window shows a Dashboard summary. The work screens and the working Dashboard role stay in Chrome.
+- **Test papers ([#43](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/43)).** The user always chooses the test papers. The three named papers are used; the missing conditions stay open. [Record](../00_Bechmarking-History--putative/LLM-parser-decisions-and-experiments-history.md#6-test-papers-for-display-equations-2026-12-22-43).
+- **Not now.** Real runs and macOS checks (#23), profile acceptance (#24), several papers in one run.
+
+**LLM-Confirmed (2026-12-22, delegated; the user may change them).**
+- Trash period in Settings ([#22](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/22)): whole days, 1–365, default 30.
+- Native window: variant B, sidebar and detail ([comparison](../design/ui-design-comparisons/issue-38-native-dashboard-window-swiftui-alternatives.html)). The sidebar has Attention (review `k/n`) and the stages with paper counts; the detail lists the papers of the selected stage. A click opens the paper in Chrome at its stage. Toolbar: `Show panel`, `Open in Chrome`. Read-only. Not chosen: A stage rows, C paper table.
+- Menu bar panel: the line “x of y calls done” and the call progress bar go, because the Screen consequences forbid call counts; the panel shows paper progress instead.
+- Open layout items ([comparison](../design/ui-design-comparisons/ui-design-open-layout-items-review-settings-import-library-alternatives.html)):
+  - O1 Review below 960 px: variant B, the paper list becomes one select above the panes. Not chosen: A short labels.
+  - O2 Settings: variant A, label | value | help rows in sections. Finalize, Done and Trash keep the screen mapping of the design language. Not chosen: B stacked form, C settings table.
+  - O3 Import same-paper hint: variant A, a one-line notice under the row. Not chosen: B marker, C grouped first.
+  - O4 Library bottom: variant A, the duplicate links go; the Catalog stays under a rule heading. Not chosen: B tabs, C Catalog in Import.
+
+**Goals.**
+- `front-n-back`: F1 trash period field (#22). F2 test for a cancelled file picker (#34). F3 Go tests with the CropBox and `/Rotate 90` fixture PDFs of the LLM-free scripts: word box and page size cover the known marker (#39). F4 the alert set above (#41). F5 the native window and the six navigation directions, with the panel change (#38).
+- `llm-centric-parser`: P1 add `arxiv18` to the local paper list with its equation counts. P2 run the equation-number check without a model; list false positives and misses as counts. P3 record the development and unseen split (#43).
+- `ui-design`: U1 backlog reconciliation (done, [open-design.md](open-design.md#layout-backlog-for-ui-design)). U2 implement O1–O4. U3 after `front-n-back` is merged: the Review outline check on the fixture PDFs at two widths (#39).
+
+**Order.** F1 and F4 share Settings and the alerts; F4 and F5 share the launcher. So F1 → F4 → F5 in order; F2 and F3 run beside them. O2 waits for F1 in `ui-design`. P1–P3 run beside all. Each task is committed on its branch. A Claude Code Sonnet subagent implements each task; `gemini-4-neon-medium` in `agy` reviews the diff (user, 2026-12-22).
+
+**Acceptance limits.** macOS alerts and the native window are checked with unit tests, the Swift typecheck and the fake CLI. Their check in the real macOS app stays with the user.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.

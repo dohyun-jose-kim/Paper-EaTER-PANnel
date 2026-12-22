@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>#38 native Dashboard window — three SwiftUI layout alternatives</title>
+<style>
+  :root { --ink:#1c1a17; --muted:#6b6760; --rule:#d9d6d0; --link:#1a4fd6; --att:#9a5b00; --attbg:#fff6e0; --err:#b3261e; --errbg:#fdecea; }
+  * { box-sizing: border-box; }
+  body { margin: 24px; font: 14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--ink); background: #fff; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 0 0 8px; }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 16px; align-items: start; }
+  .variant > p { font-size: 13px; }
+  /* window frame: a neutral stand-in for a macOS window, not a copy of any app */
+  .win { border: 1px solid #b9b5ae; border-radius: 2px; background: #fff; overflow: hidden; }
+  .titlebar { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-bottom: 1px solid var(--rule); background: #f4f3f1; font-size: 13px; }
+  .dots { display: flex; gap: 5px; } .dots i { width: 10px; height: 10px; border-radius: 50%; background: #cfccc6; display: block; }
+  .titlebar .t { flex: 1; text-align: center; font-weight: 600; }
+  .bar { display: flex; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--rule); font-size: 13px; align-items: center; }
+  .bar .sp { flex: 1; }
+  button { font: inherit; font-size: 13px; padding: 2px 8px; border: 1px solid #8f8b84; background: #fff; border-radius: 2px; color: var(--ink); }
+  .notice { margin: 8px; padding: 6px 8px; border-left: 3px solid var(--att); background: var(--attbg); color: var(--att); font-size: 13px; }
+  .notice.err { border-color: var(--err); background: var(--errbg); color: var(--err); }
+  .notice a { color: inherit; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .sel { background: #eef2fc; box-shadow: inset 3px 0 0 var(--link); }
+  .entry { padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  .entry b { display: block; }
+  .status-err { color: var(--err); } .status-att { color: var(--att); }
+  .split { display: grid; grid-template-columns: 132px 1fr; min-height: 300px; }
+  .side { border-right: 1px solid var(--rule); font-size: 13px; }
+  .side div { display: flex; justify-content: space-between; padding: 4px 8px; }
+  .side .h { color: var(--muted); font-weight: 600; font-size: 12px; padding-top: 8px; }
+  .foot { padding: 6px 8px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); }
+  .rows .row { display: grid; grid-template-columns: 84px 1fr auto; gap: 8px; padding: 5px 8px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+  .rows .papers { padding: 0 8px 6px 100px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+  .rows .papers div { padding: 2px 0; }
+  .data { margin-top: 24px; border-top: 1px solid var(--rule); padding-top: 12px; font-size: 13px; }
+  .data li { margin: 2px 0; }
+  .ok { margin-top: 24px; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>#38 native Dashboard window — three SwiftUI layout alternatives</h1>
+<p class="muted"><b>LLM-Confirmed choice (2026-12-22, user may change):</b> B, sidebar and detail. See design-status.md.</p>
+<p class="muted">Design artifact for a user choice (2026-12-22). Not an implementation. Same data in all three. Static HTML stand-in for a SwiftUI window; the window frame is neutral and copies no app.</p>
+<p class="muted">Decided (user, 2026-12-22): SwiftUI, with Tailscale and Stats as references for principles only. The native window shows a Dashboard summary. Work screens and the working Dashboard role stay in Chrome. Every view can open the other two (#38).</p>
+
+<div class="grid">
+
+<!-- A -->
+<section class="variant">
+  <h2>A — Stage rows</h2>
+  <p>One column of the seven stages. A row shows the count with its unit and the worst status. The selected row lists its papers below it. Closest to the pipeline bar.</p>
+  <div class="win">
+    <div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="t">Paper-EaTER-PANnel — researcher</span><span style="width:40px"></span></div>
+    <div class="bar"><span>1 active pipeline</span><span class="sp"></span><button>Show panel</button><button>Open in Chrome</button></div>
+    <div class="notice">Review waiting: 1/3 papers of batch <span class="mono">b-07</span>. <a href="#">Open in Chrome</a></div>
+    <div class="rows">
+      <div class="row"><b>Profile</b><span class="muted">researcher</span><span></span></div>
+      <div class="row"><b>Import</b><span>1 paper</span><span class="muted">waiting</span></div>
+      <div class="row"><b>Plan</b><span>0 papers</span><span class="muted">–</span></div>
+      <div class="row"><b>Run</b><span>1 paper</span><span>running</span></div>
+      <div class="row sel"><b>Review</b><span>2 papers</span><span class="status-att">waiting</span></div>
+      <div class="papers">
+        <div><span class="mono">p-3f2a</span> Synthetic title for a two-line wrap check in the window</div>
+        <div><span class="mono">p-91c0</span> Short synthetic title <span class="status-err">· error</span></div>
+      </div>
+      <div class="row"><b>Finalize</b><span>0 papers</span><span class="muted">–</span></div>
+      <div class="row"><b>Done</b><span>5 papers</span><span class="muted">done</span></div>
+    </div>
+    <div class="foot">Click a paper: Chrome opens it at its stage.</div>
+  </div>
+</section>
+
+<!-- B -->
+<section class="variant">
+  <h2>B — Sidebar and detail</h2>
+  <p>Stages in a sidebar with counts; the detail lists the papers of the selected stage as list entries. A wider window; more papers visible at once.</p>
+  <div class="win">
+    <div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="t">Paper-EaTER-PANnel — researcher</span><span style="width:40px"></span></div>
+    <div class="bar"><span>1 active pipeline</span><span class="sp"></span><button>Show panel</button><button>Open in Chrome</button></div>
+    <div class="split">
+      <div class="side">
+        <div class="h">Attention</div>
+        <div class="status-att"><span>Review</span><span>1/3</span></div>
+        <div class="h">Stages</div>
+        <div><span>Import</span><span>1</span></div>
+        <div><span>Plan</span><span>0</span></div>
+        <div><span>Run</span><span>1</span></div>
+        <div class="sel"><span>Review</span><span>2</span></div>
+        <div><span>Finalize</span><span>0</span></div>
+        <div><span>Done</span><span>5</span></div>
+      </div>
+      <div>
+        <div class="entry"><span class="mono">p-3f2a · batch b-07</span><b>Synthetic title for a two-line wrap check in the window</b><span class="status-att">Review: waiting</span></div>
+        <div class="entry"><span class="mono">p-91c0</span><b>Short synthetic title</b><span class="status-err">Run: error</span></div>
+      </div>
+    </div>
+    <div class="foot">Counts are papers. Click a paper: Chrome opens it at its stage.</div>
+  </div>
+</section>
+
+<!-- C -->
+<section class="variant">
+  <h2>C — Paper table</h2>
+  <p>One table of the profile's open papers, attention rows first. No stage navigation; the stage is a column. Densest; finished papers are one summary line.</p>
+  <div class="win">
+    <div class="titlebar"><span class="dots"><i></i><i></i><i></i></span><span class="t">Paper-EaTER-PANnel — researcher</span><span style="width:40px"></span></div>
+    <div class="bar"><span>1 active pipeline</span><span class="sp"></span><button>Show panel</button><button>Open in Chrome</button></div>
+    <table>
+      <thead><tr><th>Paper</th><th>Stage</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><span class="mono">p-3f2a</span><br>Synthetic title for a two-line wrap check in the window</td><td>Review</td><td class="status-att">waiting · 1/3</td></tr>
+        <tr><td><span class="mono">p-91c0</span><br>Short synthetic title</td><td>Run</td><td class="status-err">error</td></tr>
+        <tr><td><span class="mono">p-07bd</span><br>Another synthetic title</td><td>Run</td><td>running</td></tr>
+        <tr><td><span class="mono">p-c412</span><br>Imported synthetic title</td><td>Import</td><td class="muted">waiting</td></tr>
+      </tbody>
+    </table>
+    <div class="foot">5 papers done. Click a row: Chrome opens the paper at its stage.</div>
+  </div>
+</section>
+
+</div>
+
+<div class="data">
+  <b>Shared data</b>
+  <ul>
+    <li>Profile <span class="mono">researcher</span>. Batch <span class="mono">b-07</span> imported 3 papers; 1 of them waits for review (alert text "1/3").</li>
+    <li>Papers: 1 at Import, 1 running, 1 Run error, 1 Review waiting, 5 done. Titles are synthetic.</li>
+  </ul>
+  <b>Common to all variants</b>
+  <ul>
+    <li>No call counts (Screen consequences). Counts are papers, with the unit.</li>
+    <li>"Show panel" opens the menu bar panel; "Open in Chrome" activates the working Dashboard or opens it once. A click never approves, runs or switches the profile.</li>
+    <li>The window is read-only. Work happens in Chrome.</li>
+    <li>The existing panel line "x of y calls done" conflicts with the Screen consequences; the F5 task replaces it with paper progress.</li>
+  </ul>
+</div>
+<p class="ok muted">Rendering: checked in headless Chrome only, not on macOS. SwiftUI rendering will differ in fonts and controls.</p>
+</body>
+</html>

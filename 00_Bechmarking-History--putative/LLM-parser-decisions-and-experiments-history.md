@@ -45,6 +45,7 @@ Rules:
 | 12-18 | First runs with the app default model. Most of the paper text was missing. | `32b7a73`, `4df8b65`, [#44](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/44) |
 | 12-20 | Three single runs compared model and effort. The user set the whole-paper default. Two more runs compared astra `low` and `medium` on a second paper. | Section 5 |
 | 12-21 | First real model call with the app, one astra `medium` run. The text was complete. | Section 5 |
+| 12-22 | Printed equation numbers counted in three user-chosen papers, without a model. | Section 6, [#43](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/43) |
 
 ## 3. User decisions
 
@@ -94,6 +95,8 @@ The user chose each option from alternatives that used the same example data. Th
 | 12-20 | Review shows the PDF and the result Markdown side by side, with a toggle between preview and raw text. | User decision | Same |
 | 12-20 | The app checks the result for omitted text without an LLM and only warns. | The stored incomplete and complete results differ clearly | [`design-status.md`](../docs/design-status.md#check-for-omitted-text) |
 | 12-20 | No restriction of CLI versions in the app. | The runs of 12-20 used a Codex version that the app rejected | Same |
+| 12-22 | Test papers are always chosen by the user. The agent does not search for or download papers. | User decision | [#43](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/43) |
+| 12-22 | For #43, use the three papers the user named: natgen-review14, natmeth24 and a new paper, `arxiv18`. Conditions that they do not meet stay open in #43. | Section 6 | Same |
 
 ## 4. Experiments up to 2026-12-15
 
@@ -218,7 +221,24 @@ An agent compared every wording difference with the PDF:
 
 **Limits.** One paper and one run. No judge evaluated the output, and nobody compared the text with the PDF by hand. The cause of the longer wall time is unknown. The comparison cannot separate an effect of the app from run-to-run variation.
 
-## 6. Open items
+## 6. Test papers for display equations, 2026-12-22 (#43)
+
+**Question.** Do the three papers the user named give the equation material that #43 needs?
+
+**Setup.** `eq_number_words` of the [LLM-free check script](000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/SCRIPTS-without-LLM/check_converted_markdown_against_pdf_without_llm.py) on each PDF. Poppler `pdftotext -bbox -cropbox`. No model call. Counts: [`equation-number-candidates-in-user-chosen-papers-2026-12-22.tsv`](000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROMPT-LOOP/scores/equation-number-candidates-in-user-chosen-papers-2026-12-22.tsv).
+
+**Observations**
+
+- natgen-review14: no printed equation number.
+- `arxiv18` (new, 18 pages, single column): 5 candidates. Equation number 2 is printed at a line end but the detector does not report it.
+- natmeth24: the 2 known numbers.
+- No candidate is alone on its row. So the three papers have no number centred on a multi-line equation.
+
+**Not covered.** Equations in a two-column layout, numbers centred on multi-line equations, and a numbered table cell or list item near an equation. These stay open in #43.
+
+**Limits.** The detector finds candidates only. Its misses are not counted by hand.
+
+## 7. Open items
 
 | Item | Owner |
 |---|---|
