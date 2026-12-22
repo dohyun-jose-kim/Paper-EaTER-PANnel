@@ -327,5 +327,7 @@ export type Consistency = { state: "pending" | "running" | "done" | "failed"; ch
 export type AppSettings = {
   concurrency: number;
   maxConcurrency: number;
+  trashRetentionDays: number;
+  maxTrashRetentionDays: number;
   problem?: string; // settings.json is broken; the values are defaults
 };

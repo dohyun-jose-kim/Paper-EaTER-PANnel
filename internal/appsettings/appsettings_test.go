@@ -41,6 +41,51 @@ func TestRangeIsChecked(t *testing.T) {
 			t.Errorf("concurrency %d: %v", n, err)
 		}
 	}
+	for _, n := range []int{-1, 0, 366, 3650} {
+		if err := s.Set(Values{Concurrency: 1, TrashRetentionDays: n}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("trash days %d: %v", n, err)
+		}
+	}
+	for _, n := range []int{1, 365} {
+		if err := s.Set(Values{Concurrency: 1, TrashRetentionDays: n}); err != nil {
+			t.Errorf("trash days %d: %v", n, err)
+		}
+	}
+}
+
+func TestEarlierTrashPeriodsLoad(t *testing.T) {
+	for stored, want := range map[string]int{"0": 30, "366": 366, "3650": 3650} {
+		path := filepath.Join(t.TempDir(), "settings.json")
+		os.WriteFile(path, []byte(`{"schema":1,"concurrency":2,"trashRetentionDays":`+stored+`}`), 0600)
+		s := Open(path)
+		if s.Problem() != nil || s.Get() != (Values{2, want}) {
+			t.Fatalf("%s: %+v %v", stored, s.Get(), s.Problem())
+		}
+		// Changing the other field keeps the period.
+		if _, err := s.Update(func(v *Values) { v.Concurrency = 3 }); err != nil {
+			t.Fatalf("%s: %v", stored, err)
+		}
+		if got := Open(path).Get(); got != (Values{3, want}) {
+			t.Fatalf("%s reload: %+v", stored, got)
+		}
+		// A new period must be inside the bounds.
+		if err := s.Set(Values{3, 1000}); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%s set: %v", stored, err)
+		}
+		// Set writes every field: writing the earlier value again is a new value.
+		if want > MaxTrashRetentionDays {
+			if err := s.Set(Values{3, want}); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("%s set same: %v", stored, err)
+			}
+		}
+	}
+	for _, stored := range []string{"-1", "3651"} {
+		path := filepath.Join(t.TempDir(), "settings.json")
+		os.WriteFile(path, []byte(`{"trashRetentionDays":`+stored+`}`), 0600)
+		if s := Open(path); s.Problem() == nil || s.Get() != Defaults() {
+			t.Fatalf("%s: %+v %v", stored, s.Get(), s.Problem())
+		}
+	}
 }
 
 func TestBrokenFileIsReportedAndKept(t *testing.T) {
