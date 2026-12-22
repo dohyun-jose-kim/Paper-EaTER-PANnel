@@ -90,18 +90,27 @@ export function PdfPage({ path, page, boxes, reveal }: { path: string; page: num
     <div className="sheet">
       <canvas ref={canvas} aria-label={`Source PDF, page ${page}`} />
       {shown?.page === page &&
-        boxes.map((b, i) => (
-          <i
-            key={i}
-            ref={i === 0 ? outline : undefined}
-            style={{
-              left: `${(b.XMin / shown.width) * 100}%`,
-              top: `${(b.YMin / shown.height) * 100}%`,
-              width: `${((b.XMax - b.XMin) / shown.width) * 100}%`,
-              height: `${((b.YMax - b.YMin) / shown.height) * 100}%`,
-            }}
-          />
-        ))}
+        boxes
+          // The outline stays on the page, as the figure crop does (poppler.Crop).
+          // A box with no area on the page is not drawn.
+          .map((box) => {
+            const x = (v: number) => Math.min(Math.max(v, 0), shown.width);
+            const y = (v: number) => Math.min(Math.max(v, 0), shown.height);
+            return { XMin: x(box.XMin), YMin: y(box.YMin), XMax: x(box.XMax), YMax: y(box.YMax) };
+          })
+          .filter((b) => b.XMax > b.XMin && b.YMax > b.YMin)
+          .map((b, i) => (
+            <i
+              key={i}
+              ref={i === 0 ? outline : undefined}
+              style={{
+                left: `${(b.XMin / shown.width) * 100}%`,
+                top: `${(b.YMin / shown.height) * 100}%`,
+                width: `${((b.XMax - b.XMin) / shown.width) * 100}%`,
+                height: `${((b.YMax - b.YMin) / shown.height) * 100}%`,
+              }}
+            />
+          ))}
       {error && <p className="notice error">{error}</p>}
     </div>
   );
