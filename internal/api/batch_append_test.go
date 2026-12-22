@@ -106,5 +106,10 @@ func TestBatchAppend(t *testing.T) {
 	if len(reg.Entries) != 2 {
 		t.Fatalf("register: %+v", reg)
 	}
+	// Registration announces the import: n counts the two registered papers.
+	alerts, err := s.currentAlerts(ctx)
+	if err != nil || len(alerts) != 1 || alerts[0].ID != "batch:"+open.ID+":import" || alerts[0].Total != 2 || !alerts[0].Own {
+		t.Fatalf("import alert: %+v %v", alerts, err)
+	}
 	upload("/api/batch/append?batch="+open.ID, 409, b) // batch closed by register
 }

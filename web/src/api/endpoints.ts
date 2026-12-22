@@ -33,6 +33,8 @@ export const lifecycle = () => getJSON<Lifecycle>("/api/lifecycle");
 export const quit = (choice: string) => postJSON<unknown>("/api/quit", { choice, source: "tab" });
 export const answer = (id: string, choice: string) => postJSON<unknown>("/api/answer", { id, choice });
 export const closing = () => postJSON<unknown>("/api/closing", {}, true);
+/** Asks the launcher to show its native window or its menu bar panel. */
+export const showLauncher = (view: "window" | "panel") => postJSON<unknown>("/api/launcher/show", { view });
 export const cancelCall = (current: string) => postJSON<unknown>("/api/cancel-call", { current });
 
 export const notices = () => getJSON<Notice[]>("/api/notices");

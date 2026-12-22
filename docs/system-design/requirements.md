@@ -90,7 +90,7 @@ The [UX decisions](../design-status.md#frontend-and-launcher-decisions) define t
 | Import and profile | Test no profile, selection, creation and retry. Two PDFs selected together must stop before upload. Verify successive single uploads independently. |
 | Workflow | Compare grid alignment and long text at several widths. Open the same run directly and from its diagram. Test concurrent calls with pending reviews, a failed save and approval awaiting Apply. |
 | Navigation | Exercise all six paths among the native window, panel and Chrome. Duplicate Chrome tabs identify the restriction and cannot operate the Dashboard. A reconnect must not duplicate work. |
-| Notifications | Test required actions, pipeline completion and failure with defaults. Check optional progress messages, permission denial and stale actions. |
+| Notifications | Test the four alerts: import finished, run error, review needed (`k/n` per import batch, which includes a successful run end) and CLI change. Check permission denial and stale actions. |
 | Source evidence | Check the [coordinate contract](contracts.md#source-coordinates-and-comparison-views) with offsets and rotation. Compare crops, extracted boxes and Review outlines at two widths. |
 
 ## Unresolved empirical evidence

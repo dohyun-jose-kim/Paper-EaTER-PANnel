@@ -40,7 +40,7 @@ if $dev; then
   plutil -insert PEPDevFakeCLI -bool true "$app/Contents/Info.plist"
 fi
 swiftc -O -swift-version 6 -warnings-as-errors -module-cache-path "$TMPDIR/swift-modules" \
-  -o "$app/Contents/MacOS/Launcher" "$here/launcher/main.swift"
+  -o "$app/Contents/MacOS/Launcher" "$here/launcher/main.swift" "$here/launcher/dashboard.swift"
 first() { "$@" 2>&1 | head -1 | tr -d '"\\'; }
 cat > "$app/Contents/Resources/support-manifest.json" <<JSON
 {
