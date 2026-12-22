@@ -127,6 +127,60 @@ The user reviewed screenshots of the first screen implementation and asked for t
 
 **Confirmed (user, 2026-12-22).** The old browser tests are no longer used and are removed: `browser_test.go`, `dashboard_ui_test.go`, `document_ui_e2e_test.go`, `export_ui_e2e_test.go`, `import_selection_test.go`, `plan_ui_e2e_test.go`, `profile_e2e_test.go`, `quota_e2e_test.go`, `review_ui_e2e_test.go`, `ui_e2e_test.go` in `internal/api/`. `chromedp` left `go.mod`. `TestUIServing` stays. The remaining `internal/api` tests pass. Some checks of the removed tests are not covered by `scripts/test`: the quota hold and recovery, a duplicate Dashboard tab, failed review loads, unsaved edits and the plan preset race (#31). Whether to restore them is open.
 
+### Backend reinforcement plan — 2026-12-22 (`front-n-back`)
+
+**Confirmed (user, 2026-12-22).**
+- The server work happens on `front-n-back`. It is then merged into `ui-design`.
+- The run of several papers at once is deferred. Plan keeps blocking two or more papers.
+- The checks of the removed browser tests come back as Go tests at the server level. They run without a browser.
+- `ui-design` and `front-n-back` were pushed. Then every branch except `main` was brought to the same commit as `dev` (`ae78965`) and pushed. This pulls `dev` forward now; the earlier order merged into `dev` only at the end of the round.
+
+**Goals.**
+- G1: a reload of the Run screen keeps the plan table, the prompt name and the plan digest.
+- G2: the paper list does not read the files of every paper again. The list comes in pages.
+- G3: the side list and the stage bar change without a reload flicker.
+- G4: PDFs can be added to an open import batch. The batch and the chosen actions stay.
+- G5: the five situations of the removed browser tests are checked by Go tests without a browser.
+
+**Out of scope.** The run of several papers at once, #22, #41, #38, #34, #39 and the name spelling change #45.
+
+**Implemented (G1, plan read-back).**
+- `GET /api/plans/{runId}` returns the same draft response as `POST /api/plans`: run ID, digest, call count, calls per route, benchmark rows and the prompt (mode, name, base version, warning). It reads the frozen `plan.json`. The prompt comes from the frozen calls.
+- The route checks that the paper belongs to the active profile, like approve.
+- After a reload, Run restores the newest draft as an approvable draft, or shows the plan of the shown run. A restored draft sets no unsaved flag: the server already keeps it.
+
+**Implemented (G4, add PDFs to an open batch).**
+- `POST /api/batch/append?batch=<id>` takes PDFs as `file` parts and returns the whole batch. Existing rows keep their IDs. New rows come last. A wrong or missing batch gives 409. If one file fails, the batch keeps its old rows.
+- Import calls append when a batch is open, so the chosen actions stay. A new batch starts with blank actions. After a 409, Import closes its batch only when the server has no open batch.
+- Duplicates follow the existing rule: a PDF added twice becomes its own row with the same digest; the library hint comes from `workspace.Similar`. The user chooses an action per row.
+
+**LLM-Proposed.** The batch ID of append is a query parameter, so the body holds only PDFs.
+
+**Implemented (G2, list summary and pages).**
+- The server keeps each paper's list record in memory. Every `notify` drops the record of its paper; a notification without a paper drops all records. A metadata correction drops all records.
+- `GET /api/papers` without `limit` still returns the whole list. With `limit` (1–500), `offset` and `q` (text in title and file name) it returns `{items, total}`. Library asks for pages; the "All" view uses the whole list.
+
+**LLM-Proposed (G2).**
+- The summary is not written to a file. A crash between a state change and its notification would leave a stale file. The memory cache is rebuilt on demand after a start.
+- A paper in the Run stage and a paper with an unfinished Apply are not cached. A run changes state without a notification. The blocking reason of an Apply can depend on the names of other papers.
+- There is no warm-up at start. The first list after a start computes the records as before.
+
+**Implemented (G3, live rows).**
+- After each notification with a paper, the server computes that paper's record in the background and sends one `paper-summary` event. It never computes inside `notify`, because callers can hold the paper lock. Several notifications for one paper give one computation.
+- With profiles, the event goes out only for a paper of the active profile. Notifications stay profile-scoped.
+- The screens share one paper list per profile (`web/src/lib/papers.ts`). A `paper-summary` event replaces one row. `paper`, `trash`, `resync` and `profile` events fetch the list again. A screen that opens later shows the kept list at once, so the side list and the stage bar do not flicker.
+
+**Implemented (G5, restored checks).** `internal/api/restored_checks_test.go` checks at the server level, without a browser:
+- `TestQuotaHoldAndRecovery`: a provider quota holds two of three calls; an attempt with a wrong generation gives 409; after recovery the run settles with three counted calls.
+- `TestDuplicateDashboardStream`: a second page gets no stream and is not counted; its commands give 403; a reload of the same page is not a duplicate; after the first page closes, the second can claim.
+- `TestReviewReadFailures`: an invalid or unknown paper gives an error and no snapshot; a paper without a run gives an empty snapshot; a failed preview writes nothing.
+- `TestEditedResponseVersionConflict`: an edit on an old response version gives 409 `version_conflict`, writes nothing, and succeeds on the current version.
+- `TestTwoDraftsApproveOnlyMatchingDigest` (#31, server part): two drafts of one paper; an approval with the other draft's digest gives 409 and queues nothing; only the approved draft runs.
+
+**Not covered (browser only).** Screen texts, Retry, disabled buttons, a kept edit after a failed save, and the dropped draft when a preset loads during a slow build. A preview carries no snapshot version, so a stale preview is refused only at confirm (existing `TestLoopIntegration`). The version-conflict test uses the suspended three-call page run, because a whole-paper run has no review items to edit.
+
+**Checks (2026-12-22).** `go vet ./...` and `go test ./...` pass, including the restored checks. `npm run typecheck` passes. `scripts/test` passes 27 of 27; the new check reloads the Run screen before approval and finds the same plan table, prompt and Approve button. The driver accepts leave-page dialogs.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/hex"
@@ -19,11 +20,13 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/cli"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/benchmark"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/importer"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/plan"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/protocol"
@@ -61,6 +64,7 @@ func (s *Server) loopRoutes(m *http.ServeMux) {
 		"GET /api/papers/{id}":            s.getPaper,
 		"POST /api/papers":                s.upload,
 		"POST /api/plans":                 s.createPlan,
+		"GET /api/plans/{runId}":          s.getPlan,
 		"POST /api/plans/{runId}/approve": s.approve,
 		"GET /api/review":                 s.loopReview,
 		"POST /api/review/responses":      s.respond,
@@ -115,7 +119,7 @@ func (s *Server) registerRoutes(m *http.ServeMux, routes map[string]handler) {
 				}
 				expected := "application/json"
 				limit := int64(1 << 20)
-				if pattern == "POST /api/papers" || pattern == "POST /api/batch/open" {
+				if pattern == "POST /api/papers" || pattern == "POST /api/batch/open" || pattern == "POST /api/batch/append" {
 					expected = "multipart/form-data"
 					limit = 200 << 20
 				} // LLM-Proposed request limits.
@@ -179,14 +183,19 @@ func owner(id string) (string, error) {
 
 // LLM-Proposed: version refresh notifications in publication order within each SSE epoch.
 func (s *Server) notify(kind, p, run string) {
+	s.invalidateSummary(p)
 	s.noticeMu.Lock()
 	defer s.noticeMu.Unlock()
 	s.noticeVersion++
+	real := p
 	if s.cfg.Workspace != nil {
 		p, run = "", ""
 	}
 	b, _ := json.Marshal(Notification{p, run, s.noticeVersion})
 	s.Publish(kind, b)
+	if real != "" {
+		s.publishSummary(real)
+	}
 }
 func (s *Server) paper(p string) (importer.Paper, error) {
 	var rec importer.Paper
@@ -256,36 +265,59 @@ func (s *Server) upload(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return d.PaperRecord, err
 }
 func (s *Server) listPapers(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var ids []string
 	if s.cfg.Workspace != nil {
 		es, err := s.cfg.Workspace.Entries(r.Context(), requestOwner(r.Context()), false)
 		if err != nil {
 			return nil, err
 		}
-		out := []PaperRecord{}
 		for _, entry := range es {
-			d, err := s.detail(r.Context(), entry.ID)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, d.PaperRecord)
+			ids = append(ids, entry.ID)
 		}
+	} else {
+		dirs, err := os.ReadDir(s.cfg.Root)
+		if err != nil {
+			return nil, err
+		}
+		for _, dir := range dirs {
+			if dir.IsDir() && digestID(dir.Name()) {
+				ids = append(ids, dir.Name())
+			}
+		}
+	}
+	q := r.URL.Query()
+	limit, offset := -1, 0
+	if v, ok := q["limit"]; ok {
+		n, err := strconv.Atoi(v[0])
+		if err != nil || n < 1 || n > 500 {
+			return nil, invalid("limit must be 1 to 500")
+		}
+		limit = n
+	}
+	if v := q.Get("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return nil, invalid("offset must be 0 or more")
+		}
+		offset = n
+	}
+	query := strings.ToLower(q.Get("q"))
+	out := []PaperRecord{}
+	for _, id := range ids {
+		rec, err := s.summary(r.Context(), id)
+		if err != nil {
+			return nil, err
+		}
+		if query == "" || strings.Contains(strings.ToLower(rec.Title+" "+rec.Filename), query) {
+			out = append(out, rec)
+		}
+	}
+	if limit < 0 {
 		return out, nil
 	}
-	dirs, err := os.ReadDir(s.cfg.Root)
-	if err != nil {
-		return nil, err
-	}
-	out := []PaperRecord{}
-	for _, dir := range dirs {
-		if dir.IsDir() && digestID(dir.Name()) {
-			d, e := s.detail(r.Context(), dir.Name())
-			if e != nil {
-				return nil, e
-			}
-			out = append(out, d.PaperRecord)
-		}
-	}
-	return out, nil
+	total := len(out)
+	out = out[min(offset, total):]
+	return PaperPage{Items: out[:min(limit, len(out))], Total: total}, nil
 }
 func (s *Server) getPaper(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return s.detail(r.Context(), r.PathValue("id"))
@@ -508,9 +540,16 @@ func (s *Server) build(ctx context.Context, in PlanRequest, custom *protocol.Cus
 		log.Printf("plan build for %s: %v", in.Paper, e)
 		return nil, invalid("could not freeze the paper and route")
 	}
-	out := DraftResponse{RunID: cfg.RunID, Digest: d.Digest, CallCount: len(d.Plan.Calls), Benchmark: []PlanBenchmark{}}
+	out := draftResponse(cfg.RunID, d.Digest, d.Plan, b)
+	s.notify("plan", in.Paper, cfg.RunID)
+	return out, nil
+}
+
+// draftResponse is the plan table and prompt that both build and getPlan return.
+func draftResponse(runID, digest string, p scheduler.Plan, bench []benchmark.Record) DraftResponse {
+	out := DraftResponse{RunID: runID, Digest: digest, CallCount: len(p.Calls), Benchmark: []PlanBenchmark{}}
 	indices := map[RouteCount]int{}
-	for _, c := range d.Plan.Calls {
+	for _, c := range p.Calls {
 		k := RouteCount{Kind: c.TaskKind, Profile: c.Profile, AccountVersion: c.Account.Version}
 		i, ok := indices[k]
 		if !ok {
@@ -519,8 +558,14 @@ func (s *Server) build(ctx context.Context, in PlanRequest, custom *protocol.Cus
 			out.Calls = append(out.Calls, k)
 		}
 		out.Calls[i].Count++
+		if out.Prompt == nil && c.PromptMode != "" {
+			out.Prompt = &DraftPrompt{Mode: c.PromptMode, Name: c.PromptName, BaseVersion: cmp.Or(c.PromptVersion, protocol.PromptVersion)}
+			if c.PromptMode == "replace" {
+				out.Prompt.Warning = replaceWarning
+			}
+		}
 	}
-	for _, row := range b {
+	for _, row := range bench {
 		for _, k := range out.Calls {
 			if row.Kind == k.Kind && row.CLI == k.CLI && row.Model == k.Model {
 				out.Benchmark = append(out.Benchmark, PlanBenchmark{row.Kind, row.CLI, row.Model, row.Calls, row.Outcomes, row.P50, row.P90, row.Max, row.Tokens, row.UsageSource, row.UsageCalls, row.Cohorts, row.Agreement, row.Scored, row.Accuracy})
@@ -528,14 +573,35 @@ func (s *Server) build(ctx context.Context, in PlanRequest, custom *protocol.Cus
 			}
 		}
 	}
-	if custom != nil {
-		out.Prompt = &DraftPrompt{Mode: custom.Mode, Name: custom.Name, BaseVersion: protocol.PromptVersion}
-		if custom.Mode == "replace" {
-			out.Prompt.Warning = replaceWarning
-		}
+	return out
+}
+
+// getPlan reads a frozen plan back, so a reload keeps the plan table.
+func (s *Server) getPlan(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("runId")
+	p, e := owner(id)
+	if e != nil {
+		return nil, e
 	}
-	s.notify("plan", in.Paper, cfg.RunID)
-	return out, nil
+	unlock := s.cfg.Loop.Scheduler.LockPaper(p)
+	defer unlock()
+	entry, base, e := s.location(p)
+	if e != nil {
+		return nil, e
+	}
+	b, e := readInside(base, filepath.Join(entry.Directory(), "runs", id, "plan.json"))
+	if e != nil {
+		return nil, e
+	}
+	var pl scheduler.Plan
+	if e = json.Unmarshal(b, &pl); e != nil {
+		return nil, e
+	}
+	bench, e := s.workspaceBenchmarks(r.Context())
+	if e != nil {
+		return nil, e
+	}
+	return draftResponse(id, paperfs.Digest(b), pl, bench), nil
 }
 func (s *Server) approve(_ http.ResponseWriter, r *http.Request) (any, error) {
 	var in ApproveRequest

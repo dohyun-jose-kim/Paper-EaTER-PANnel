@@ -29,6 +29,9 @@ export async function connect(port) {
       m.error ? reject(new Error(JSON.stringify(m.error))) : resolve(m.result);
     } else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
       logs.push("console error: " + m.params.args.map((a) => a.value ?? a.description).join(" "));
+    } else if (m.method === "Page.javascriptDialogOpening") {
+      // Accept leave-page and confirm dialogs, so a reload does not block.
+      send("Page.handleJavaScriptDialog", { accept: true }).catch(() => {});
     } else if (m.method === "Runtime.exceptionThrown") {
       logs.push("exception: " + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text));
     }
@@ -65,6 +68,11 @@ export async function connect(port) {
     async go(url) {
       await send("Page.navigate", { url });
       await sleep(500);
+    },
+    // reload keeps the URL; the token stays in sessionStorage.
+    async reload() {
+      await send("Page.reload", {});
+      await sleep(800);
     },
     async files(selector, paths) {
       const { root } = await send("DOM.getDocument", {});

@@ -136,7 +136,7 @@ func (s *Server) checkCommandOwner(ctx context.Context, pattern string, r *http.
 		entry = r.PathValue("id")
 	case "GET /api/review", "GET /api/result", "GET /api/result/image", "GET /api/name", "GET /api/export":
 		entry = r.URL.Query().Get("paper")
-	case "POST /api/plans/{runId}/approve":
+	case "POST /api/plans/{runId}/approve", "GET /api/plans/{runId}":
 		id, err := owner(r.PathValue("runId"))
 		if err != nil {
 			return err

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"mime/multipart"
 	"net/http"
 	"os"
 	"os/exec"
@@ -47,7 +48,7 @@ func (s *Server) batchRoutes(m *http.ServeMux) {
 			}
 			return map[string]string{"id": id}, nil
 		},
-		"POST /api/batch/open": s.openBatch, "POST /api/batch/discard": s.discardBatch, "POST /api/batch/register": s.commitBatch,
+		"POST /api/batch/open": s.openBatch, "POST /api/batch/append": s.appendBatch, "POST /api/batch/discard": s.discardBatch, "POST /api/batch/register": s.commitBatch,
 		"POST /api/catalog/link": s.linkCatalog, "POST /api/library/unlink": s.unlinkEntry, "POST /api/bibliography": s.correctMetadata,
 	})
 }
@@ -98,49 +99,97 @@ func (s *Server) openBatch(_ http.ResponseWriter, r *http.Request) (any, error) 
 			os.RemoveAll(dir)
 		}
 	}()
+	rows, files, err := s.readUploads(r.Context(), mr, b.owner, dir)
+	if err != nil {
+		return nil, err
+	}
+	b.Rows, b.files = rows, files
+	s.profile.batch = b
+	return b, nil
+}
+
+// readUploads stores every "file" part in dir and returns its rows. Rows get
+// the same checks whether the batch opens or grows. On error it removes the
+// PDFs it wrote, so the caller can keep its batch unchanged.
+func (s *Server) readUploads(ctx context.Context, mr *multipart.Reader, owner, dir string) (rows []inputRow, files map[string]workspace.Source, err error) {
+	files = map[string]workspace.Source{}
+	var written []string
+	defer func() {
+		if err != nil {
+			for _, p := range written {
+				os.Remove(p)
+			}
+		}
+	}()
 	for {
 		part, err := mr.NextPart()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		name := filepath.Base(part.FileName())
 		if part.FormName() != "file" || name == "." {
-			return nil, invalid("expected a named PDF")
+			return nil, nil, invalid("expected a named PDF")
 		}
 		id := workspace.ID()
 		path := filepath.Join(dir, id+".pdf")
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
+		written = append(written, path)
 		_, err = io.Copy(f, part)
 		err = errors.Join(err, f.Close(), part.Close())
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		rec, err := importer.ImportUpload(r.Context(), dir, path, name)
+		rec, err := importer.ImportUpload(ctx, dir, path, name)
 		if err != nil {
-			return nil, invalid("Could not read PDF: " + name)
+			return nil, nil, invalid("Could not read PDF: " + name)
 		}
-		title, journal := readBibliography(r.Context(), path)
-		b.files[id] = workspace.Source{Digest: rec.Digest, Filename: name, Pages: len(rec.Pages), Title: title, Journal: journal}
+		title, journal := readBibliography(ctx, path)
+		files[id] = workspace.Source{Digest: rec.Digest, Filename: name, Pages: len(rec.Pages), Title: title, Journal: journal}
 		known := title
 		if known == "" {
 			known = strings.TrimSuffix(name, filepath.Ext(name))
 		}
-		similar, err := s.cfg.Workspace.Similar(r.Context(), b.owner, "", rec.Digest, readFirstDOI(r.Context(), path), known)
+		similar, err := s.cfg.Workspace.Similar(ctx, owner, "", rec.Digest, readFirstDOI(ctx, path), known)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		b.Rows = append(b.Rows, inputRow{id, name, rec.Digest, title, journal, similar})
+		rows = append(rows, inputRow{id, name, rec.Digest, title, journal, similar})
 	}
-	if len(b.Rows) == 0 {
-		return nil, invalid("select at least one PDF")
+	if len(rows) == 0 {
+		return nil, nil, invalid("select at least one PDF")
 	}
-	s.profile.batch = b
+	return rows, files, nil
+}
+
+// appendBatch adds PDFs to the open batch. The batch id is the query
+// parameter ?batch=<id>, so the body holds only "file" parts. Existing rows,
+// their ids and the user's decisions stay. A row follows the same duplicate
+// rules as in openBatch: it is a new row, and Similar finds library papers.
+func (s *Server) appendBatch(_ http.ResponseWriter, r *http.Request) (any, error) {
+	s.profile.batchMu.Lock()
+	defer s.profile.batchMu.Unlock()
+	b := s.profile.batch
+	if b == nil || b.ID != r.URL.Query().Get("batch") || b.owner != requestOwner(r.Context()) {
+		return nil, stale("")
+	}
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return nil, invalid("expected PDFs")
+	}
+	rows, files, err := s.readUploads(r.Context(), mr, b.owner, b.dir)
+	if err != nil {
+		return nil, err
+	}
+	b.Rows = append(b.Rows, rows...)
+	for id, f := range files {
+		b.files[id] = f
+	}
 	return b, nil
 }
 func (s *Server) discardBatch(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -256,6 +305,7 @@ func (s *Server) correctMetadata(_ http.ResponseWriter, r *http.Request) (any, e
 	defer s.metadataMu.Unlock()
 	err := s.cfg.Workspace.Correct(r.Context(), requestOwner(r.Context()), in)
 	if err == nil {
+		s.invalidateSummary("") // metadata feeds the title of any linked entry
 		s.Publish("paper", json.RawMessage("{}"))
 	}
 	return struct{}{}, err

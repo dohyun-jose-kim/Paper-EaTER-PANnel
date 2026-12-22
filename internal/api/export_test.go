@@ -121,6 +121,7 @@ func finishedWorkspaceMarkdownRun(t *testing.T) *workspaceRun {
 			Benchmark: func(ctx context.Context) ([]benchmark.Record, error) { return benchmark.Read(ctx, sched, nil) },
 		},
 	}
+	t.Cleanup(s.closeSummaries)
 	s.profile.active, s.profile.scope = p1.ID, "scope-1"
 	mux := http.NewServeMux()
 	s.loopRoutes(mux)

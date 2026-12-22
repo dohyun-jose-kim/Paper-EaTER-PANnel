@@ -103,6 +103,13 @@ try {
     const rects = `JSON.stringify([".run-facts", ".run-screen table", ".run-screen .actions"].map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y].map(Math.round); }))`;
     const r0 = await b.eval(rects);
     await b.shot(`${shots}/05-run-preview.png`);
+    // A reload keeps the plan: the server reads the frozen plan back.
+    const spec = `[...document.querySelectorAll(".run-screen table, .run-facts")].map(e => e.innerText).join("|")`;
+    const s0 = await b.eval(spec);
+    await b.reload();
+    await b.wait(`[...document.querySelectorAll("button")].some(x => x.textContent.startsWith("Approve and run") && !x.disabled)`, "approve enabled after reload");
+    const s1 = await b.eval(spec);
+    check("run: a reload keeps the plan table and prompt, and Approve stays", s1 === s0, s1 === s0 ? "" : s1.slice(0, 120));
     await b.click("button", "Approve and run");
     await b.wait(`[...document.querySelectorAll(".run-facts dt")].some(d => d.textContent === "State" && d.nextElementSibling.textContent === "Finished")`, "run finished", 60000);
     check("run: approved run finishes with the fake CLI", true);

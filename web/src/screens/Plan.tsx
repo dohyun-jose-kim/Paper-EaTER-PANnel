@@ -8,13 +8,14 @@ import type { NamedPrompt, PaperDetail, Profile, RouteOption } from "../api/type
 import { paperLabel } from "../components/PaperSideList";
 import { getPaperDraft, setPaperDraft } from "../lib/drafts";
 import { go, shortRun, useResource } from "../lib/hooks";
+import { usePapers } from "../lib/papers";
 import { holdDraft } from "../lib/planDraft";
 
 type Preset = { route: Profile };
 
 export function PlanTab({ paper }: { paper: PaperDetail }) {
   const routes = useResource(ep.routes, [], []);
-  const papers = useResource(ep.papers, [], ["paper", "run"]);
+  const papers = usePapers();
   const savedDraft = getPaperDraft(paper.digest);
   const [route, setRoute] = useState(savedDraft?.planRoute ?? "");
   const [preset, setPreset] = useState(savedDraft?.planPreset ?? "");

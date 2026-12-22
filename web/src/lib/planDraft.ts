@@ -1,5 +1,5 @@
-// Held plan drafts. Backend facts: the draft exists only in the browser after Build plan.
-// LLM-Proposed: a page reload loses the draft. Run then says so and links to Plan.
+// Held plan drafts. Build plan returns the draft and the browser holds it until approval.
+// The server keeps the frozen plan: after a reload Run restores the draft with GET /api/plans/{runId}.
 import { useSyncExternalStore } from "react";
 import { profileScope } from "../api/client";
 import type { DraftResponse, NamedPrompt } from "../api/types";
@@ -19,10 +19,11 @@ function ensureScope() {
 }
 const emit = () => watchers.forEach((w) => w());
 
-export function holdDraft(paper: string, value: HeldDraft): void {
+// A draft restored from the server is already saved there: it sets no unsaved flag.
+export function holdDraft(paper: string, value: HeldDraft, opts?: { restored?: boolean }): void {
   ensureScope();
   held = new Map(held).set(paper, value);
-  setUnsaved(paper, "plan", true);
+  if (!opts?.restored) setUnsaved(paper, "plan", true);
   emit();
 }
 

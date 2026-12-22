@@ -87,6 +87,15 @@ function ensureStarted() {
   void run();
 }
 
+/** subscribeEvents calls handler for every event; it returns the unsubscribe function. */
+export function subscribeEvents(handler: Handler): () => void {
+  handlers.add(handler);
+  ensureStarted();
+  return () => {
+    handlers.delete(handler);
+  };
+}
+
 /** useEvents calls onEvent for every event whose name is in kinds ("*" = all). */
 export function useEvents(kinds: readonly string[], onEvent: Handler): void {
   const ref = useRef(onEvent);

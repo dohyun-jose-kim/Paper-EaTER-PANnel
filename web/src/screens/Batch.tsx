@@ -115,13 +115,10 @@ export function BatchImport() {
   const key = useRef("");
   const active = useRef("");
   const files = useRef<File[]>([]); // the files of the open batch
-  // True while open() discards and reopens a batch: its own discard event must not close the new batch.
-  const reopening = useRef(false);
   useEvents(["batch-discarded"], () => {
-    if (reopening.current) return;
     void getJSON<{ id: string }>("/api/batch/status")
       .then((s) => {
-        if (!s.id && !reopening.current) {
+        if (!s.id) {
           active.current = "";
           files.current = [];
           setBatchReview(null);
@@ -168,61 +165,45 @@ export function BatchImport() {
     setStopped(stop);
     setError("");
     if (stop) return;
-    // LLM-Proposed: the backend has no append call. Keep the files, discard the open batch
-    // without asking and open a new batch with the old and the new files.
-    const seen = new Set<string>();
-    const all = [...files.current, ...picked].filter((f) => !seen.has(fileKey(f)) && !!seen.add(fileKey(f)));
-    const old = batch;
-    const oldDecisions = decisions;
+    // Files the batch already holds are dropped; the rest go to append (open batch) or open (no batch).
+    const held = new Set(files.current.map(fileKey));
+    const fresh = picked.filter((f) => !held.has(fileKey(f)) && !!held.add(fileKey(f)));
+    if (!fresh.length) return;
     const form = new FormData();
-    all.forEach((f) => form.append("file", f, f.name));
+    fresh.forEach((f) => form.append("file", f, f.name));
+    const adding = batch && active.current;
     working(true);
-    reopening.current = true;
     try {
-      if (active.current) {
-        await postJSON("/api/batch/discard", { batch: active.current });
-        active.current = "";
-      }
-      const b = await parse<Batch>(await api("/api/batch/open", { method: "POST", body: form }));
+      const url = adding ? "/api/batch/append?batch=" + encodeURIComponent(active.current) : "/api/batch/open";
+      const b = await parse<Batch>(await api(url, { method: "POST", body: form }));
       active.current = b.id;
-      files.current = all;
-      // Carry decisions over to rows with the same file name and digest; other rows start blank.
-      // Each old row matches at most one new row, so two files with the same name and digest keep their own decisions.
-      const used = new Set<number>();
-      const match = b.rows.map((r) => {
-        const i = old?.rows.findIndex((o, k) => !used.has(k) && o.name === r.name && o.digest === r.digest) ?? -1;
-        if (i >= 0) used.add(i);
-        return i;
+      files.current = [...files.current, ...fresh];
+      // Existing rows keep their ids and decisions; new rows start blank.
+      // A new batch starts with blank decisions.
+      decide((ds) => {
+        if (!adding) return b.rows.map((r) => blank(r.id));
+        const have = new Set(ds.map((d) => d.row));
+        return [...ds, ...b.rows.filter((r) => !have.has(r.id)).map((r) => blank(r.id))];
       });
-      const idMap = new Map<string, string>();
-      b.rows.forEach((r, n) => {
-        if (match[n] >= 0) idMap.set(old!.rows[match[n]].id, r.id);
-      });
-      decide(
-        b.rows.map((r, n) => {
-          const i = match[n];
-          const d = i >= 0 ? oldDecisions[i] : undefined;
-          if (!d) return blank(r.id);
-          if (d.target.startsWith("row:")) {
-            const t = idMap.get(d.target.slice(4));
-            return t ? { ...d, row: r.id, target: "row:" + t } : { ...blank(r.id), rejected: d.rejected };
-          }
-          return { ...d, row: r.id };
-        }),
-      );
       setSubmitted(false);
       setBatch(b);
       key.current = newRequestId();
     } catch (e) {
       setError((e as Error).message);
-      if (old && !active.current) {
-        // The old batch is gone after a failed re-open.
-        files.current = [];
-        setBatchReview(null);
-        setBatch(undefined);
+      if (adding && e instanceof ApiError && e.conflict) {
+        // A 409 can also be a profile-scope conflict: reset only when the batch is gone.
+        const gone = await getJSON<{ id: string }>("/api/batch/status").then(
+          (st) => st.id !== active.current,
+          () => false,
+        );
+        if (gone) {
+          active.current = "";
+          files.current = [];
+          setBatchReview(null);
+          setBatch(undefined);
+        }
       }
     } finally {
-      reopening.current = false;
       working(false);
     }
   }

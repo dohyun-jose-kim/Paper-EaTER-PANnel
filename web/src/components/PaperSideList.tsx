@@ -2,9 +2,9 @@
 // Sections are the status words Running, Waiting, Error, Done. Empty sections are hidden.
 // The list holds only the active profile's papers: /api/papers is profile-scoped.
 import type { ReactNode } from "react";
-import * as ep from "../api/endpoints";
 import type { PaperRecord, StageStatus } from "../api/types";
-import { href, useResource, type PaperTab } from "../lib/hooks";
+import { href, type PaperTab } from "../lib/hooks";
+import { usePapers } from "../lib/papers";
 
 const SECTIONS: { status: StageStatus; label: string }[] = [
   { status: "running", label: "Running" },
@@ -29,7 +29,7 @@ type Props = {
 };
 
 export function PaperSideList({ heading, current, tab, include, children }: Props) {
-  const list = useResource(ep.papers, [], ["paper", "run", "review", "changeset", "result"]);
+  const list = usePapers();
   const papers = (list.data ?? []).filter((p) => p.digest === current || include(p));
   return (
     <nav className="side-list" aria-label={heading}>

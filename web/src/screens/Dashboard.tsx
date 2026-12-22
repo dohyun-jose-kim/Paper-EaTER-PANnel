@@ -3,13 +3,14 @@
 import * as ep from "../api/endpoints";
 import { useDrafts } from "../lib/drafts";
 import { href, PIPELINE_STAGES, shortId, useResource, type PipelineStage } from "../lib/hooks";
+import { usePapers } from "../lib/papers";
 import { STAGE_LABEL, tabForStage } from "../lib/stages";
 import type { Selection } from "./Profiles";
 
 const NONE = "—";
 
 export function Dashboard({ selection, stage, paper }: { selection: Selection; stage?: PipelineStage; paper?: string }) {
-  const papersRes = useResource(ep.papers, [selection.scope], ["paper", "run", "review", "changeset", "result"]);
+  const papersRes = usePapers();
   const lifeRes = useResource(ep.lifecycle, [selection.scope], ["lifecycle"]);
   const drafts = useDrafts();
 

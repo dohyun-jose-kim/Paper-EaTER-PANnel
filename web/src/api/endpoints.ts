@@ -10,6 +10,7 @@ import type {
   NameState,
   Notice,
   PaperDetail,
+  PaperPage,
   PaperRecord,
   NamedPrompt,
   PlanRequest,
@@ -38,11 +39,14 @@ export const notices = () => getJSON<Notice[]>("/api/notices");
 export const ackNotice = (id: string) => postJSON<unknown>("/api/notices/ack", { id });
 
 export const papers = () => getJSON<PaperRecord[]>("/api/papers");
+export const papersPage = (o: { q: string; offset: number; limit: number }) =>
+  getJSON<PaperPage>("/api/papers?" + new URLSearchParams({ q: o.q, offset: String(o.offset), limit: String(o.limit) }));
 export const paper = (id: string) => getJSON<PaperDetail>("/api/papers/" + q(id));
 export const importPaper = (file: File) => upload<PaperRecord>("/api/papers", file);
 
 export const routes = () => getJSON<RouteOption[]>("/api/routes");
 export const buildPlan = (req: PlanRequest) => postJSON<DraftResponse>("/api/plans", req);
+export const getPlan = (runId: string) => getJSON<DraftResponse>("/api/plans/" + q(runId));
 export const approvePlan = (runId: string, displayedDigest: string) =>
   postJSON<RunState>("/api/plans/" + q(runId) + "/approve", { displayedDigest });
 

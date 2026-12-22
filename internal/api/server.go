@@ -64,6 +64,7 @@ type Server struct {
 	dashboard     *dashboardRole
 	alerts        alertState
 	omitted       omissionCache
+	sums          summaryCache
 	metadataMu    sync.RWMutex
 	noticeMu      sync.Mutex
 	noticeVersion int64
@@ -209,6 +210,7 @@ func (s *Server) Close() error {
 		lc.SetPublisher(nil)
 	}
 	err := s.srv.Shutdown(ctx)
+	s.closeSummaries()
 	s.profile.batchMu.Lock()
 	defer s.profile.batchMu.Unlock()
 	if b := s.profile.batch; b != nil {

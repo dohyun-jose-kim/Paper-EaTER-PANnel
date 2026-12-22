@@ -108,6 +108,13 @@ type PaperRecord struct {
 	Current   *CurrentInfo  `json:"current,omitempty"`
 }
 
+// PaperPage is one page of the paper list, returned when GET /api/papers has a limit.
+// Total counts the papers that match q, before paging.
+type PaperPage struct {
+	Items []PaperRecord `json:"items"`
+	Total int           `json:"total"`
+}
+
 // FinalizeInfo describes an approval whose Apply has not finished.
 type FinalizeInfo struct {
 	PreviewID string `json:"previewId"`

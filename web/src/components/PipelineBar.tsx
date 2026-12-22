@@ -8,6 +8,7 @@ import * as ep from "../api/endpoints";
 import type { PaperRecord, StageStatus } from "../api/types";
 import { useDrafts } from "../lib/drafts";
 import { href, PIPELINE_STAGES, useResource, type PipelineStage, type Route } from "../lib/hooks";
+import { usePapers } from "../lib/papers";
 import { STAGE_LABEL, stageRank, worstStatus } from "../lib/stages";
 import type { Selection } from "../screens/Profiles";
 
@@ -24,7 +25,7 @@ function viewedStage(route: Route): PipelineStage | undefined {
 type Box = { text: string; mark: boolean; status?: StageStatus };
 
 export function PipelineBar({ selection, route }: { selection: Selection; route: Route }) {
-  const papersRes = useResource(ep.papers, [selection.scope], EVENTS);
+  const papersRes = usePapers();
   const paperId = route.screen === "paper" ? route.id : undefined;
   const detailRes = useResource(paperId ? () => ep.paper(paperId) : null, [paperId, selection.scope], EVENTS);
   const drafts = useDrafts();

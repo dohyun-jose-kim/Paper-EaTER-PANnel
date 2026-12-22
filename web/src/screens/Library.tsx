@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as ep from "../api/endpoints";
 import type { PaperRecord } from "../api/types";
 import { go, href, shortId, useResource } from "../lib/hooks";
+import { usePapers } from "../lib/papers";
 import { STAGE_LABEL, tabForStage } from "../lib/stages";
 import { SelectionStopped, stopSelection } from "./Batch";
 
@@ -18,16 +19,30 @@ export function paperState(p: Pick<PaperRecord, "stage" | "status">): { key: str
 }
 
 export function Library() {
-  const list = useResource(ep.papers, [], ["paper", "run", "review", "changeset"]);
+  // The shared list gives the counts and the "All" view; a size above 0 pages on the server.
+  const full = usePapers();
   const [query, setQuery] = useState("");
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(1);
+  const paged = pageSize > 0;
+  const pageRes = useResource(
+    paged ? () => ep.papersPage({ q: query, offset: (page - 1) * pageSize, limit: pageSize }) : null,
+    [query, page, pageSize],
+    ["paper-summary", "paper", "trash"],
+  );
+  const list = paged ? pageRes : full;
 
-  const all = list.data ?? [];
-  const shown = all.filter((p) => ((p.title ?? "") + " " + p.filename).toLowerCase().includes(query.toLowerCase()));
-  const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(shown.length / pageSize)) : 1;
+  const all = full.data ?? [];
+  const filtered = all.filter((p) => ((p.title ?? "") + " " + p.filename).toLowerCase().includes(query.toLowerCase()));
+  const pageItems = pageRes.data?.items;
+  const shownCount = paged ? (pageRes.data?.total ?? 0) : filtered.length;
+  const totalPages = paged ? Math.max(1, Math.ceil(shownCount / pageSize)) : 1;
   const safePage = Math.min(page, totalPages);
-  const visible = pageSize > 0 ? shown.slice((safePage - 1) * pageSize, safePage * pageSize) : shown;
+  const visible = (paged ? pageItems : filtered) ?? [];
+  // A page past the end (papers left the list) steps back to the last page.
+  useEffect(() => {
+    if (paged && pageRes.data && page > totalPages) setPage(totalPages);
+  }, [paged, pageRes.data, page, totalPages]);
 
   const counts = all.reduce(
     (acc, p) => {
@@ -48,7 +63,7 @@ export function Library() {
       </div>
       <div className="collection-bar">
         <h2>
-          Papers <small className="mono">{list.data?.length ?? "—"}</small>
+          Papers <small className="mono">{full.data?.length ?? "—"}</small>
         </h2>
         <input
           aria-label="Search papers"
@@ -79,8 +94,8 @@ export function Library() {
         </div>
       )}
       {list.error && <p className="notice error">{list.error.message}</p>}
-      {list.data && list.data.length === 0 && <p>No papers yet. Import a PDF to start.</p>}
-      {list.data && list.data.length > 0 && shown.length === 0 && <p>No matching papers.</p>}
+      {full.data && full.data.length === 0 && <p>No papers yet. Import a PDF to start.</p>}
+      {full.data && full.data.length > 0 && list.data && shownCount === 0 && <p>No matching papers.</p>}
       {visible.length > 0 && (
         <>
           <div className="table-scroll">
@@ -120,11 +135,11 @@ export function Library() {
               </tbody>
             </table>
           </div>
-          {shown.length > 50 && (
+          {shownCount > 50 && (
             <div className="pagination-bar">
               <span className="meta mono">
-                Showing {pageSize > 0 ? `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, shown.length)}` : `1–${shown.length}`} of{" "}
-                {shown.length}
+                Showing {pageSize > 0 ? `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, shownCount)}` : `1–${shownCount}`} of{" "}
+                {shownCount}
               </span>
               <div className="actions">
                 <label className="meta">

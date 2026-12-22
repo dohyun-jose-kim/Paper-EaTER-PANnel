@@ -55,6 +55,7 @@ func testLoop(t *testing.T, routes map[cli.Name]scheduler.Route) *loopTest {
 	s.loopRoutes(mux)
 	s.noticeRoutes(mux)
 	sched.SetResultPublisher(s.resultCommitted)
+	t.Cleanup(s.closeSummaries) // background summaries must end before the temp dirs go
 	return &loopTest{t, s, s.hostCheck(mux)}
 }
 func (h *loopTest) request(method, path, media string, body io.Reader) *http.Request {

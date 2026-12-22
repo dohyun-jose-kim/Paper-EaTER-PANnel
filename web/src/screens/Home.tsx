@@ -1,9 +1,8 @@
 // Home (#/home): the Peter Pan cover. Mascot, title, one card that continues
 // the active profile, and the other profiles. Profile setup arrives as a node.
 import type { ReactNode } from "react";
-import * as ep from "../api/endpoints";
 import mascotUrl from "../assets/mascot.svg";
-import { useResource } from "../lib/hooks";
+import { usePapers } from "../lib/papers";
 import { worstStatus } from "../lib/stages";
 import type { Selection } from "./Profiles";
 
@@ -22,7 +21,7 @@ type Props = {
 
 export function Home({ s, busy, error, onRetry, onSelect, creating, onToggleCreate, setup }: Props) {
   const hasActive = !s.enabled || !!s.active;
-  const papers = useResource(hasActive ? ep.papers : null, [s.scope], ["paper", "run", "review", "changeset", "result"]);
+  const papers = usePapers(hasActive);
   // LLM-Proposed: one word for all papers of the profile, priority error > running > waiting > done. No numbers.
   const word = papers.data ? worstStatus(papers.data.map((p) => p.status)) : "";
   const active = s.profiles.find((p) => p.id === s.active);

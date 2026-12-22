@@ -115,6 +115,8 @@ export type PaperRecord = {
   current?: { revision: string; run: string };
 };
 /** The paper's stage. "profile" exists only in the pipeline bar. */
+/** One page of GET /api/papers?limit=; total counts the papers that match q. */
+export type PaperPage = { items: PaperRecord[]; total: number };
 export type PaperStage = "import" | "plan" | "run" | "review" | "finalize" | "done";
 export type StageStatus = "running" | "waiting" | "error" | "done";
 export type PaperDetail = PaperRecord & { runs: RunState[]; review: string };

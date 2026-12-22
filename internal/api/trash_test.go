@@ -55,6 +55,7 @@ func TestTrashCommandsAndHiddenRunHistory(t *testing.T) {
 	fs, _ := os.OpenRoot(papers)
 	t.Cleanup(func() { fs.Close() })
 	s := &Server{root: fs, origin: "http://127.0.0.1:9999", addr: "127.0.0.1:9999", token: "secret", cfg: Config{Root: papers, Workspace: store, Trash: trash, Loop: &Loop{Scheduler: sched}, Retain: 50}}
+	t.Cleanup(s.closeSummaries)
 	s.profile.active, s.profile.scope = profile.ID, "scope"
 	// The trash must read what Apply writes: the run of the current revision stays.
 	staging := resultfs.Staging(dir, "x")

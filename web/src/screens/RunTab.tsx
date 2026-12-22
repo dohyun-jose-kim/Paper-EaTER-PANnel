@@ -1,11 +1,11 @@
 // Run: the run spec before approval and the progress of the run after it, on one screen.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { useEvents } from "../api/events";
 import type { DraftResponse, Lifecycle, PaperDetail, RunState } from "../api/types";
 import { clock, href, shortCall, shortId, shortRun } from "../lib/hooks";
-import { dropDraft, useHeldDraft, type HeldDraft } from "../lib/planDraft";
+import { dropDraft, holdDraft, useHeldDraft, type HeldDraft } from "../lib/planDraft";
 import { modeLabel } from "./Plan";
 import { paperLabel } from "../components/PaperSideList";
 
@@ -42,6 +42,28 @@ export function RunTab({ paper }: { paper: PaperDetail }) {
     if (held) setShown(held);
   }, [held]);
   const spec = held ?? shown;
+  // After a reload no draft is held: read the frozen plan back from the server, once per run.
+  const newest = paper.runs[paper.runs.length - 1];
+  const restoreId = !held && !shown ? (newest?.state === "draft" ? newest.runId : run?.runId) : undefined;
+  const restoreDraft = !held && !shown && newest?.state === "draft";
+  const fetched = useRef("");
+  useEffect(() => {
+    const key = restoreId + String(restoreDraft);
+    if (!restoreId || fetched.current === key) return;
+    fetched.current = key;
+    let live = true;
+    ep.getPlan(restoreId).then(
+      (draft) => {
+        if (!live) return;
+        if (restoreDraft) holdDraft(paper.digest, { draft, papers: [paper.digest] }, { restored: true });
+        else setShown({ draft, papers: [paper.digest] });
+      },
+      () => {}, // keep "—"
+    );
+    return () => {
+      live = false;
+    };
+  }, [restoreId, restoreDraft, paper.digest]);
   useEffect(() => {
     ep.lifecycle().then(
       (state) => setLife({ state, at: Date.now() }),
@@ -181,7 +203,7 @@ export function RunTab({ paper }: { paper: PaperDetail }) {
 }
 
 function Routes({ draft, digest }: { draft?: DraftResponse; digest?: string }) {
-  // LLM-Proposed: without a held draft (page reloaded, earlier run) only the plan digest of the run record shows.
+  // LLM-Proposed: when the plan cannot be read back, only the plan digest of the run record shows.
   if (!draft)
     return (
       <p className="meta">
