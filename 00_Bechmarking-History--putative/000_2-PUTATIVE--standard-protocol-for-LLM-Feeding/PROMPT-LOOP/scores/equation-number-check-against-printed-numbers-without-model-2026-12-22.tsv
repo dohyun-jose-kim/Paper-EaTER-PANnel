@@ -1,0 +1,4 @@
+date	paper	printed_numbers	truth_basis	detector_candidates	true_positives	false_positives	misses	missed_labels	miss_reason
+2026-12-22	natgen-review14	0	text search of pdftotext output for a line-end (N)	0	0	0	0		
+2026-12-22	arxiv18	6	text search; pages 3 and 17 inspected as rendered PNG	5	5	0	1	2	equation ends with a period 7.6 pt left of (2); COL_GAP is 15 pt
+2026-12-22	natmeth24	2	text search; page 10 inspected as rendered PNG	2	2	0	0		
