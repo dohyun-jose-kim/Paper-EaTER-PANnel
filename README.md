@@ -1,4 +1,4 @@
-# Paper-EaTER-PANnel
+# Paper-EaTER-PANnel (AI DRIVEN README FOR NOW... WILL AND MUST BE AMENDED.)
 
 A local macOS app that converts a scientific PDF into one Markdown file for use with an LLM. The app sends the paper to a model through a CLI on your Mac, checks the Markdown for omitted text and shows it beside the PDF for your approval.
 
