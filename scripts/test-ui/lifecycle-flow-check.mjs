@@ -1,7 +1,10 @@
 // One pass through the paper lifecycle in headless Chrome against a fresh
 // fake-CLI app: Profile → Home → Import → Plan → Run → Review → Finalize →
-// Done, then the Dashboard filter and the shell layout at three sizes.
+// Done, then the Dashboard filter, the shell layout at three sizes and a
+// cancelled file picker on Import.
 // Usage: node lifecycle-flow-check.mjs <launch URL> <DevTools port> <fixtures dir> <non-PDF file> <screenshot dir>
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { connect, sleep } from "./cdp-driver.mjs";
 
 const [url, port, fixtures, notPdf, shots] = process.argv.slice(2);
@@ -168,6 +171,75 @@ try {
       check(`layout ${name}: shell has the same rectangles on ${routes.length} routes`, same);
       check(`layout ${name}: no horizontal overflow`, overflow.length === 0, overflow.join(" "));
     }
+  });
+
+  await step("cancel", async () => {
+    await b.viewport(1024, 768);
+    await go("#/import");
+    const input = ".import-drop input[type=file]";
+    await b.wait(`!!document.querySelector("${input}:not(:disabled)")`, "import picker");
+    // Record every request that is not a GET. An upload, a registration or a
+    // run approval is one of them.
+    await b.eval(`(() => { window.sent = []; const f = window.fetch; window.fetch = (u, o) => { if (o && o.method && o.method !== "GET") window.sent.push(o.method + " " + u); return f(u, o); }; return true; })()`);
+    const sent = () => b.eval(`window.sent.join(" ")`);
+    // Library entries and model call starts (dispatch grants) of this profile.
+    const server = async () => {
+      const u = await api("/api/usage");
+      return { batch: (await api("/api/batch/status")).id, papers: (await api("/api/papers")).map((p) => p.digest).sort().join(), calls: u.reduce((n, c) => n + c.dayStarts + c.possible, 0) };
+    };
+    // This simulates a cancelled picker at the DOM level. It does not open the
+    // native dialog, which headless Chrome cannot show. A browser reports a
+    // cancel as a "cancel" event, or as a "change" with an empty FileList.
+    const cancel = async () => {
+      const n = await b.eval(`(() => { const el = document.querySelector("${input}"); el.dispatchEvent(new Event("cancel", {bubbles:true})); el.value = ""; el.dispatchEvent(new Event("change", {bubbles:true})); return el.files.length; })()`);
+      if (n !== 0) throw new Error("cancel: the FileList is not empty");
+      await sleep(800);
+    };
+    const rows = () => b.eval(`[...document.querySelectorAll("fieldset.import-file")].map(f => f.querySelector(".import-name").textContent + "=" + f.querySelector("select").value).join()`);
+
+    const s0 = await server();
+    await cancel();
+    const s1 = await server();
+    const w1 = await sent();
+    check("cancel, no batch: no upload, batch, library entry or model call", !w1 && !s1.batch && !(await rows()) && s1.papers === s0.papers && s1.calls === s0.calls && s0.calls > 0, w1);
+
+    // Two new PDFs: fixture copies with other bytes, so each has a new digest.
+    const copies = [0, 1].map((i) => {
+      const path = `${dirname(notPdf)}/single-${i + 1}.pdf`;
+      writeFileSync(path, Buffer.concat([readFileSync(PDFS[i]), Buffer.from("\n% cancel check\n")]));
+      return path;
+    });
+    const choose = async (path) => {
+      await b.wait(`!!document.querySelector("${input}:not(:disabled)")`, "import picker");
+      await b.files(input, [path]);
+      await b.wait(`document.querySelectorAll("fieldset.import-file").length === 1`, "1 row", 30000);
+      await b.eval(`(() => { const s = document.querySelector("fieldset.import-file select"); s.value = "register"; s.dispatchEvent(new Event("change", {bubbles:true})); return true; })()`);
+    };
+    const register = async () => {
+      await b.wait(`[...document.querySelectorAll("button")].some(x => x.textContent === "Register batch" && !x.disabled)`, "register enabled");
+      await b.click("button", "Register batch");
+      await b.wait(`location.hash.endsWith("/plan")`, "Plan after register", 20000);
+    };
+    const count = (s) => s.papers.split(",").length;
+
+    await choose(copies[0]);
+    // The decision is in React state once Register is enabled.
+    await b.wait(`[...document.querySelectorAll("button")].some(x => x.textContent === "Register batch" && !x.disabled)`, "register enabled");
+    const s2 = await server();
+    const r2 = await rows();
+    const w2 = await sent();
+    check("cancel: a single PDF then opens a batch", !!s2.batch && w2.includes("/api/batch/open"), w2);
+    await cancel();
+    const s3 = await server();
+    const r3 = await rows();
+    check("cancel, open batch: same batch, row and decision; no request", (await sent()) === w2 && s3.batch === s2.batch && r2.endsWith("=register") && r3 === r2 && s3.papers === s0.papers && s3.calls === s0.calls, `${r2} -> ${r3}`);
+    await register();
+    const s4 = await server();
+    await go("#/import");
+    await choose(copies[1]);
+    await register();
+    const s5 = await server();
+    check("cancel: two successive single-PDF imports register", count(s4) === count(s0) + 1 && count(s5) === count(s0) + 2 && !s5.batch && s5.calls === s0.calls, `${count(s0)} ${count(s4)} ${count(s5)}`);
   });
 } catch {
   // The failed step is already reported.
