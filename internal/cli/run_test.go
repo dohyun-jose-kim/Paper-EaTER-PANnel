@@ -28,7 +28,7 @@ func TestRunCapturesExitAndFiles(t *testing.T) {
 	if r.ExitCode != 3 || r.StdoutBytes == 0 || r.StderrBytes == 0 || len(r.NewFilesInDir) != 1 {
 		t.Fatalf("%+v", r)
 	}
-	if !strings.Contains(strings.Join(r.Args, " "), "--model claude-sonnet-5-5") {
+	if !strings.Contains(strings.Join(r.Args, " "), "--model claude-sonnet-5-6") {
 		t.Fatalf("args %v", r.Args)
 	}
 }

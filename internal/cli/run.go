@@ -25,10 +25,10 @@ type Profile struct {
 }
 
 // DefaultProfiles are the Confirmed defaults (design-status, 2026-12-12;
-// Codex changed on 2026-12-20).
+// Codex changed on 2026-12-20, Claude on 2026-12-22).
 var DefaultProfiles = map[Name]Profile{
 	Codex:  {Codex, "gpt-6.3-astra", "medium"},
-	Claude: {Claude, "claude-sonnet-5-5", "medium"},
+	Claude: {Claude, "claude-sonnet-5-6", "medium"},
 	Agy:    {Agy, "gemini-4-neon-medium", ""}, // effort tier is part of the model ID
 }
 

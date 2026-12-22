@@ -6,7 +6,7 @@
     {
       "call_kind": "whole-paper",
       "cli": "claude",
-      "model": "claude-sonnet-5-5",
+      "model": "claude-sonnet-5-6",
       "call_count": 3,
       "outcome_rates": {
         "usable": 1
