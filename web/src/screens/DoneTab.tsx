@@ -1,10 +1,11 @@
 // Done: the written result (read-only), the revision history (view only), the
 // stored name (read-only), the export and the run history.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import type { PaperDetail, ResultImage } from "../api/types";
 import { Markdown } from "../components/Markdown";
+import { PaperSideList } from "../components/PaperSideList";
 import { go, href, shortRun, useResource } from "../lib/hooks";
 import { PaperRuns } from "./Trash";
 
@@ -49,21 +50,28 @@ export function DoneTab({ paper, reload }: { paper: PaperDetail; reload: () => v
   const images = useResultImages(paper.digest, current?.revision, current?.images);
   const show = useCallback(() => go({ screen: "paper", id: paper.digest, tab: "review" }), [paper.digest]);
 
+  // Left list of the stage's papers (version B, chosen 2026-12-22).
+  const wrap = (body: ReactNode) => (
+    <div className="stage-layout">
+      <PaperSideList heading="Papers" current={paper.digest} tab="done" include={(p) => p.stage === "done"} />
+      {body}
+    </div>
+  );
+
   useEffect(() => {
     setExportedPath("");
   }, [current?.revision, nameRes.data?.current?.revision]);
 
   if (res.error && !state)
-    return (
+    return wrap(
       <section className="panel">
-        <h2>Done</h2>
         <p className="notice error">{res.error.message}</p>
         <button type="button" disabled={res.loading} onClick={res.reload}>
           Retry
         </button>
-      </section>
+      </section>,
     );
-  if (!state) return <p className="muted">Loading…</p>;
+  if (!state) return wrap(<p className="muted">Loading…</p>);
   const failures = current?.images.filter((i) => !i.file) ?? [];
   const exp = exportRes.data;
 
@@ -89,9 +97,8 @@ export function DoneTab({ paper, reload }: { paper: PaperDetail; reload: () => v
     }
   };
 
-  return (
+  return wrap(
     <section className="panel">
-      <h2>Done</h2>
       {res.error && <p className="notice error">The result below is from the last successful load and can be out of date.</p>}
       {state.error && <p className="notice error">{state.error}</p>}
       {paper.stage !== "done" && (
@@ -211,8 +218,7 @@ export function DoneTab({ paper, reload }: { paper: PaperDetail; reload: () => v
         </>
       )}
       <h3>Run history</h3>
-      <p className="meta">Earlier results stay listed here.</p>
       <PaperRuns paper={paper} reload={reload} />
-    </section>
+    </section>,
   );
 }

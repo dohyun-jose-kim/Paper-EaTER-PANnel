@@ -1,25 +1,18 @@
-// Paper view: header and the tabs Plan · Run · Review · Finalize · Done.
+// Paper view: the stage name as title and one stage screen: Plan, Run, Review, Finalize or Done.
+// The pipeline bar moves between stages (Plan U2, 2026-12-22): no tab row, no paper title line, no Library link.
 import { useEffect } from "react";
 import { postJSON } from "../api/client";
 import * as ep from "../api/endpoints";
 import { toReviewModel } from "../api/review";
-import { go, href, shortId, useResource, useRoute, type PaperTab } from "../lib/hooks";
-import { paperState } from "./Library";
+import { go, href, useResource, useRoute, type PaperTab } from "../lib/hooks";
+import { STAGE_LABEL } from "../lib/stages";
 import { MetadataEditor } from "./Batch";
 import { DoneTab } from "./DoneTab";
 import { FinalizeTab } from "./FinalizeTab";
 import { PlanTab } from "./Plan";
-import { ReviewTab, latestDocument } from "./Review";
+import { ReviewTab } from "./Review";
 import { RunTab } from "./RunTab";
 import { PaperDelete, PaperRuns } from "./Trash";
-
-const TABS: { tab: PaperTab; label: string }[] = [
-  { tab: "plan", label: "Plan" },
-  { tab: "run", label: "Run" },
-  { tab: "review", label: "Review" },
-  { tab: "finalize", label: "Finalize" },
-  { tab: "done", label: "Done" },
-];
 
 export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
   const route = useRoute();
@@ -37,39 +30,26 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
   if (paper.error)
     return (
       <>
-        <a className="back" href="#/library">
-          Library
-        </a>
+        <h1 className="stage-title">{STAGE_LABEL[tab]}</h1>
         <p className="notice error">{paper.error.message}</p>
         <button type="button" disabled={paper.loading} onClick={paper.reload}>
           Retry
         </button>
       </>
     );
-  if (!p || legacy) return <p className="muted">Loading…</p>;
-  const doc = latestDocument(review.data);
-  const open = (review.data?.items.filter((i) => !i.resolved).length ?? 0) + (doc?.status === "usable" && !doc.approved && !p.confirmed ? 1 : 0);
-  const st = paperState(p);
+  if (!p || legacy)
+    return (
+      <>
+        <div className="paper-head stage-head">
+          <h1 className="stage-title">{STAGE_LABEL[tab]}</h1>
+        </div>
+        <p className="muted">Loading…</p>
+      </>
+    );
   return (
     <>
-      <div className="paper-head">
-        <div className="paper-head-main">
-          <a className="back" href="#/library">
-            Library
-          </a>
-          <h1>{p.title || p.filename}</h1>
-          <div className="metadata">
-            <span className={"status " + st.key}>{st.text}</span>
-            <span className="mono">{p.filename}</span>
-            <span>
-              <span className="mono">{p.pages}</span> {p.pages === 1 ? "page" : "pages"}
-            </span>
-            {p.role && <span>{p.role === "supplement" ? "Supplement" : "Main paper"}</span>}
-            <span className="mono" title={p.sourceDigest || p.digest}>
-              PDF {shortId(p.sourceDigest || p.digest)}
-            </span>
-          </div>
-        </div>
+      <div className="paper-head stage-head">
+        <h1 className="stage-title">{STAGE_LABEL[tab]}</h1>
         {p.catalogId && (
           <details className="paper-manage">
             <summary>
@@ -97,16 +77,7 @@ export function Paper({ id, tab }: { id: string; tab: PaperTab }) {
           </details>
         )}
       </div>
-      <nav className="tabs">
-        {TABS.map((t) => (
-          <a key={t.tab} href={href({ screen: "paper", id, tab: t.tab })} aria-current={t.tab === tab ? "page" : undefined}>
-            {t.label}
-            {t.tab === "review" &&
-              (review.error ? <span title="Unresolved count unknown"> (unknown)</span> : open > 0 && <span className="mono"> {open}</span>)}
-          </a>
-        ))}
-      </nav>
-      {tab === "plan" && <PlanTab key={p.digest} paper={p} onApproved={paper.reload} />}
+      {tab === "plan" && <PlanTab key={p.digest} paper={p} />}
       {tab === "run" && <RunTab key={p.digest} paper={p} />}
       {tab === "review" && <ReviewTab key={p.digest} paper={p} review={review} />}
       {tab === "finalize" && <FinalizeTab key={p.digest} paper={p} />}

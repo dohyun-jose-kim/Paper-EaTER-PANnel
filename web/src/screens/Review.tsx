@@ -12,6 +12,7 @@ import { PdfPage } from "../components/PdfPage";
 import { PromptEditor } from "../components/PromptEditor";
 import { go, href, shortCall, shortId, shortRun, type Resource } from "../lib/hooks";
 import { getPaperDraft, setPaperDraft, setUnsaved } from "../lib/drafts";
+import { PaperSideList } from "../components/PaperSideList";
 import { DocumentReview } from "./DocumentReview";
 
 /** latestDocument is the Markdown result of the latest approved run. Review shows and confirms only this one. */
@@ -53,21 +54,25 @@ export function ReviewTab({ paper, review }: Props) {
   const [viewCall, setViewCall] = useState<string>();
   const viewingLatest = !doc || !viewCall || viewCall === doc.callId;
   return (
-    <>
-      <Rerun paper={paper} />
-      {doc && showDocument && viewingLatest && <ConfirmPanel paper={paper} review={review} doc={doc} />}
-      {doc && showDocument && !viewingLatest && (
-        <p className="notice">An earlier result is shown. Select the newest result to confirm it.</p>
-      )}
-      {both && (
-        <p>
-          <button type="button" onClick={() => setOtherFor(other ? undefined : newest)}>
-            {showDocument ? "Open the review items of earlier runs" : "Open the Markdown result"}
-          </button>
-        </p>
-      )}
-      {showDocument ? <DocumentReview paper={paper} review={review} documents={documents} callId={viewCall} onCallId={setViewCall} /> : <VoteReview paper={paper} review={review} />}
-    </>
+    <div className="stage-layout review-layout">
+      {/* LLM-Proposed: "processed" means stage Run or later. */}
+      <PaperSideList heading="Processed papers" current={paper.digest} tab="review" include={(p) => ["run", "review", "finalize", "done"].includes(p.stage)} />
+      <div className="review-main">
+        <Rerun paper={paper} />
+        {doc && showDocument && viewingLatest && <ConfirmPanel paper={paper} review={review} doc={doc} />}
+        {doc && showDocument && !viewingLatest && (
+          <p className="notice">An earlier result is shown. Select the newest result to confirm it.</p>
+        )}
+        {both && (
+          <p>
+            <button type="button" onClick={() => setOtherFor(other ? undefined : newest)}>
+              {showDocument ? "Open the review items of earlier runs" : "Open the Markdown result"}
+            </button>
+          </p>
+        )}
+        {showDocument ? <DocumentReview paper={paper} review={review} documents={documents} callId={viewCall} onCallId={setViewCall} /> : <VoteReview paper={paper} review={review} />}
+      </div>
+    </div>
   );
 }
 
@@ -406,7 +411,6 @@ function Rerun({ paper }: { paper: PaperDetail }) {
             Re-run with custom prompt
           </button>
         )}
-        <span className="meta">A re-run goes through Plan approval. The earlier result stays in the run history.</span>
       </div>
       {custom && profileScope && (
         <PromptEditor
@@ -558,7 +562,6 @@ function ConfirmPanel({ paper, review, doc }: { paper: PaperDetail; review: Reso
         >
           Confirm
         </button>
-        <span className="meta">One Confirm approves the whole Markdown result and the name. Then Finalize writes the files.</span>
       </div>
       {error && (
         <p className="notice error" role="alert">

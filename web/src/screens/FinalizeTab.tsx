@@ -1,10 +1,11 @@
 // Finalize: the writes after Confirm. Shows each write step, the blocking
 // reason and the error sentence, and lets the user continue a stopped Apply.
 // It shows no raw logs.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import type { ApplyStep, PaperDetail } from "../api/types";
+import { PaperSideList } from "../components/PaperSideList";
 import { href, useResource } from "../lib/hooks";
 
 const stateText: Record<ApplyStep["state"], string> = { done: "Done", stopped: "Stopped", waiting: "Waiting" };
@@ -14,19 +15,25 @@ export function FinalizeTab({ paper }: { paper: PaperDetail }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const state = res.data;
+  // Left list of the stage's papers (version B, chosen 2026-12-22).
+  const wrap = (body: ReactNode) => (
+    <div className="stage-layout">
+      <PaperSideList heading="Papers" current={paper.digest} tab="finalize" include={(p) => p.stage === "finalize"} />
+      {body}
+    </div>
+  );
   const link = (tab: "review" | "done" | "finalize", text: string) => <a href={href({ screen: "paper", id: paper.digest, tab })}>{text}</a>;
 
   if (res.error && !state)
-    return (
+    return wrap(
       <section className="panel">
-        <h2>Finalize</h2>
         <p className="notice error">{res.error.message}</p>
         <button type="button" disabled={res.loading} onClick={res.reload}>
           Retry
         </button>
-      </section>
+      </section>,
     );
-  if (!state) return <p className="muted">Loading…</p>;
+  if (!state) return wrap(<p className="muted">Loading…</p>);
 
   const pending = state.pending;
   const proceed = async () => {
@@ -52,9 +59,8 @@ export function FinalizeTab({ paper }: { paper: PaperDetail }) {
   };
 
   const stopped = !!pending && (!!pending.blocked || !!pending.error || pending.steps?.some((s) => s.state === "stopped"));
-  return (
+  return wrap(
     <section className="panel">
-      <h2>Finalize</h2>
       {res.error && <p className="notice error">The state below is from the last successful load and can be out of date.</p>}
       {state.error && <p className="notice error">{state.error}</p>}
       {!pending ? (
@@ -87,7 +93,7 @@ export function FinalizeTab({ paper }: { paper: PaperDetail }) {
           )}
           {!stopped && (
             <p>
-              {pending.remaining} {pending.remaining === 1 ? "write remains" : "writes remain"}. Nothing continues by itself.
+              {pending.remaining} {pending.remaining === 1 ? "write remains" : "writes remain"}.
             </p>
           )}
           {!stopped && !pending.blocked && (
@@ -125,6 +131,6 @@ export function FinalizeTab({ paper }: { paper: PaperDetail }) {
           </table>
         </>
       )}
-    </section>
+    </section>,
   );
 }

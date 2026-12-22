@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as ep from "../api/endpoints";
 import type { PaperRecord } from "../api/types";
 import { go, href, shortId, useResource } from "../lib/hooks";
@@ -167,29 +167,33 @@ export function Import() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [stopped, setStopped] = useState<ReturnType<typeof stopSelection>>();
+  const sending = useRef(false);
   const send = async (files: File[]) => {
-    if (!files.length) return;
+    if (!files.length || sending.current) return;
     const stop = stopSelection(files);
     setStopped(stop);
     setError("");
     if (stop) return;
-    const file = files[0];
-    setBusy(`Importing ${file.name} (${(file.size / 1048576).toFixed(1)} MB)…`);
+    // LLM-Proposed: import the files one after another; one file opens its Plan tab, several open the Library.
+    let last = "";
+    sending.current = true;
     try {
-      const p = await ep.importPaper(file);
-      go({ screen: "paper", id: p.digest, tab: "plan" });
+      for (const [i, file] of files.entries()) {
+        setBusy(`Importing ${i + 1} of ${files.length}: ${file.name}…`);
+        last = (await ep.importPaper(file)).digest;
+      }
+      if (files.length === 1) go({ screen: "paper", id: last, tab: "plan" });
+      else go({ screen: "library" });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Import failed.");
     } finally {
+      sending.current = false;
       setBusy("");
     }
   };
   return (
     <div className="measure">
-      <a className="back" href="#/library">
-        Library
-      </a>
-      <h1>Import paper</h1>
+      <h1>Import</h1>
       <div
         className="drop"
         onDragOver={(e) => e.preventDefault()}
@@ -198,11 +202,12 @@ export function Import() {
           void send(Array.from(e.dataTransfer.files));
         }}
       >
-        <h2>Drop a PDF here</h2>
-        <p>The app copies the file into its workspace. The original file is not changed.</p>
+        <h2>Drop PDFs here</h2>
         <input
           type="file"
           accept="application/pdf,.pdf"
+          aria-label="Import PDFs"
+          multiple
           disabled={!!busy}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);

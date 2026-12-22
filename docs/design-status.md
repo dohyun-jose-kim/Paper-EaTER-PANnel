@@ -85,6 +85,32 @@ Profile → Import → Plan → Run → Review → Finalize → Done
 
 **Known limits.** At 200 % zoom on a 1024 px window, bar 1 takes two rows (the same on every route). While a saved prompt loads, the prompt select can briefly show “Standard prompt”; `Build plan` is disabled during that time. Earlier voted runs still show the three-pane queue in Review without Confirm. The four browser tests named above still fail; Phase T replaces them.
 
+### Screen revision U2 — 2026-12-22 (`ui-design`)
+
+The user reviewed screenshots of the first screen implementation and asked for the changes below. Two review rounds (U2, U2b) followed. **Implemented**, checked with the fake CLI in an isolated data root and headless Chrome only. These decisions replace the paper tabs and the paper header of the [screen implementation](#screen-implementation--2026-12-22-ui-design).
+
+**Confirmed (user)**
+- **Stage title.** The screen title is the stage name: Import, Plan, Run, Review, Finalize, Done. No paper title as the title and no descriptive sentence under a heading.
+- **No paper tabs.** The paper tab row is removed. Only the pipeline bar moves between stages. The paper title and meta line (badge, file name, pages, PDF digest) leave the title area. The Library back link is removed, because bar 1 has Library. Routes `#/paper/<id>/<stage>` stay.
+- **Home title.** Capitals are green, a blend of the mascot's tunic green `#658330` toward a light yellow-green (result `#9bb659`). Lowercase letters keep the cover ink and are 3 pt smaller. A round info icon at the lower right of the title links to the repository README in a new window.
+- **Import.** Title “Import”; the name “Batch Review” and its explanation line are removed. The picker stays on the screen, so a batch can get more PDFs. Several PDFs can be picked or dropped at once; import and registration work. A selection with a non-PDF file still stops. Layout: a drop box with the picker on the left; one aligned row per file on the right (File, Title with its source, Journal, Action). Extra information sits under the row.
+- **Plan.** Left: “Select papers” with checkboxes for the profile's papers at Import or Plan; the current paper is checked. Right: “LLM execution plan” with the preset, the route table, the prompt choice and `Build plan`. With two or more papers the screen shows a three-line notice (batch input stability; single-paper pipeline only, no batch process; thanks) and disables `Build plan`.
+- **Run.** One screen for preview and progress. On top, the facts: Putative title, Prompt, State, Run, Current call, Elapsed, This call; they replace the separate Scope and Prompt lines. Then the route table (Route, Calls, Total; no Kind column), the plan digest, and `Approve and run (n LLM call(s))`, `Cancel current call…`. Benchmark records are not shown. The item name “State” stays. Its value is “Run - Preview” before approval and “Run - Running” during the run; an ended run shows its state (for example Finished, Interrupted).
+- **Review.** A left list “Processed papers” of the current profile only (not other profiles, not Trash), grouped by status word: Running, Waiting, Error, Done. Empty groups are hidden. The PDF and the Markdown stay side by side.
+- **Finalize and Done.** Version B: the same left list, with the papers at that stage. Version A (one column) was compared and not selected.
+
+**LLM-Proposed**
+- The selected list entry has a fill and a left bar of fixed width: selection causes no layout shift.
+- The Review list is 180 px wide; other stage lists are 240 px. Below 720 px the list moves above the content. Below 1280 px the Review queue (earlier voted runs) moves above the documents, so the PDF and the Markdown stay side by side down to 600 px.
+- Adding PDFs to an open batch discards it and opens one batch with all files; decisions on the earlier files carry over.
+- The built plan waits in memory (per profile) between Plan and Run and marks Plan as `unsaved`. A page reload loses it; the user builds it again.
+- Run keeps the approved state until the paper's run list shows the run, so no earlier run appears in between.
+- The Plan notice has a fixed three-line slot, so `Build plan` does not move.
+
+**Checks.** Three PDFs (two picked, one added) form one batch and register. Plan with one paper enables `Build plan`; with two it is disabled at the same position. Run element positions are the same before and after approval. Review panes are side by side at 1024 and 800 px. Rectangles are identical on twelve routes at 800×600, 1024×768 and 200 % zoom. Review of the U2 code: 12 findings, 11 fixed, 1 partly fixed (local record).
+
+**Known limits.** The side list reloads briefly when the paper changes. At 800 px the PDF pane toolbar takes two rows. The browser tests `TestProfileImportStopsMultiplePDFs` and `TestImportDropStopsMultiplePDFs` expect the old stop for several PDFs and now fail; Phase T replaces them. Batch runs stay blocked in Plan.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.

@@ -7,6 +7,8 @@ import { useResource } from "../lib/hooks";
 import { worstStatus } from "../lib/stages";
 import type { Selection } from "./Profiles";
 
+const TITLE = "Paper-EaTER-PANnel";
+
 type Props = {
   s: Selection;
   busy: boolean;
@@ -30,7 +32,29 @@ export function Home({ s, busy, error, onRetry, onSelect, creating, onToggleCrea
     <div className="profile-cover home-cover" data-testid="home">
       <div className="home-body">
         <img className="home-mascot" src={mascotUrl} alt="" />
-        <h1 className="home-title">Paper-EaTER-PANnel</h1>
+        <div className="home-title-wrap">
+          <h1 className="home-title" aria-label={TITLE}>
+            {TITLE.match(/[A-Z]+|[^A-Z]+/g)!.map((run, i) => (
+              <span key={i} aria-hidden="true" className={/^[A-Z]/.test(run) ? "home-title-cap" : "home-title-small"}>
+                {run}
+              </span>
+            ))}
+          </h1>
+          <a
+            className="home-info"
+            href="https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/tree/main"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="About (README)"
+            title="About (README)"
+          >
+            <svg viewBox="0 0 20 20" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true">
+              <circle cx="10" cy="10" r="9" />
+              <circle cx="10" cy="5.6" r="0.9" fill="currentColor" stroke="none" />
+              <path d="M10 8.6v6" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+          </a>
+        </div>
         {error && (
           <div className="notice error" role="alert">
             <p>{error}</p>

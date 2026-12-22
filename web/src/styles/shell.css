@@ -147,6 +147,14 @@ header.topbar { background: #ffffff; color: var(--ink); }
 }
 .home-mascot { display: block; height: clamp(120px, 34vh, 340px); width: auto; max-width: 100%; }
 .home-title { font-size: clamp(22px, 4vw, 32px); font-weight: 600; line-height: 1.2; text-align: center; color: var(--cover-ink); }
+/* LLM-Proposed: the icon sits outside the title box, so the title stays centred. */
+.home-title-wrap { position: relative; display: inline-block; max-width: 100%; box-sizing: border-box; padding-inline: 28px; }
+.home-title-small { font-size: calc(1em - 3pt); }
+/* Green from the mascot's tunic (#658330), blended toward a light yellow-green so it reads on the dark cover. */
+.home-title { --title-green: color-mix(in srgb, #658330 45%, #c8e07a); }
+.home-title-cap { color: var(--title-green); }
+.home-info { position: absolute; right: 0; bottom: 0.3em; display: inline-flex; color: var(--cover-ink); line-height: 0; }
+.home-info:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
 .home-continue {
   display: flex;
   align-items: center;

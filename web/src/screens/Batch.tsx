@@ -84,29 +84,24 @@ export function SimilarPapers({ papers }: { papers?: Similar[] }) {
   );
 }
 
-type Stopped = "batch" | "unsupported";
+type Stopped = "unsupported";
 /** stopSelection checks one whole picker or drop selection before any upload.
- *  The "batch" case is temporary: remove it once batch input is verified as stable (#34). */
+ *  Several PDFs are allowed; a non-PDF file stops the whole selection. */
 export function stopSelection(files: File[]): Stopped | undefined {
   const pdfs = files.filter((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name)).length;
-  if (pdfs > 1) return "batch";
   if (pdfs < files.length) return "unsupported";
 }
 export function SelectionStopped({ reason }: { reason: Stopped }) {
-  if (reason === "unsupported")
-    return (
-      <p className="notice error" role="alert">
-        Only a single PDF file can be imported. No file from this selection was imported.
-      </p>
-    );
+  void reason;
   return (
-    <p className="notice attention" role="alert">
-      we are currently working on batch input stability issue.
-      <br />
-      thank you for your patience.
+    <p className="notice error" role="alert">
+      Only PDF files can be imported. No file from this selection was imported.
     </p>
   );
 }
+
+// LLM-Proposed: identity of a selected file, to drop exact duplicates when files are added.
+const fileKey = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
 export function BatchImport() {
   const options = useResource(catalog, [], ["paper"]);
@@ -119,11 +114,16 @@ export function BatchImport() {
   const [submitted, setSubmitted] = useState(false);
   const key = useRef("");
   const active = useRef("");
+  const files = useRef<File[]>([]); // the files of the open batch
+  // True while open() discards and reopens a batch: its own discard event must not close the new batch.
+  const reopening = useRef(false);
   useEvents(["batch-discarded"], () => {
+    if (reopening.current) return;
     void getJSON<{ id: string }>("/api/batch/status")
       .then((s) => {
-        if (!s.id) {
+        if (!s.id && !reopening.current) {
           active.current = "";
+          files.current = [];
           setBatchReview(null);
           setBatch(undefined);
           setAbandoned("");
@@ -146,6 +146,7 @@ export function BatchImport() {
   }, []);
   useEffect(() => {
     if (!batch) return;
+    setBatchReview(() => discardBatch(batch.id)); // set here: the previous batch's cleanup runs first
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
@@ -161,26 +162,67 @@ export function BatchImport() {
       removeEventListener("pagehide", discardOnExit);
     };
   }, [batch]);
-  async function open(files: File[]) {
-    if (!files.length) return;
-    const stop = stopSelection(files);
+  async function open(picked: File[]) {
+    if (!picked.length) return;
+    const stop = stopSelection(picked);
     setStopped(stop);
     setError("");
     if (stop) return;
+    // LLM-Proposed: the backend has no append call. Keep the files, discard the open batch
+    // without asking and open a new batch with the old and the new files.
+    const seen = new Set<string>();
+    const all = [...files.current, ...picked].filter((f) => !seen.has(fileKey(f)) && !!seen.add(fileKey(f)));
+    const old = batch;
+    const oldDecisions = decisions;
     const form = new FormData();
-    files.forEach((f) => form.append("file", f, f.name));
+    all.forEach((f) => form.append("file", f, f.name));
     working(true);
+    reopening.current = true;
     try {
+      if (active.current) {
+        await postJSON("/api/batch/discard", { batch: active.current });
+        active.current = "";
+      }
       const b = await parse<Batch>(await api("/api/batch/open", { method: "POST", body: form }));
       active.current = b.id;
-      setBatchReview(() => discardBatch(b.id));
+      files.current = all;
+      // Carry decisions over to rows with the same file name and digest; other rows start blank.
+      // Each old row matches at most one new row, so two files with the same name and digest keep their own decisions.
+      const used = new Set<number>();
+      const match = b.rows.map((r) => {
+        const i = old?.rows.findIndex((o, k) => !used.has(k) && o.name === r.name && o.digest === r.digest) ?? -1;
+        if (i >= 0) used.add(i);
+        return i;
+      });
+      const idMap = new Map<string, string>();
+      b.rows.forEach((r, n) => {
+        if (match[n] >= 0) idMap.set(old!.rows[match[n]].id, r.id);
+      });
+      decide(
+        b.rows.map((r, n) => {
+          const i = match[n];
+          const d = i >= 0 ? oldDecisions[i] : undefined;
+          if (!d) return blank(r.id);
+          if (d.target.startsWith("row:")) {
+            const t = idMap.get(d.target.slice(4));
+            return t ? { ...d, row: r.id, target: "row:" + t } : { ...blank(r.id), rejected: d.rejected };
+          }
+          return { ...d, row: r.id };
+        }),
+      );
       setSubmitted(false);
       setBatch(b);
-      decide(b.rows.map((r) => blank(r.id)));
       key.current = newRequestId();
     } catch (e) {
       setError((e as Error).message);
+      if (old && !active.current) {
+        // The old batch is gone after a failed re-open.
+        files.current = [];
+        setBatchReview(null);
+        setBatch(undefined);
+      }
     } finally {
+      reopening.current = false;
       working(false);
     }
   }
@@ -201,6 +243,7 @@ export function BatchImport() {
       throw e;
     }
     active.current = "";
+    files.current = [];
     setBatchReview(null);
     setBatch(undefined);
     setAbandoned("");
@@ -225,6 +268,7 @@ export function BatchImport() {
     try {
       const result = await postJSON<{ entries: string[] }>("/api/batch/register", { request: key.current, batch: batch.id, decisions });
       active.current = "";
+      files.current = [];
       setBatchReview(null);
       setBatch(undefined);
       if (result.entries.length === 1) go({ screen: "paper", id: result.entries[0], tab: "plan" });
@@ -236,43 +280,73 @@ export function BatchImport() {
       working(false);
     }
   }
+  const pickDisabled = busy || submitted || (!batch && !!abandoned);
   return (
     <>
-      {!batch && <a href="#/library">Library</a>}
-      <h1>{batch ? "Batch Review" : "Import PDFs"}</h1>
-      {!batch &&
-        (abandoned ? (
-          <button onClick={() => void discard(abandoned)}>Discard open batch and select PDFs again</button>
-        ) : (
+      <h1>Import</h1>
+      {!batch && abandoned && <button onClick={() => void discard(abandoned)}>Discard open batch</button>}
+      <div className="import-layout">
+        {/* Drop box first; the file rows sit on the right (U2b, 2026-12-22). */}
+        <div
+          className="drop import-drop"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            if (!pickDisabled) void open(Array.from(e.dataTransfer.files));
+          }}
+        >
+          <h2>Drop PDFs here</h2>
           <label>
-            Select one or more PDFs{" "}
+            Import PDFs{" "}
             <input
               type="file"
               accept=".pdf,application/pdf"
               multiple
-              disabled={busy}
+              disabled={pickDisabled}
               onChange={(e) => {
-                const files = Array.from(e.target.files ?? []);
+                const picked = Array.from(e.target.files ?? []);
                 e.target.value = ""; // the same selection can be chosen again
-                void open(files);
+                void open(picked);
               }}
             />
           </label>
-        ))}
+        </div>
+        <div className="import-files">
       {stopped && <SelectionStopped reason={stopped} />}
       {batch && (
         <>
-          <p>Review every file before registration. Closing this review discards its selections.</p>
+          <div className="import-row import-head" aria-hidden="true">
+            <span>File</span>
+            <span>Title</span>
+            <span>Journal</span>
+            <span>Action</span>
+          </div>
           {batch.rows.map((r, i) => {
             const d = decisions[i];
             const same = batch.rows.filter((o) => o.digest === r.digest && o.id !== r.id);
             return (
-              <fieldset key={r.id} disabled={busy || submitted}>
-                <legend>{r.name}</legend>
-                <p>
-                  {r.title || r.name.replace(/\.pdf$/i, "")} <small>({r.title ? "PDF metadata" : "Filename fallback"})</small> ·{" "}
-                  {r.journal || "Unknown journal"}
-                </p>
+              <fieldset key={r.id} className="import-file" disabled={busy || submitted}>
+                <legend className="visually-hidden">{r.name}</legend>
+                <div className="import-row">
+                  <span className="mono import-name" title={r.name}>
+                    {r.name}
+                  </span>
+                  <span>
+                    {r.title || r.name.replace(/\.pdf$/i, "")} <small>({r.title ? "PDF metadata" : "Filename fallback"})</small>
+                  </span>
+                  <span>{r.journal || "Unknown journal"}</span>
+                  <select
+                    aria-label={"Action for " + r.name}
+                    value={d.action}
+                    onChange={(e) => change(r.id, { ...blank(r.id), rejected: d.rejected, action: e.target.value })}
+                  >
+                    <option value="">Choose</option>
+                    <option value="register">Register as a new paper</option>
+                    <option value="link">Link to a paper</option>
+                    <option value="exclude">Exclude this file</option>
+                  </select>
+                </div>
+                <div className="import-more">
                 {same.length > 0 && <p>Same bytes as {same.map((s) => s.name).join(", ")}</p>}
                 {options.data
                   ?.filter((p) => p.source === r.digest)
@@ -301,15 +375,6 @@ export function BatchImport() {
                     ))}
                   </details>
                 )}
-                <label>
-                  Action{" "}
-                  <select value={d.action} onChange={(e) => change(r.id, { ...blank(r.id), rejected: d.rejected, action: e.target.value })}>
-                    <option value="">Choose</option>
-                    <option value="register">Register as a new paper</option>
-                    <option value="link">Link to a paper</option>
-                    <option value="exclude">Exclude this file</option>
-                  </select>
-                </label>
                 {d.action === "link" && (
                   <>
                     <p className="meta">
@@ -353,6 +418,7 @@ export function BatchImport() {
                     </label>
                   </>
                 )}
+                </div>
               </fieldset>
             );
           })}
@@ -371,6 +437,8 @@ export function BatchImport() {
       )}
       {(error || options.error) && <p role="alert">{error || options.error?.message}</p>}
       {busy && <p role="status">Processing…</p>}
+        </div>
+      </div>
     </>
   );
 }

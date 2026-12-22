@@ -18,6 +18,7 @@ import { ConsistencyNotice, TrashPanel } from "./screens/Trash";
 import "./app.css";
 import "./styles/shell.css";
 import "./styles/paper.css";
+import "./styles/stage.css";
 
 captureToken();
 
