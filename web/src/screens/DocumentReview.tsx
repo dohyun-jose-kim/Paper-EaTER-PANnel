@@ -19,11 +19,17 @@ const statusText: Record<string, string> = {
   execution_unknown: "Outcome unknown",
 };
 
-type Props = { paper: PaperDetail; review: Resource<ReviewModel>; documents: DocumentView[] };
+type Props = {
+  paper: PaperDetail;
+  review: Resource<ReviewModel>;
+  documents: DocumentView[];
+  /** The result the user opened. Held by the Review tab. */
+  callId?: string;
+  onCallId: (id: string) => void;
+};
 
 /** documents is not empty and is in run order, oldest first. */
-export function DocumentReview({ paper, review, documents }: Props) {
-  const [callId, setCallId] = useState<string>(); // an earlier result that the user opened
+export function DocumentReview({ paper, review, documents, callId, onCallId }: Props) {
   const newest = documents[documents.length - 1];
   const doc = documents.find((d) => d.callId === callId) ?? newest;
   const [target, setTarget] = useState<{ page: number; boxes: Box[] }>({ page: 1, boxes: [] });
@@ -40,7 +46,7 @@ export function DocumentReview({ paper, review, documents }: Props) {
         {documents.length > 1 ? (
           <label>
             Result{" "}
-            <select value={doc.callId} onChange={(e) => setCallId(e.target.value)}>
+            <select value={doc.callId} onChange={(e) => onCallId(e.target.value)}>
               {[...documents].reverse().map((d) => (
                 <option key={d.callId} value={d.callId}>
                   Run {shortRun(d.runId)} · {statusText[d.status] ?? d.status}
@@ -86,13 +92,14 @@ export function DocumentReview({ paper, review, documents }: Props) {
 }
 
 function Approval({ paper, approved, newest }: { paper: PaperDetail; approved: boolean; newest: boolean }) {
-  if (approved) return <p>This result is approved.</p>;
-  if (!newest) return <p>This earlier result is not approved.</p>;
-  return (
-    <p>
-      This result is not approved yet. <a href={href({ screen: "paper", id: paper.digest, tab: "confirm" })}>Go to confirmation</a>
-    </p>
-  );
+  if (approved)
+    return (
+      <p>
+        This result is confirmed. <a href={href({ screen: "paper", id: paper.digest, tab: "finalize" })}>Go to Finalize</a>
+      </p>
+    );
+  if (!newest) return <p>This earlier result is not confirmed. Only the newest result can be confirmed.</p>;
+  return <p>This result is not confirmed yet. Confirm it with the name above the document.</p>;
 }
 
 function PageBar({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {

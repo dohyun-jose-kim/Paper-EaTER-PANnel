@@ -40,45 +40,53 @@ function App() {
     );
   return (
     <Profiles>
-      {(s, profileBar) => (
-        <>
-          <TopBar route={route} />
-          {profileBar}
-          <PipelineBar selection={s} route={route} />
-          <main>
-            {s.enabled && <ConsistencyNotice />}
-            {s.enabled && route.screen === "attention" && <Attention s={s} kind={route.kind} />}
-            {route.screen === "dashboard" && <Dashboard selection={s} stage={route.stage} paper={route.paper} />}
-            {route.screen === "library" && (
-              <>
-                <Library />
-                {s.enabled && (
+      {(s, ui) => {
+        // Without an active profile only Home can show.
+        const screen = ui.forceHome ? "home" : route.screen;
+        return (
+          <>
+            <TopBar route={route} s={s} ui={ui}>
+              <PipelineBar selection={s} route={route} />
+            </TopBar>
+            {screen !== "home" && ui.drawer}
+            {screen === "home" ? (
+              ui.home
+            ) : (
+              <main>
+                {s.enabled && <ConsistencyNotice />}
+                {s.enabled && route.screen === "attention" && <Attention s={s} kind={route.kind} />}
+                {route.screen === "dashboard" && <Dashboard selection={s} stage={route.stage} paper={route.paper} />}
+                {route.screen === "library" && (
                   <>
-                    <Catalog />
-                    <nav className="workspace-links" aria-label="Workspace sections">
-                      <a href="#/dashboard">Open Dashboard</a>
-                      <a href="#/settings">Settings and usage</a>
-                      <a href="#/trash">Trash</a>
-                      <a href="#/cover">Profile cover</a>
-                    </nav>
+                    <Library />
+                    {s.enabled && (
+                      <>
+                        <Catalog />
+                        <nav className="workspace-links" aria-label="Workspace sections">
+                          <a href="#/dashboard">Open Dashboard</a>
+                          <a href="#/settings">Settings and usage</a>
+                          <a href="#/trash">Trash</a>
+                        </nav>
+                      </>
+                    )}
                   </>
                 )}
-              </>
+                {s.enabled && route.screen === "settings" && <SettingsScreen selection={s} />}
+                {s.enabled && route.screen === "trash" && (
+                  <>
+                    <a className="back" href="#/library">
+                      Library
+                    </a>
+                    <TrashPanel />
+                  </>
+                )}
+                {route.screen === "import" && (s.enabled ? <BatchImport /> : <Import />)}
+                {route.screen === "paper" && <Paper id={route.id} tab={route.tab} />}
+              </main>
             )}
-            {s.enabled && route.screen === "settings" && <SettingsScreen selection={s} />}
-            {s.enabled && route.screen === "trash" && (
-              <>
-                <a className="back" href="#/">
-                  Library
-                </a>
-                <TrashPanel />
-              </>
-            )}
-            {route.screen === "import" && (s.enabled ? <BatchImport /> : <Import />)}
-            {route.screen === "paper" && <Paper id={route.id} tab={route.tab} />}
-          </main>
-        </>
-      )}
+          </>
+        );
+      }}
     </Profiles>
   );
 }

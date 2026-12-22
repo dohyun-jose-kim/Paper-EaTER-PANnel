@@ -2,20 +2,19 @@ import { useState } from "react";
 import * as ep from "../api/endpoints";
 import type { PaperRecord } from "../api/types";
 import { go, href, shortId, useResource } from "../lib/hooks";
+import { STAGE_LABEL, tabForStage } from "../lib/stages";
 import { SelectionStopped, stopSelection } from "./Batch";
 
-/** paperState derives one display state from the latest run and review counts. */
-export function paperState(p: Pick<PaperRecord, "latestRun" | "documentStatus" | "reviewCounts">): { key: string; text: string } {
-  const run = p.latestRun;
-  const open = p.reviewCounts?.unresolved ?? 0;
-  if (!run) return { key: "imported", text: "Imported" };
-  if (run.state === "draft") return { key: "planned", text: "Plan not approved" };
-  if (run.state === "finished" && p.documentStatus && p.documentStatus !== "usable") return { key: "failed", text: "No usable result" };
-  if (run.state === "finished")
-    return open ? { key: "review", text: `Review waiting ${open}` } : { key: "reviewed", text: "Review complete" };
-  if (run.state === "interrupted") return { key: "failed", text: "Run interrupted" };
-  if (run.state === "change_paused") return { key: "review", text: "Paused: CLI changed" };
-  return { key: "running", text: "Running" };
+/**
+ * paperState derives one display state from the backend stage and status.
+ * key is a CSS class (see .status in app.css); text names the stage and status.
+ */
+export function paperState(p: Pick<PaperRecord, "stage" | "status">): { key: string; text: string } {
+  if (!p.stage || !p.status) return { key: "imported", text: "Imported" };
+  const label = STAGE_LABEL[p.stage];
+  if (p.stage === "done") return { key: "reviewed", text: "Done" };
+  const key = { error: "failed", running: "running", waiting: "review", done: "reviewed" }[p.status];
+  return { key, text: `${label}: ${p.status}` };
 }
 
 export function Library() {
@@ -67,14 +66,14 @@ export function Library() {
             Running: <strong className="mono">{counts.running ?? 0}</strong>
           </span>
           <span>
-            Review waiting: <strong className="mono">{counts.review ?? 0}</strong>
+            Waiting: <strong className="mono">{counts.review ?? 0}</strong>
           </span>
           <span>
-            Review complete: <strong className="mono">{counts.reviewed ?? 0}</strong>
+            Done: <strong className="mono">{counts.reviewed ?? 0}</strong>
           </span>
           {(counts.failed ?? 0) > 0 && (
             <span>
-              No usable result / interrupted: <strong className="mono">{counts.failed}</strong>
+              Error: <strong className="mono">{counts.failed}</strong>
             </span>
           )}
         </div>
@@ -106,7 +105,7 @@ export function Library() {
                         </span>
                         <a
                           className="title-link"
-                          href={href({ screen: "paper", id: p.digest, tab: st.key === "review" || st.key === "reviewed" ? "review" : "plan" })}
+                          href={href({ screen: "paper", id: p.digest, tab: tabForStage(p.stage) })}
                         >
                           {p.title || p.filename}
                         </a>
@@ -187,7 +186,7 @@ export function Import() {
   };
   return (
     <div className="measure">
-      <a className="back" href="#/">
+      <a className="back" href="#/library">
         Library
       </a>
       <h1>Import paper</h1>

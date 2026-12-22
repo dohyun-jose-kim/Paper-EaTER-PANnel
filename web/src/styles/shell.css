@@ -1,1 +1,203 @@
-/* Shell: home cover, top bar, pipeline bar, Dashboard (ui-design 2026-12-22). Loaded after app.css. */
+/* App shell: top bar S-A, pipeline bar, Home cover, Dashboard cards (Phase U, task UA).
+   Loaded after app.css, so rules here override the older shell rules there.
+   Rule for every state change in this file: no box changes size. Selection,
+   status and markers use outline, box-shadow, colour, or a slot reserved from the start. */
+
+:root {
+  --gold: #aa9e61; /* stage current / frontier (Confirmed 2026-12-21) */
+}
+
+/* ---- Top bar: bar 1 (dark app bar) over bar 2 (light workflow panel) ---- */
+header.topbar { background: #ffffff; color: var(--ink); }
+
+.bar1 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  min-height: 44px;
+  padding: 0 var(--gutter);
+  background: var(--ink);
+  color: #ffffff;
+  font-size: 13px;
+}
+.bar1 a { color: #ffffff; }
+.bar1 .brand { font-weight: 700; font-size: 16px; text-decoration: none; }
+.bar1 .spacer { flex: 1 1 0; }
+.menu { display: flex; gap: 4px; }
+/* Row 2 of the item is the marker slot. It exists on every item, transparent unless selected. */
+.menu-item {
+  display: grid;
+  grid-template-rows: 1fr 2px;
+  align-items: center;
+  height: 44px;
+  padding: 0 10px;
+  text-decoration: none;
+}
+.menu-item::after { content: ""; background: transparent; }
+.menu-item[aria-current="page"]::after { background: #ffffff; }
+.menu-item:hover { text-decoration: none; background: rgba(255, 255, 255, 0.08); }
+.menu-item:focus-visible, .brand:focus-visible, .bar1 button:focus-visible, .bar1 select:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+.profile-control { display: flex; align-items: center; gap: 8px; }
+.profile-pick { display: inline-flex; align-items: center; gap: 6px; color: #d9d6d0; }
+.bar1 select {
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid #6b6760;
+  font-size: 13px;
+  padding: 2px 6px;
+  max-width: 14rem;
+}
+.bar1 select option { color: var(--ink); background: #ffffff; }
+.bar1 button {
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid #6b6760;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+.bar1 button:hover:enabled { border-color: #ffffff; }
+
+.bar2 {
+  padding: 8px var(--gutter) 10px;
+  background: var(--surface-soft);
+  border-bottom: 1px solid var(--rule);
+}
+/* Fixed slots: nothing moves when a word, link or button appears. */
+.status-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 11rem) minmax(6rem, 8rem) minmax(0, 1fr) 11.5rem;
+  align-items: center;
+  gap: 0 16px;
+  min-height: 28px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.status-row .slot { min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.status-row .slot-links { display: flex; gap: 4px 16px; }
+.status-row .slot-links a { padding: 0 4px; background: var(--attention-bg); }
+.status-row .slot-cancel { justify-self: end; width: 100%; background: #ffffff; border: 1px solid var(--ink); padding: 2px 8px; font-size: 13px; }
+.status-row .slot-cancel[data-idle] { visibility: hidden; }
+
+/* ---- Pipeline bar: seven grid items; the arrows are decoration ---- */
+.stage-bar { margin: 0; }
+.stage-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stage-row > li { position: relative; min-width: 0; }
+.stage-row > li + li::before {
+  content: "→";
+  position: absolute;
+  left: -17px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.stage-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 44px;
+  padding: 4px 8px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  background: #ffffff;
+  color: var(--ink);
+  line-height: 1.3;
+  text-decoration: none;
+}
+.stage-box:hover { border-color: var(--ink); text-decoration: none; }
+.stage-box strong { font-size: 13px; font-weight: 700; }
+.stage-box span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Current stage of the open paper, or the frontier of the workspace: ink on Gold. */
+.stage-box[data-mark] { background: var(--gold); border-color: var(--gold); }
+.stage-box[data-mark] strong, .stage-box[data-mark] span { color: var(--ink); }
+/* A stopped stage: solid warning fill (C3). */
+.stage-box[data-error] { background: var(--error); border-color: var(--error); }
+.stage-box[data-error] strong, .stage-box[data-error] span { color: #ffffff; }
+/* The viewed stage: outer ink ring that takes no space. */
+.stage-box[aria-current="page"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.stage-box:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+/* ---- Home cover ---- */
+.profile-cover.home-cover { min-height: 0; flex: 1; }
+.home-body {
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 16px var(--gutter) 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex: 1;
+}
+.home-mascot { display: block; height: clamp(120px, 34vh, 340px); width: auto; max-width: 100%; }
+.home-title { font-size: clamp(22px, 4vw, 32px); font-weight: 600; line-height: 1.2; text-align: center; color: var(--cover-ink); }
+.home-continue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 16px;
+  background: var(--cover-surface);
+  border: 1px solid var(--cover-accent);
+  color: var(--cover-ink);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 600;
+}
+.home-continue:hover { background: #1b1b22; text-decoration: none; }
+.home-continue:focus-visible { outline: 2px solid var(--cover-ink); outline-offset: 3px; }
+/* The word slot keeps its width whether it is empty or holds any of the four words. */
+.home-status { flex: 0 0 auto; min-width: 8ch; text-align: right; font: 13px var(--mono); color: var(--cover-muted); }
+.home-status[data-status="running"] { color: var(--cover-accent); }
+.home-status[data-status="waiting"] { color: var(--cover-ink); }
+.home-status[data-status="error"] { color: #ff9b94; }
+.home-profiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 34px; }
+.home-profile {
+  background: transparent;
+  color: var(--cover-ink);
+  border: 1px solid var(--cover-line);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.home-profile:hover:enabled { border-color: var(--cover-accent); }
+.home-setup { width: 100%; }
+.profile-cover .notice.error { width: 100%; }
+
+/* ---- Dashboard stage cards: the selected card draws an inset ring, its border stays 1 px ---- */
+.stage-card { border-width: 1px; text-decoration: none; }
+.stage-card:hover { border-color: var(--ink); text-decoration: none; }
+.stage-card[aria-pressed="true"] { border-width: 1px; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.stage-card:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .status-row { grid-template-columns: minmax(7rem, 9rem) minmax(5.5rem, 7rem) minmax(0, 1fr) 11rem; gap: 0 8px; }
+  .stage-row { column-gap: 20px; }
+}
+
+/* Narrow windows (800 px, or 200 % zoom): keep bar 1 on one row where possible,
+   and cut long words with an ellipsis instead of clipping them. */
+@media (max-width: 960px) {
+  .bar1 { gap: 0 8px; }
+  .menu-item { padding: 0 6px; }
+  .profile-pick > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.stage-box strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-row .slot-links { overflow: hidden; min-width: 0; }
+.status-row .slot-links a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

@@ -1,7 +1,7 @@
 // Paper export name editor: five labelled inputs on an adaptive container grid,
 // the proposed stem in mono, a collapsed list of character conversions, missing
 // fields, and problems.
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { NameInput, NameProposal } from "../api/types";
 
 const FIELD_ORDER: { key: keyof NameInput; label: string; wide?: boolean }[] = [
@@ -55,18 +55,33 @@ export function NameEditor({
   busy,
   onCheck,
   onDirtyChange,
+  initial,
+  onValuesChange,
 }: {
   proposal: NameProposal;
   busy: boolean;
   onCheck: (fields: NameInput) => Promise<void> | void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Edits kept from an earlier visit. Used once, for the first proposal. */
+  initial?: NameInput;
+  onValuesChange?: (values: NameInput) => void;
 }) {
   const baseId = useId();
-  const [values, setValues] = useState<NameInput>(() => fieldsFromProposal(proposal));
+  const [values, setValues] = useState<NameInput>(() => initial ?? fieldsFromProposal(proposal));
+  const latest = useRef(values);
+  latest.current = values;
+  const synced = useRef(proposal);
 
+  // Reset the fields only when the proposal changes. The first run keeps the restored edits, also under StrictMode.
   useEffect(() => {
-    setValues(fieldsFromProposal(proposal));
-    onDirtyChange?.(false);
+    if (synced.current === proposal) {
+      onDirtyChange?.(isDirty(latest.current, proposal));
+      return;
+    }
+    synced.current = proposal;
+    const next = fieldsFromProposal(proposal);
+    setValues(next);
+    onDirtyChange?.(isDirty(next, proposal));
   }, [proposal, onDirtyChange]);
 
   const dirty = isDirty(values, proposal);
@@ -79,6 +94,7 @@ export function NameEditor({
   const update = (key: keyof NameInput, val: string) => {
     const next = { ...values, [key]: val };
     setValues(next);
+    onValuesChange?.(next);
     onDirtyChange?.(isDirty(next, proposal));
   };
 

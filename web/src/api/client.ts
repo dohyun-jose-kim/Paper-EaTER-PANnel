@@ -8,12 +8,12 @@ const KEY = "token";
  */
 export const pageId: string = crypto.randomUUID();
 
-/** hashForView maps a launcher view name to a route. Unknown names give "#/". */
+/** hashForView maps a launcher view name to a route. Unknown names give "#/home". */
 export function hashForView(view: string | null): string {
   if (view === "reviews") return "#/attention/reviews";
   if (view === "pauses") return "#/attention/pauses";
-  if (view && /^paper\/[0-9a-f]{64}\/(plan|review|confirm|result)$/.test(view)) return "#/" + view;
-  return "#/";
+  if (view && /^paper\/[0-9a-f]{64}\/(plan|run|review|finalize|done|confirm|result)$/.test(view)) return "#/" + view;
+  return "#/home";
 }
 
 let onDuplicate: () => void = () => {};

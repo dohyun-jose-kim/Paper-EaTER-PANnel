@@ -1,14 +1,13 @@
-// User profile cover (#37) and aligned profile setup (#25).
-// Initial entry renders the scoped dark-minimal Profile cover (sand-build
-// reference direction, Confirmed 2026-12-21) with prefers-reduced-motion and
-// ?vt= deterministic settle support. Once a profile is active, the workspace
-// uses docs/design-language.md flat/light rules exclusively.
+// Profile selection and setup (#25). The state lives here; the Home cover
+// (Home.tsx) and the top bar get their controls through `ui`. Every screen,
+// Home included, renders inside this component, so the lifecycle parts in
+// TopBar run on all screens.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getJSON, postJSON, setProfileScope } from "../api/client";
 import { useEvents } from "../api/events";
 import type { ProfileSettings } from "../api/types";
-import mascotUrl from "../assets/mascot.svg";
-import { useRoute } from "../lib/hooks";
+import { leaveBatchReview } from "../lib/hooks";
+import { Home } from "./Home";
 
 export type Selection = { enabled: boolean; profiles: { id: string; name: string }[]; active: string; scope: string };
 
@@ -110,14 +109,23 @@ function ProfileSetupPanel({
   );
 }
 
-export function Profiles({ children }: { children: (selection: Selection, profileBar: ReactNode) => ReactNode }) {
-  const route = useRoute();
+export type ProfileUI = {
+  /** No profile is active: only Home can show. */
+  forceHome: boolean;
+  /** Profile picker and New profile button for bar 1. */
+  control: ReactNode;
+  /** Error strip and setup drawer, under the bars. */
+  drawer: ReactNode;
+  /** The Home cover. */
+  home: ReactNode;
+};
+
+export function Profiles({ children }: { children: (selection: Selection, ui: ProfileUI) => ReactNode }) {
   const [s, set] = useState<Selection>();
   const [error, setError] = useState("");
   const [lastAttempt, setLastAttempt] = useState<string | null>(null);
   const [editing, edit] = useState(false);
   const [coverCreating, setCoverCreating] = useState(false);
-  const [showMascot, setShowMascot] = useState(true);
   const [name, setName] = useState("");
   const [copy, setCopy] = useState("");
   const [setupSource, loaded] = useState<string>();
@@ -126,7 +134,6 @@ export function Profiles({ children }: { children: (selection: Selection, profil
   const picker = useRef<HTMLSelectElement>(null);
   const created = useRef(false);
 
-  const settle = new URLSearchParams(location.search).has("vt");
   const needSetup = !!s?.enabled && (editing || coverCreating || !s.profiles?.length);
 
   useEffect(() => {
@@ -171,6 +178,13 @@ export function Profiles({ children }: { children: (selection: Selection, profil
 
   const select = async (id: string) => {
     if (!s) return;
+    // Re-selecting the active profile changes nothing and sends no request.
+    if (id && id === s.active) {
+      edit(false);
+      setCoverCreating(false);
+      return;
+    }
+    if (!(await leaveBatchReview())) return;
     setBusy(true);
     setError("");
     setLastAttempt(id);
@@ -190,7 +204,7 @@ export function Profiles({ children }: { children: (selection: Selection, profil
       setName("");
       setCopy("");
       setLastAttempt(null);
-      location.hash = "#/";
+      location.hash = "#/home";
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -210,153 +224,67 @@ export function Profiles({ children }: { children: (selection: Selection, profil
       </main>
     );
   }
-  if (!s.enabled) return <>{children(s, null)}</>;
+  const panel = (
+    <ProfileSetupPanel
+      profiles={s.profiles}
+      name={name}
+      setName={setName}
+      copy={copy}
+      setCopy={setCopy}
+      setup={setup}
+      setSetup={setSetup}
+      setupReady={setupSource === copy}
+      busy={busy}
+      onCreate={() => void select("")}
+    />
+  );
+  const home = (
+    <Home
+      s={s}
+      busy={busy}
+      error={error}
+      onRetry={() => (lastAttempt !== null ? void select(lastAttempt) : void refresh())}
+      onSelect={(id) => void select(id)}
+      creating={coverCreating}
+      onToggleCreate={() => setCoverCreating((v) => !v)}
+      setup={panel}
+    />
+  );
+  if (!s.enabled) return <div className="app-shell">{children(s, { forceHome: false, control: null, drawer: null, home })}</div>;
 
-  const showCover = !s.profiles.length || !s.active || route.screen === "cover";
-
-  if (showCover) {
-    const showCreateForm = !s.profiles.length || coverCreating;
-    return (
-      <div className={"profile-cover" + (settle ? " cover-settle" : "")}>
-        <header className="cover-header">
-          <span className="cover-brand">
-            Paper-EaTER-PANnel <span>·</span> Profile cover
-          </span>
-          <div className="actions">
-            {s.active && (
-              <a href="#/" className="button">
-                Return to workspace
-              </a>
-            )}
-            <button type="button" onClick={() => setShowMascot((v) => !v)}>
-              {showMascot ? "Hide mascot" : "Show mascot"}
-            </button>
-          </div>
-        </header>
-        <div className="cover-body">
-          <div className="cover-hero">
-            <div className="cover-hero-copy">
-              <span className="cover-tag">Local research workspace · Whole-paper PDF to Markdown</span>
-              <h1>{s.profiles.length > 0 ? "Choose a profile to open your workspace" : "Create your first profile"}</h1>
-              <p>
-                Each profile keeps its own library links, daily CLI limits, run presets, and review history. Shared CLI logins stay on this machine.
-              </p>
-            </div>
-            {showMascot && (
-              <div className="cover-mascot-frame" aria-hidden="true">
-                <img className="cover-mascot" src={mascotUrl} alt="" />
-              </div>
-            )}
-          </div>
-
-          {error && (
-            <div className="notice error" role="alert">
-              <p>{error}</p>
-              <div className="actions">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => (lastAttempt !== null ? void select(lastAttempt) : void refresh())}
-                >
-                  Retry
-                </button>
-              </div>
-            </div>
-          )}
-
-          {s.profiles.length > 0 && (
-            <section className="cover-section" aria-label="Existing profiles">
-              <h2>Existing profiles ({s.profiles.length})</h2>
-              <div className="cover-profile-grid">
-                {s.profiles.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className="cover-profile-card"
-                    data-active={p.id === s.active || undefined}
-                    disabled={busy}
-                    onClick={() => void select(p.id)}
-                  >
-                    <strong>{p.name}</strong>
-                    <span>{p.id === s.active ? "Active profile · Open workspace" : "Open workspace"}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="actions">
-                <button type="button" className="cover-toggle-btn" onClick={() => setCoverCreating((v) => !v)}>
-                  {coverCreating ? "Hide create form" : "Create a new profile"}
-                </button>
-              </div>
-            </section>
-          )}
-
-          {showCreateForm && (
-            <ProfileSetupPanel
-              profiles={s.profiles}
-              name={name}
-              setName={setName}
-              copy={copy}
-              setCopy={setCopy}
-              setup={setup}
-              setSetup={setSetup}
-              setupReady={setupSource === copy}
-              busy={busy}
-              onCreate={() => void select("")}
-            />
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  const profileBar = (
+  const forceHome = !s.profiles.length || !s.active;
+  const control = (
     <>
-      <nav className="profile-nav" aria-label="User profile">
-        <label>
-          Profile{" "}
-          <select ref={picker} value={s.active} disabled={busy} onChange={(e) => void select(e.target.value)}>
-            {!s.active && <option value="">Choose a profile</option>}
-            {s.profiles.map((p) => (
-              <option value={p.id} key={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" onClick={() => edit(!editing)}>
-          {editing ? "Close setup" : "New profile"}
-        </button>
-        <a href="#/cover" className="profile-cover-link">
-          Profile cover
-        </a>
-      </nav>
+      <label className="profile-pick">
+        <span>Profile</span>
+        <select ref={picker} value={s.active} disabled={busy} onChange={(e) => void select(e.target.value)}>
+          {!s.active && <option value="">Choose a profile</option>}
+          {s.profiles.map((p) => (
+            <option value={p.id} key={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="button" onClick={() => edit(!editing)} aria-expanded={editing}>
+        {editing ? "Close setup" : "New profile"}
+      </button>
+    </>
+  );
+  const drawer = (
+    <>
       {error && (
         <p className="strip error" role="alert">
           {error}
         </p>
       )}
-      {editing && (
-        <div className="setup-drawer">
-          <ProfileSetupPanel
-            profiles={s.profiles}
-            name={name}
-            setName={setName}
-            copy={copy}
-            setCopy={setCopy}
-            setup={setup}
-            setSetup={setSetup}
-            setupReady={setupSource === copy}
-            busy={busy}
-            onCreate={() => void select("")}
-          />
-        </div>
-      )}
+      {editing && <div className="setup-drawer">{panel}</div>}
     </>
   );
 
   return (
     <div className="app-shell" key={s.scope}>
-      {children(s, profileBar)}
+      {children(s, { forceHome, control, drawer, home })}
     </div>
   );
 }

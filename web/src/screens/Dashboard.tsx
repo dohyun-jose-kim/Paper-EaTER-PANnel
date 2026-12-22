@@ -1,58 +1,12 @@
-// Standalone Dashboard (#35): detailed pipeline stage overview and per-paper
-// status matrix separating processing, confirmation, and persistence.
+// Standalone Dashboard (#35): stage cards and the per-paper list. Stage and
+// status come from the backend (GET /api/papers); the UI computes no stage.
 import * as ep from "../api/endpoints";
-import type { PaperRecord } from "../api/types";
 import { useDrafts } from "../lib/drafts";
-import { href, PIPELINE_STAGES, shortId, useResource, type PaperTab, type PipelineStage } from "../lib/hooks";
+import { href, PIPELINE_STAGES, shortId, useResource, type PipelineStage } from "../lib/hooks";
+import { STAGE_LABEL, tabForStage } from "../lib/stages";
 import type { Selection } from "./Profiles";
 
-const STAGE_LABEL: Record<PipelineStage, string> = {
-  profile: "Profile",
-  import: "Import",
-  plan: "Plan",
-  run: "Run",
-  review: "Review",
-  confirm: "Confirm",
-  result: "Result",
-};
-
-function paperStage(p: PaperRecord): PipelineStage {
-  const run = p.latestRun;
-  if (!run) return "import";
-  if (run.state === "draft") return "plan";
-  if (["queued", "running", "change_paused", "interrupted"].includes(run.state)) return "run";
-  if (run.state === "finished" && p.documentStatus && p.documentStatus !== "usable") return "review";
-  if (run.state === "finished" && (p.reviewCounts?.unresolved ?? 0) > 0) return "review";
-  return "result";
-}
-
-function nextTabFor(p: PaperRecord): { tab: PaperTab; label: string } {
-  const st = paperStage(p);
-  if (st === "review") return { tab: "review", label: "Open Review" };
-  if (st === "result") return { tab: "result", label: "Open Result" };
-  return { tab: "plan", label: "Open Plan" };
-}
-
-function processingText(p: PaperRecord): string {
-  const run = p.latestRun;
-  if (!run) return "No run yet";
-  if (run.state === "draft") return "Draft only (not started)";
-  if (run.state === "queued") return "Queued (1 whole-paper call)";
-  if (run.state === "running") return "Running (1 whole-paper call)";
-  if (run.state === "change_paused") return "Paused after CLI change";
-  if (run.state === "interrupted") return "Interrupted";
-  if (p.documentStatus && p.documentStatus !== "usable") return `Finished (${p.documentStatus})`;
-  return "Finished (usable Markdown)";
-}
-
-function confirmationText(p: PaperRecord): string {
-  const run = p.latestRun;
-  if (!run) return "Plan not created";
-  if (run.state === "draft") return "Plan not approved";
-  if (run.state !== "finished") return "Plan approved";
-  if (p.documentStatus && p.documentStatus !== "usable") return "Cannot approve";
-  return (p.reviewCounts?.unresolved ?? 0) > 0 ? "Awaiting Yes at Confirm" : "Approved";
-}
+const NONE = "—";
 
 export function Dashboard({ selection, stage, paper }: { selection: Selection; stage?: PipelineStage; paper?: string }) {
   const papersRes = useResource(ep.papers, [selection.scope], ["paper", "run", "review", "changeset", "result"]);
@@ -64,25 +18,15 @@ export function Dashboard({ selection, stage, paper }: { selection: Selection; s
     ? selection.profiles.find((p) => p.id === selection.active)?.name ?? "Active profile"
     : "Single workspace";
 
-  const counts: Record<PipelineStage, number> = {
-    profile: selection.enabled ? selection.profiles.length : 1,
-    import: papers.length,
-    plan: papers.filter((p) => !p.latestRun || p.latestRun.state === "draft").length,
-    run: papers.filter((p) => p.latestRun && ["queued", "running", "change_paused", "interrupted"].includes(p.latestRun.state)).length,
-    review: papers.filter((p) => paperStage(p) === "review").length,
-    confirm: papers.filter(
-      (p) => p.latestRun?.state === "finished" && (!p.documentStatus || p.documentStatus === "usable") && (p.reviewCounts?.unresolved ?? 0) > 0,
-    ).length,
-    result: papers.filter((p) => paperStage(p) === "result").length,
-  };
+  const stageOf = (p: { stage: string }) => p.stage || "import";
+  const counts = Object.fromEntries(PIPELINE_STAGES.map((st) => [st, papers.filter((p) => stageOf(p) === st).length])) as Record<PipelineStage, number>;
+  counts.profile = selection.enabled ? selection.profiles.length : 1;
 
+  // Done lists only finished papers; every other stage lists the papers at that stage.
   const filtered = papers.filter((p) => {
     if (paper && p.digest !== paper) return false;
-    if (!stage || stage === "profile" || stage === "import") return true;
-    if (stage === "confirm") {
-      return p.latestRun?.state === "finished" && (!p.documentStatus || p.documentStatus === "usable") && (p.reviewCounts?.unresolved ?? 0) > 0;
-    }
-    return paperStage(p) === stage;
+    if (!stage || stage === "profile") return true;
+    return stageOf(p) === stage;
   });
 
   const life = lifeRes.data;
@@ -141,7 +85,7 @@ export function Dashboard({ selection, stage, paper }: { selection: Selection; s
         {PIPELINE_STAGES.map((st) => {
           const unit = st === "profile" ? (counts[st] === 1 ? "profile" : "profiles") : counts[st] === 1 ? "paper" : "papers";
           return (
-            <a key={st} className="stage-card" href={href({ screen: "dashboard", stage: st })} aria-pressed={stage === st}>
+            <a key={st} className="stage-card" href={st === "profile" ? "#/home" : href({ screen: "dashboard", stage: st })} aria-pressed={stage === st}>
               <strong>{STAGE_LABEL[st]}</strong>
               <span className="stage-count mono">{counts[st]}</span>
               <span className="meta">{unit}</span>
@@ -166,42 +110,39 @@ export function Dashboard({ selection, stage, paper }: { selection: Selection; s
               <tr>
                 <th scope="col">Paper</th>
                 <th scope="col">Stage</th>
-                <th scope="col">Processing</th>
-                <th scope="col">Confirmation</th>
+                <th scope="col">Status</th>
                 <th scope="col">Persistence</th>
                 <th scope="col">Action</th>
               </tr>
             </thead>
             <tbody>
               {filtered.map((p) => {
-                const st = paperStage(p);
-                const next = nextTabFor(p);
+                const st = stageOf(p) as PipelineStage;
+                const tab = tabForStage(p.stage);
                 const unsavedStages = Object.keys(drafts[p.digest]?.unsaved ?? {});
                 const persistence =
-                  unsavedStages.length > 0
-                    ? `Unsaved changes (${unsavedStages.join(", ")})`
-                    : st === "result"
-                      ? "Result recorded"
-                      : "Source saved";
+                  unsavedStages.length > 0 ? `Unsaved changes (${unsavedStages.join(", ")})` : p.current ? "Result written" : "Source saved";
+                const cls = { error: "failed", running: "", waiting: "review", done: "reviewed" }[p.status || "running"];
                 return (
                   <tr key={p.digest}>
                     <td>
                       <span className="mono meta">
                         PDF {shortId(p.sourceDigest || p.digest)} · {p.filename}
                       </span>
-                      <a className="title-link" href={href({ screen: "paper", id: p.digest, tab: next.tab })}>
+                      <a className="title-link" href={href({ screen: "paper", id: p.digest, tab })}>
                         {p.title || p.filename}
                       </a>
                     </td>
                     <td>
-                      <span className={"status " + (st === "review" ? "review" : st === "result" ? "reviewed" : "")}>{STAGE_LABEL[st]}</span>
+                      {STAGE_LABEL[st]}
                     </td>
-                    <td>{processingText(p)}</td>
-                    <td>{confirmationText(p)}</td>
+                    <td>
+                      <span className={"status " + cls}>{p.status || NONE}</span>
+                    </td>
                     <td className={unsavedStages.length > 0 ? "status review" : ""}>{persistence}</td>
                     <td>
-                      <a className="button" href={href({ screen: "paper", id: p.digest, tab: next.tab })}>
-                        {next.label}
+                      <a className="button" href={href({ screen: "paper", id: p.digest, tab })}>
+                        Open {STAGE_LABEL[tab]}
                       </a>
                     </td>
                   </tr>

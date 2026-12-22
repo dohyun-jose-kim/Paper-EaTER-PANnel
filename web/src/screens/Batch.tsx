@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, getJSON, newRequestId, parse, postJSON } from "../api/client";
 import { useEvents } from "../api/events";
-import { go, setBatchReviewOpen, shortId, useResource } from "../lib/hooks";
+import { go, setBatchReview, shortId, useResource } from "../lib/hooks";
 
 import type { Bibliography, Similar } from "../api/types";
 
@@ -124,7 +124,7 @@ export function BatchImport() {
       .then((s) => {
         if (!s.id) {
           active.current = "";
-          setBatchReviewOpen(false);
+          setBatchReview(null);
           setBatch(undefined);
           setAbandoned("");
         }
@@ -153,17 +153,12 @@ export function BatchImport() {
     const discardOnExit = () => {
       if (active.current) void postJSON("/api/batch/discard", { batch: active.current }, true).catch(() => {});
     };
-    const keepReview = () => {
-      if (active.current && location.hash !== "#/import") location.hash = "#/import";
-    };
     addEventListener("beforeunload", warn);
     addEventListener("pagehide", discardOnExit);
-    addEventListener("hashchange", keepReview, true);
     return () => {
-      setBatchReviewOpen(false);
+      setBatchReview(null);
       removeEventListener("beforeunload", warn);
       removeEventListener("pagehide", discardOnExit);
-      removeEventListener("hashchange", keepReview, true);
     };
   }, [batch]);
   async function open(files: File[]) {
@@ -178,7 +173,7 @@ export function BatchImport() {
     try {
       const b = await parse<Batch>(await api("/api/batch/open", { method: "POST", body: form }));
       active.current = b.id;
-      setBatchReviewOpen(true);
+      setBatchReview(() => discardBatch(b.id));
       setSubmitted(false);
       setBatch(b);
       decide(b.rows.map((r) => blank(r.id)));
@@ -196,16 +191,26 @@ export function BatchImport() {
     if (removesParent) setError("The main paper changed. Choose the affected files again.");
     decide((ds) => ds.map((d) => (d.row === id ? next : removesParent && d.target === "row:" + id ? blank(d.row) : d)));
   }
+  // Discard without asking. Brand, menu, profile change, Back and Quit ask first (leaveBatchReview).
+  async function discardBatch(id: string) {
+    try {
+      await postJSON("/api/batch/discard", { batch: id });
+    } catch (e) {
+      // Show why, and rethrow so that leaving the review is cancelled.
+      setError(e instanceof Error ? e.message : "Could not discard the batch.");
+      throw e;
+    }
+    active.current = "";
+    setBatchReview(null);
+    setBatch(undefined);
+    setAbandoned("");
+    setError("");
+  }
   async function discard(id: string) {
     if (!window.confirm("Discard all selections in this batch? You will need to select the PDFs again.")) return;
     working(true);
     try {
-      await postJSON("/api/batch/discard", { batch: id });
-      active.current = "";
-      setBatchReviewOpen(false);
-      setBatch(undefined);
-      setAbandoned("");
-      setError("");
+      await discardBatch(id);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -220,7 +225,7 @@ export function BatchImport() {
     try {
       const result = await postJSON<{ entries: string[] }>("/api/batch/register", { request: key.current, batch: batch.id, decisions });
       active.current = "";
-      setBatchReviewOpen(false);
+      setBatchReview(null);
       setBatch(undefined);
       if (result.entries.length === 1) go({ screen: "paper", id: result.entries[0], tab: "plan" });
       else go({ screen: "library" });
@@ -233,7 +238,7 @@ export function BatchImport() {
   }
   return (
     <>
-      {!batch && <a href="#/">Library</a>}
+      {!batch && <a href="#/library">Library</a>}
       <h1>{batch ? "Batch Review" : "Import PDFs"}</h1>
       {!batch &&
         (abandoned ? (

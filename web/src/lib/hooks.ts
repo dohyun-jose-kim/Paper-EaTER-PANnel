@@ -14,21 +14,28 @@ export type Resource<T> = { data?: T; error?: Error; loading: boolean; reload: (
  */
 export function useResource<T>(load: (() => Promise<T>) | null, deps: readonly unknown[], events: readonly string[]): Resource<T> {
   const [tick, reload] = useReducer((n: number) => n + 1, 0);
-  const [state, setState] = useState<{ data?: T; error?: Error; loading: boolean }>({ loading: true });
+  const [state, setState] = useState<{ data?: T; error?: Error; loading: boolean; deps: readonly unknown[] }>({ loading: true, deps });
   useEffect(() => {
     if (!load) return;
     let live = true;
-    setState((s) => ({ ...s, loading: true }));
+    // A reload keeps the data. New deps (another paper, another scope) drop it.
+    setState((s) => (sameDeps(s.deps, deps) ? { ...s, loading: true } : { loading: true, deps }));
     load().then(
-      (data) => live && setState({ data, loading: false }),
-      (error: Error) => live && setState((s) => ({ ...s, error, loading: false })),
+      (data) => live && setState({ data, loading: false, deps }),
+      (error: Error) => live && setState((s) => (sameDeps(s.deps, deps) ? { ...s, error, loading: false } : { error, loading: false, deps })),
     );
     return () => {
       live = false;
     };
   }, [tick, ...deps]);
   useEvents([...events, "resync"], () => reload());
-  return { ...state, reload: useCallback(() => reload(), []) };
+  // Never show the previous key's data in the render that follows a deps change.
+  const view: { data?: T; error?: Error; loading: boolean } = sameDeps(state.deps, deps) ? state : { loading: true };
+  return { data: view.data, error: view.error, loading: view.loading, reload: useCallback(() => reload(), []) };
+}
+
+function sameDeps(a: readonly unknown[], b: readonly unknown[]) {
+  return a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 }
 
 // Seven stages (Confirmed 2026-12-21).
@@ -53,13 +60,42 @@ const tabs: PaperTab[] = ["plan", "run", "review", "finalize", "done"];
  */
 export type LegacyTab = "confirm" | "result";
 
-let reviewingBatch = false;
-export function setBatchReviewOpen(open: boolean) {
-  reviewingBatch = open;
+// One state machine for an open Batch Review. While it is open, the router
+// shows Import whatever the hash says. Every way out (brand, menu, profile
+// change, browser Back, Quit) asks leaveBatchReview first.
+let batchDiscard: (() => Promise<void>) | null = null;
+const batchWatchers = new Set<() => void>();
+/** Batch Review calls this with its discard function when it opens, and with null when it closes. */
+export function setBatchReview(discard: (() => Promise<void>) | null) {
+  batchDiscard = discard;
+  batchWatchers.forEach((w) => w());
 }
+export const batchReviewOpen = () => batchDiscard !== null;
+/** Resolves true when no Batch Review is open or the user discarded it. */
+export async function leaveBatchReview(): Promise<boolean> {
+  const discard = batchDiscard;
+  if (!discard) return true;
+  if (!confirm("Discard all selections in this batch? You will need to select the PDFs again.")) return false;
+  try {
+    await discard();
+    return true;
+  } catch {
+    return false;
+  }
+}
+let leaving = false;
+addEventListener("hashchange", () => {
+  if (!batchDiscard || leaving || location.hash === "#/import") return;
+  // The router still shows Import. Keep it if the user declines.
+  leaving = true;
+  void leaveBatchReview().then((ok) => {
+    leaving = false;
+    if (!ok) location.replace("#/import");
+  });
+});
 
 function parse(hash: string): Route {
-  if (reviewingBatch) return { screen: "import" };
+  if (batchDiscard) return { screen: "import" };
   const [section, second, third] = hash.replace(/^#\/?/, "").split("/");
   if (section === "attention") return { screen: "attention", kind: second === "reviews" ? "reviews" : "pauses" };
   if (section === "home" || section === "cover") return { screen: "home" };
@@ -85,11 +121,15 @@ export function useRoute(): Route {
   const hash = useSyncExternalStore(
     (cb) => {
       addEventListener("hashchange", cb);
-      return () => removeEventListener("hashchange", cb);
+      batchWatchers.add(cb);
+      return () => {
+        removeEventListener("hashchange", cb);
+        batchWatchers.delete(cb);
+      };
     },
-    () => location.hash,
+    () => location.hash + (batchDiscard ? "\u0000batch" : ""),
   );
-  return parse(hash);
+  return parse(hash.replace("\u0000batch", ""));
 }
 
 export const href = (r: Route): string => {
@@ -133,6 +173,6 @@ export const shortCall = (callId: string) => {
 export const seconds = (ms: number) => (ms / 1000).toFixed(ms < 10000 ? 1 : 0) + " s";
 export const percent = (v: number | null | undefined) => (v == null ? "—" : Math.round(v * 100) + "%");
 export function clock(totalS: number) {
-  const s = Math.floor(totalS);
+  const s = Math.max(0, Math.floor(totalS));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }

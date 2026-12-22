@@ -180,7 +180,7 @@ function SettingsBody({ selection }: { selection: Selection }) {
 export function SettingsScreen({ selection }: { selection: Selection }) {
   return (
     <>
-      <a className="back" href="#/">
+      <a className="back" href="#/library">
         Library
       </a>
       <div className="heading">

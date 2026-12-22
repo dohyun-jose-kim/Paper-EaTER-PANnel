@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getJSON, postJSON } from "../api/client";
-import { go, shortId, useResource } from "../lib/hooks";
+import { href, shortId, useResource } from "../lib/hooks";
+import { tabForStage } from "../lib/stages";
 import type { Selection } from "./Profiles";
 type Target = { profile: string; paper?: string; count: number };
 export function Attention({ s, kind }: { s: Selection; kind: string }) {
@@ -24,7 +25,8 @@ export function Attention({ s, kind }: { s: Selection; kind: string }) {
       const u = new URL(location.href);
       u.search = "";
       history.replaceState(null, "", u);
-      go({ screen: "paper", id: t.paper, tab: kind === "reviews" ? "review" : "plan" });
+      // replace: Back returns to the page before this one. The hashchange event updates the router.
+      location.replace(href({ screen: "paper", id: t.paper, tab: kind === "reviews" ? "review" : tabForStage("") }));
     }
   }
   const items = targets.data?.filter((t) => !selected || t.profile === selected);
@@ -33,7 +35,7 @@ export function Attention({ s, kind }: { s: Selection; kind: string }) {
   }, [targets.data, s.scope]);
   return (
     <section>
-      <a href="#/" onClick={() => history.replaceState(null, "", location.pathname + "#/")}>
+      <a href="#/library" onClick={() => history.replaceState(null, "", location.pathname + location.hash)}>
         Library
       </a>
       <h1>{kind === "reviews" ? "Items waiting for your review" : "Calls paused after a CLI change"}</h1>

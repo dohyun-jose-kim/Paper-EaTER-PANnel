@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { profileScope, getJSON, postJSON, ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
-import type { DraftResponse, PaperDetail, PlanBenchmark, Profile, RouteOption } from "../api/types";
+import type { DraftResponse, NamedPrompt, PaperDetail, PlanBenchmark, Profile, RouteOption } from "../api/types";
 import { getPaperDraft, setPaperDraft, setUnsaved } from "../lib/drafts";
 import { percent, seconds, shortId, shortRun, useResource } from "../lib/hooks";
 
@@ -16,6 +16,10 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
   const [route, setRoute] = useState(savedDraft?.planRoute ?? "");
   const [draft, setDraft] = useState<DraftResponse>();
   const [preset, setPreset] = useState(savedDraft?.planPreset ?? "");
+  // "" is the standard prompt; otherwise the ID of a saved prompt.
+  const [promptId, setPromptId] = useState(savedDraft?.planPrompt ?? "");
+  // Saved prompts exist only with a profile.
+  const prompts = useResource(profileScope ? () => ep.prompts() : null, [profileScope], []);
   const config = useResource(profileScope ? () => getJSON<import("../api/types").ProfileSettings>("/api/settings") : null, [profileScope], []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,6 +37,19 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
     setDraft(undefined);
     setRoute(cli);
     setPaperDraft(paper.digest, { planRoute: cli });
+    setError("");
+  };
+
+  const saved = prompts.data?.prompts.find((p) => p.id === promptId);
+  // While a saved prompt is chosen, the list must be loaded. Never fall back silently.
+  const promptWaiting = !!promptId && !!profileScope && !saved && !!prompts.loading && !prompts.error;
+  const promptUnknown = !!promptId && !!profileScope && !saved && !prompts.loading;
+  const usedPrompt = saved ? promptId : "";
+  const choosePrompt = (id: string) => {
+    revision.current++;
+    setDraft(undefined);
+    setPromptId(id);
+    setPaperDraft(paper.digest, { planPrompt: id || undefined });
     setError("");
   };
 
@@ -62,7 +79,11 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
   }
 
   const build = async () => {
-    if (!chosen) return;
+    if (!chosen || promptWaiting) return;
+    if (promptUnknown) {
+      setError(prompts.error ? "The saved prompts could not be loaded. Retry, or choose the standard prompt." : "The chosen prompt is not available. Choose another prompt.");
+      return;
+    }
     const started = ++revision.current;
     setDraft(undefined);
     setError("");
@@ -71,6 +92,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
       const built = await ep.buildPlan({
         paper: paper.digest,
         routes: [{ cli: chosen.cli, model: chosen.model, effort: chosen.effort }],
+        prompt: usedPrompt ? { saved: usedPrompt } : undefined,
       });
       if (started === revision.current) setDraft(built);
     } catch (e) {
@@ -145,8 +167,17 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
           )}
           {routes.error && <p className="notice error">{routes.error.message}</p>}
           <RouteChoice options={routes.data ?? []} value={route} onChoose={choose} />
+          {profileScope && (
+            <PromptChoice
+              list={prompts.data?.prompts ?? []}
+              error={prompts.error?.message}
+              value={promptId}
+              onChoose={choosePrompt}
+              onChanged={prompts.reload}
+            />
+          )}
           <div className="actions">
-            <button type="button" disabled={!chosen || busy} onClick={build}>
+            <button type="button" disabled={!chosen || busy || promptWaiting} onClick={build}>
               Build plan
             </button>
           </div>
@@ -155,7 +186,7 @@ export function PlanTab({ paper, onApproved }: { paper: PaperDetail; onApproved:
         <section className="panel">
           <h2>Plan preview</h2>
           {!draft && <p className="muted">Build the plan to see its call and benchmark records. Nothing runs before you approve.</p>}
-          {draft && <Draft draft={draft} pages={paper.pages} />}
+          {draft && <Draft draft={draft} pages={paper.pages} prompt={saved} />}
           {draft && (
             <div className="actions">
               <button type="button" className="primary" disabled={busy} onClick={approve}>
@@ -202,12 +233,125 @@ function RouteChoice({ options, value, onChoose }: { options: RouteOption[]; val
   );
 }
 
-function Draft({ draft, pages }: { draft: DraftResponse; pages: number }) {
+const modeLabel = { add: "Add", replace: "Replace" } as const;
+
+/** PromptChoice selects the standard prompt or a saved prompt of the profile. Controls keep their place when the choice changes. */
+function PromptChoice({
+  list,
+  value,
+  error,
+  onChoose,
+  onChanged,
+}: {
+  list: NamedPrompt[];
+  value: string;
+  error?: string;
+  onChoose: (id: string) => void;
+  onChanged: () => void;
+}) {
+  const current = list.find((p) => p.id === value);
+  const [name, setName] = useState<string>();
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const act = async (f: () => Promise<unknown>) => {
+    setMessage("");
+    setBusy(true);
+    try {
+      await f();
+      onChanged();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "The action failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="prompt-choice">
+      <label>
+        Prompt{" "}
+        <select
+          value={value}
+          onChange={(e) => {
+            setName(undefined);
+            setMessage("");
+            onChoose(e.target.value);
+          }}
+        >
+          <option value="">Standard prompt</option>
+          {list.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name} ({modeLabel[p.mode]})
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && <p className="notice error">{error}</p>}
+      <div className="actions prompt-actions">
+        {!current ? null : name === undefined ? (
+          <>
+            <button type="button" disabled={!current || busy} onClick={() => setName(current?.name ?? "")}>
+              Rename
+            </button>
+            <button
+              type="button"
+              disabled={!current || busy}
+              onClick={() => {
+                if (!current || !confirm(`Hide the prompt “${current.name}”? It disappears from this list.`)) return;
+                void act(async () => {
+                  await ep.hidePrompt(current.id, true);
+                  onChoose("");
+                });
+              }}
+            >
+              Hide
+            </button>
+          </>
+        ) : (
+          <>
+            <input aria-label="New prompt name" value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />
+            <button
+              type="button"
+              disabled={!current || busy || !name.trim()}
+              onClick={() =>
+                void act(async () => {
+                  await ep.renamePrompt(current!.id, name.trim());
+                  setName(undefined);
+                })
+              }
+            >
+              Save name
+            </button>
+            <button type="button" disabled={busy} onClick={() => setName(undefined)}>
+              Cancel
+            </button>
+          </>
+        )}
+        <span className="meta">{current ? `Base prompt ${current.baseVersion}` : "The standard prompt has no custom text."}</span>
+      </div>
+      {message && <p className="notice error">{message}</p>}
+    </div>
+  );
+}
+
+function Draft({ draft, pages, prompt }: { draft: DraftResponse; pages: number; prompt?: NamedPrompt }) {
+  const used = draft.prompt;
   return (
     <>
       <p>
         Scope: whole paper, <span className="mono">{pages}</span> {pages === 1 ? "page" : "pages"}.
       </p>
+      <p>
+        Prompt:{" "}
+        {used ? (
+          <>
+            <strong>{used.name ?? prompt?.name ?? "Custom prompt"}</strong> ({modeLabel[used.mode]}) · base version{" "}
+            <span className="mono">{used.baseVersion}</span>
+          </>
+        ) : (
+          "Standard prompt"
+        )}
+      </p>
+      {used?.warning && <p className="notice attention">{used.warning}</p>}
       <div className="table-scroll">
         <table>
           <thead>

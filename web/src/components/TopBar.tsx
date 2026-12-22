@@ -1,11 +1,15 @@
-// Header strip: product name, workspace navigation, per-paper run status and Quit.
-// Follows 2026-12-20 Screen consequences: never displays vote/call counts ("3 of 5").
-import { useEffect, useRef, useState } from "react";
-import { ApiError, profileScope, getJSON, postJSON } from "../api/client";
+// Top bar S-A (Confirmed 2026-12-21): bar 1 is the dark app bar (brand, menu,
+// profile, Quit), bar 2 is the light workflow panel (status row, then the
+// pipeline bar as children). It is mounted on every screen, Home included, so
+// the event stream, Quit handling and beforeunload run everywhere.
+// Never displays vote/call counts ("3 of 5") (2026-12-20 Screen consequences).
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ApiError } from "../api/client";
 import * as ep from "../api/endpoints";
 import { stopStream, useConnection, useEvents } from "../api/events";
 import type { Lifecycle, Notice, Question } from "../api/types";
-import { clock, setBatchReviewOpen, shortCall, type Route } from "../lib/hooks";
+import { clock, leaveBatchReview, shortCall, type Route } from "../lib/hooks";
+import type { ProfileUI, Selection } from "../screens/Profiles";
 import { PauseStrip } from "./PauseStrip";
 
 const phaseLabel: Record<string, string> = {
@@ -16,7 +20,9 @@ const phaseLabel: Record<string, string> = {
   stopped: "Stopped — you can close this tab",
 };
 
-export function TopBar({ route }: { route: Route }) {
+type MenuItem = { label: string; href: string; current: boolean };
+
+export function TopBar({ route, s, ui, children }: { route: Route; s: Selection; ui: ProfileUI; children?: ReactNode }) {
   const [state, setState] = useState<Lifecycle>();
   const [question, setQuestion] = useState<Question | null>(null);
   const [open, setOpen] = useState(false);
@@ -101,15 +107,8 @@ export function TopBar({ route }: { route: Route }) {
   };
 
   const onQuit = async () => {
-    if (profileScope) {
-      const b = await getJSON<{ id: string }>("/api/batch/status");
-      if (b.id) {
-        if (!confirm("Discard all batch selections before quitting?")) return;
-        await postJSON("/api/batch/discard", { batch: b.id });
-        setBatchReviewOpen(false);
-        location.hash = "#/";
-      }
-    }
+    // A Batch Review in progress is discarded first, after the user agrees.
+    if (!(await leaveBatchReview())) return;
     if (state?.phase === "idle" && !state.needsQuitChoice) void choose("stop");
     else setOpen(true);
   };
@@ -129,66 +128,71 @@ export function TopBar({ route }: { route: Route }) {
   const phaseSummary = state ? (phaseLabel[state.phase] ?? state.phase) : "";
   const reviews = state ? `${state.reviewsWaiting} review ${state.reviewsWaiting === 1 ? "item" : "items"} waiting` : "";
 
+  const home = route.screen === "home" || ui.forceHome;
+  const menu: MenuItem[] = [
+    { label: "Dashboard", href: "#/dashboard", current: route.screen === "dashboard" },
+    { label: "Library", href: "#/library", current: route.screen === "library" || route.screen === "paper" },
+    ...(s.enabled
+      ? [
+          { label: "Settings", href: "#/settings", current: route.screen === "settings" },
+          { label: "Trash", href: "#/trash", current: route.screen === "trash" },
+        ]
+      : []),
+  ];
+  // The Attention screen exists only with profiles.
+  const links = (s.enabled ? [
+    !!state?.callsPaused && (
+      <a key="p" href="#/attention/pauses">
+        {state.callsPaused} {state.callsPaused === 1 ? "call" : "calls"} paused after a CLI change
+      </a>
+    ),
+    !!state?.reviewsWaiting && (
+      <a key="r" href="#/attention/reviews">
+        {state.reviewsWaiting} {state.reviewsWaiting === 1 ? "item" : "items"} waiting for your review
+      </a>
+    ),
+  ] : []).filter(Boolean);
+  const link = connection !== "connected" ? (connection === "stopped" ? "Backend stopped" : connection === "reconnecting" ? "Reconnecting…" : "Connecting…") : "";
+
   return (
     <header className="topbar">
-      <div className="bar-inner">
-        <a className="brand" href="#/">
+      <div className="bar1">
+        <a className="brand" href="#/home">
           Paper-EaTER-PANnel
         </a>
-        <a href="#/dashboard" aria-current={route.screen === "dashboard" ? "page" : undefined}>
-          Dashboard
-        </a>
-        <a href="#/" aria-current={route.screen === "library" || route.screen === "paper" ? "page" : undefined}>
-          Library
-        </a>
-        <a href="#/import" aria-current={route.screen === "import" ? "page" : undefined}>
-          Import
-        </a>
-        {profileScope && (
-          <>
-            <a href="#/settings" aria-current={route.screen === "settings" ? "page" : undefined}>
-              Settings
-            </a>
-            <a href="#/trash" aria-current={route.screen === "trash" ? "page" : undefined}>
-              Trash
-            </a>
-          </>
+        {!ui.forceHome && (
+          <nav className="menu" aria-label="Main">
+            {menu.map((m) => (
+              <a key={m.label} className="menu-item" href={m.href} aria-current={m.current ? "page" : undefined}>
+                {m.label}
+              </a>
+            ))}
+          </nav>
         )}
         <span className="spacer" />
-        {state && (
-          <span className="mono" data-testid="pipelines" title={phaseSummary}>
-            {pipelines}
-          </span>
-        )}
-        {state && state.phase === "processing" && <span className="mono">{clock(state.elapsedS)}</span>}
-        {profileScope ? (
-          <>
-            {!!state?.callsPaused && (
-              <a href="#/attention/pauses">
-                {state.callsPaused} {state.callsPaused === 1 ? "call" : "calls"} paused after a CLI change
-              </a>
-            )}
-            {!!state?.reviewsWaiting && (
-              <a href="#/attention/reviews">
-                {state.reviewsWaiting} {state.reviewsWaiting === 1 ? "item" : "items"} waiting for your review
-              </a>
-            )}
-          </>
-        ) : (
-          reviews && <span className="mono">{reviews}</span>
-        )}
-        {active && (
-          <button type="button" onClick={onCancelCall}>
-            Cancel current call…
-          </button>
-        )}
-        {connection !== "connected" && (
-          <span>{connection === "stopped" ? "Backend stopped" : connection === "reconnecting" ? "Reconnecting…" : "Connecting…"}</span>
-        )}
+        {s.enabled && !home && <div className="profile-control">{ui.control}</div>}
         <button type="button" data-testid="quit" onClick={onQuit} disabled={!state || state.phase === "stopped"}>
           Quit…
         </button>
       </div>
+      {!home && (
+        <div className="bar2">
+          <div className="status-row">
+            <span className="slot slot-pipelines mono" data-testid="pipelines" title={phaseSummary}>
+              {pipelines}
+            </span>
+            <span className="slot slot-elapsed mono">{state?.phase === "processing" ? `elapsed ${clock(state.elapsedS)}` : ""}</span>
+            <span className="slot slot-links">
+              {links.length > 0 ? links : s.enabled ? "" : reviews}
+              {link && <span>{link}</span>}
+            </span>
+            <button type="button" className="slot-cancel" onClick={onCancelCall} data-idle={!active || undefined} aria-hidden={!active}>
+              Cancel current call…
+            </button>
+          </div>
+          {children}
+        </div>
+      )}
       <PauseStrip paused={state?.callsPaused ?? 0} />
       {state?.longCall && (
         <p className="strip attention">This call has run for {Math.floor(state.callElapsedS)} s. You decide whether to cancel it.</p>

@@ -59,6 +59,32 @@ Profile → Import → Plan → Run → Review → Finalize → Done
 
 **Known limits.** A paper in Finalize makes the list request inspect its pending Apply; many stopped papers slow the list. The current screens on `front-n-back` still call the removed endpoints from the Result tab. Browser tests that open the `confirm` route will fail after the `ui-design` change and are not fixed now: `TestUIMarkdownResult`, `TestUINameAndExport`, `TestUIReviewFailures`, `TestUILoop`.
 
+### Screen implementation — 2026-12-22 (`ui-design`)
+
+**Implemented**, checked with the fake CLI in an isolated data root and headless Chrome only. Not yet seen by the user. Sitemap: [app-sitemap-2026-12-22.html](diagrams/app-sitemap-2026-12-22.html).
+- **Routes.** `#/home` (cover), `#/dashboard[/<stage>]`, `#/library`, `#/settings`, `#/trash`, `#/paper/<id>/<tab>` with tabs Plan, Run, Review, Finalize, Done. Old links: `#/cover` → Home; `/result` → Done; `/confirm` → Finalize when confirmed, else Review. Unknown hashes → Home.
+- **Shell.** Top bar S-A: dark bar 1 (brand, Dashboard, Library, Settings, Trash, profile control, Quit) and light bar 2 (status row with fixed slots, then the seven-stage pipeline bar). Home shows bar 1 only.
+- **Home.** Cover with a Continue card for the selected profile and its status word; profile buttons when none is selected.
+- **Paper tabs.** Run: state, current call, elapsed time, `Cancel current call…`. Review: `Re-run`, `Re-run with custom prompt`, one `Confirm` for the Markdown result and the name. Finalize: remaining steps, blocking reason, error, `Continue Apply`. Done: read-only result, revisions, stored name, export, run history.
+- **Prompts.** Plan selects the standard prompt or a saved prompt; Rename and Hide for saved prompts. The prompt editor has Add (default) and Advanced (replace, prefilled with the base text). Saving opens Plan with the new prompt selected.
+- **Dashboard.** Stage cards Profile to Done; `#/dashboard/done` filters finished papers.
+- **Checked flows.** Import, Plan, Run, Review → Confirm → Finalize → Done on one paper. Re-run with a saved custom prompt on a second paper; the frozen `plan.json` holds the prompt. Shell rectangles (bar 1, bar 2, menu items, stage boxes) are identical across eleven routes at 800×600, 1024×768 and 200 % zoom: no layout shift on selection. Home controls are visible at 800×600.
+
+**LLM-Proposed**
+- Home status word priority: error > running > waiting > done, over all papers of the profile; no counts.
+- Pipeline box text: the paper's status at its stage, `done` before it, an en dash after it, `unsaved` for a dirty Plan or Review draft. With no paper open: `<n> <worst status>` of the papers at that stage.
+- Gold marks only the current stage; the Profile box is Gold only while the profile has no paper. Only `error` gets the solid fill.
+- The profile control is hidden on Home, because the cover selects profiles. Selecting a profile on Home stays on Home.
+- `#/dashboard/import` lists papers at stage Import; the Profile card opens Home. The selected stage card uses an inset shadow, so its border stays 1 px.
+- The paper header shows one badge, `<Stage>: <status>` or `Done`.
+- Confirm approves the change set that is on screen. Confirm is hidden while an earlier run's result is shown.
+- Run tab: the latest non-draft run; the current call only if it belongs to this run; elapsed time never negative.
+- A stopped Apply uses a solid warning fill `#f2c14e` with ink text.
+- Below 960 px, bar 1 tightens and the “Profile” label is visually hidden; stage names and attention links end with an ellipsis.
+- Review findings and their handling: 14 fixed, none rejected (local record).
+
+**Known limits.** At 200 % zoom on a 1024 px window, bar 1 takes two rows (the same on every route). While a saved prompt loads, the prompt select can briefly show “Standard prompt”; `Build plan` is disabled during that time. Earlier voted runs still show the three-pane queue in Review without Confirm. The four browser tests named above still fail; Phase T replaces them.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.
