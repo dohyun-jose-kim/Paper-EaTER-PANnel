@@ -229,7 +229,7 @@ Restore into a separate destination. Verify digests, schemas, event boundaries, 
 
 **LLM-Confirmed mechanism:** support exact-scoped quarantine and purge intents with distinct observed outcomes. The preview states the selected disposition and affected references. Quarantine retains recoverable bytes and must not be described as permanent erasure. Purge requires explicit authorization for its targets and dependency effects. One approval may authorize both quarantine staging and purge; do not require another confirmation for the same already approved scope. There is no automatic purge, cascade, rollback, or removal from existing backups.
 
-**H-02.** The user confirms the item and its dependents before moving them to Trash. Emptying Trash or reaching the retention period triggers permanent removal. Same-filesystem quarantine is LLM-Proposed.
+**H-02.** The user confirms the item and its dependents before moving them to Trash. Emptying Trash or reaching the retention period triggers permanent removal. **LLM-Confirmed:** `trashRetentionDays` in `settings.json` sets the period in whole days, 1–365, default 30; the app removes expired items when it starts. A stored value of 0 loads as 30, a value from 366 to 3650 stays in use until the user sets a new one, and any other value outside the range makes the file broken, so nothing expires. Same-filesystem quarantine is LLM-Proposed.
 
 | Phase | Required durable record and permitted action |
 |---|---|

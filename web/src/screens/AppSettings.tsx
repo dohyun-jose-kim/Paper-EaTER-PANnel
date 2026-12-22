@@ -6,6 +6,7 @@ import type { AppSettings as Wire } from "../api/types";
 export function AppSettings() {
   const [stored, setStored] = useState<Wire>();
   const [draft, setDraft] = useState("");
+  const [daysDraft, setDaysDraft] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -13,19 +14,30 @@ export function AppSettings() {
       (s) => {
         setStored(s);
         setDraft(String(s.concurrency));
+        setDaysDraft(String(s.trashRetentionDays));
       },
       (e: Error) => setError(e.message),
     );
   }, []);
   if (!stored) return error ? <p role="alert">{error}</p> : null;
   const n = Number(draft);
-  const valid = Number.isInteger(n) && n >= 1 && n <= stored.maxConcurrency;
+  const days = Number(daysDraft);
+  // Save sends only the changed fields, so an unchanged field keeps its value.
+  const changes: Partial<Pick<Wire, "concurrency" | "trashRetentionDays">> = {};
+  if (n !== stored.concurrency) changes.concurrency = n;
+  if (days !== stored.trashRetentionDays) changes.trashRetentionDays = days;
+  const inRange = (v: number, max: number) => Number.isInteger(v) && v >= 1 && v <= max;
+  const valid =
+    (changes.concurrency === undefined || inRange(n, stored.maxConcurrency)) &&
+    (changes.trashRetentionDays === undefined || inRange(days, stored.maxTrashRetentionDays));
+  const changed = Object.keys(changes).length > 0;
   async function save() {
     setBusy(true);
     try {
-      const s = await postJSON<Wire>("/api/app-settings", { concurrency: n });
+      const s = await postJSON<Wire>("/api/app-settings", changes);
       setStored(s);
       setDraft(String(s.concurrency));
+      setDaysDraft(String(s.trashRetentionDays));
       setError("");
     } catch (e) {
       setError((e as Error).message);
@@ -52,7 +64,22 @@ export function AppSettings() {
         This applies to all profiles. It counts model calls that run at the same time. The default is 1. The maximum is{" "}
         {stored.maxConcurrency}. A lower value does not stop running calls. It only limits new ones.
       </p>
-      <button disabled={busy || !valid || n === stored.concurrency || !!stored.problem} onClick={() => void save()}>
+      <label>
+        Days in the trash{" "}
+        <input
+          type="number"
+          min="1"
+          max={stored.maxTrashRetentionDays}
+          value={daysDraft}
+          aria-label="Days in the trash"
+          onChange={(e) => setDaysDraft(e.target.value)}
+        />
+      </label>
+      <p>
+        When the app starts, it permanently deletes items that have been in the trash for this many days, from 1 to{" "}
+        {stored.maxTrashRetentionDays} (default 30).
+      </p>
+      <button disabled={busy || !valid || !changed || !!stored.problem} onClick={() => void save()}>
         Save
       </button>
       {error && <p role="alert">{error}</p>}
