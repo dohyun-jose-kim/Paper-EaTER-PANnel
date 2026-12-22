@@ -14,6 +14,7 @@
   --attention-bg: #fff6e0;
   --error: #b3261e;
   --error-bg: #fdecea;
+  --region: #e0201b; /* boxes of the PDF regions that are cropped as images */
   --surface-soft: #f6f5f3;
   --sans: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -425,7 +426,11 @@ td:first-child, th:first-child { padding-left: 0; }
 .queue-item.active { border-color: var(--ink); font-weight: 700; }
 .sheet { position: relative; border: 1px solid var(--rule); line-height: 0; padding: 0; }
 .sheet canvas { display: block; width: 100%; height: auto; }
-.sheet i { position: absolute; outline: 2px solid var(--attention); }
+.sheet i { position: absolute; pointer-events: none; }
+.sheet i.region-box { outline: 2px solid var(--region); }
+.sheet i.source-outline { outline: 2px solid var(--attention); }
+/* Drawn outside the region box, so both stay visible on the same area. */
+.doc-pdf .sheet i.source-outline { outline-width: 3px; outline-offset: 2px; }
 .sheet .notice { line-height: 1.45; margin: 8px; }
 .review-foot { margin-top: var(--gap); }
 
@@ -456,6 +461,8 @@ td:first-child, th:first-child { padding-left: 0; }
 .doc-bar input { width: 64px; }
 .doc-scroll { flex: 1; min-height: 0; overflow: auto; padding: 10px; }
 .doc-scroll:focus-visible { outline-offset: -2px; }
+.doc-pdf .doc-scroll { position: relative; } /* the page offsets are measured from here */
+.pdf-page + .pdf-page { margin-top: 10px; }
 .doc-raw { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.45 var(--mono); }
 
 /* Markdown preview */

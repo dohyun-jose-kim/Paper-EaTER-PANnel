@@ -63,6 +63,8 @@
 .import-file > .similar { margin: 6px 0 0; }
 .similar > span { margin-left: 12px; }
 .import-files > .actions { margin-top: 12px; }
+.imported-papers h2 { font-size: 15px; margin: 0 0 8px; }
+.import-files > :not(.imported-papers) + .imported-papers { margin-top: 24px; }
 @media (max-width: 960px) {
   .import-layout { grid-template-columns: minmax(0, 1fr); }
 }

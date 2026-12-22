@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, getJSON, newRequestId, parse, postJSON } from "../api/client";
 import { useEvents } from "../api/events";
+import { ImportedPapers } from "../components/PaperTable";
 import { go, setBatchReview, shortId, useResource } from "../lib/hooks";
 
 import type { Bibliography, Similar } from "../api/types";
@@ -269,7 +270,7 @@ export function BatchImport() {
       <h1>Import</h1>
       {!batch && abandoned && <button onClick={() => void discard(abandoned)}>Discard open batch</button>}
       <div className="import-layout">
-        {/* Drop box first; the file rows sit on the right (U2b, 2026-12-22). */}
+        {/* Drop box first; the open batch and the imported papers sit on the right. */}
         <div
           className="drop import-drop"
           onDragOver={(e) => e.preventDefault()}
@@ -420,6 +421,7 @@ export function BatchImport() {
       )}
       {(error || options.error) && <p role="alert">{error || options.error?.message}</p>}
       {busy && <p role="status">Processing…</p>}
+          <ImportedPapers />
         </div>
       </div>
     </>

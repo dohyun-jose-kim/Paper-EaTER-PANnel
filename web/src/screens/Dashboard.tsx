@@ -1,18 +1,15 @@
 // Standalone Dashboard (#35): stage cards and the per-paper list. Stage and
 // status come from the backend (GET /api/papers); the UI computes no stage.
 import * as ep from "../api/endpoints";
-import { useDrafts } from "../lib/drafts";
-import { href, PIPELINE_STAGES, shortId, useResource, type PipelineStage } from "../lib/hooks";
+import { PaperTable } from "../components/PaperTable";
+import { href, PIPELINE_STAGES, useResource, type PipelineStage } from "../lib/hooks";
 import { usePapers } from "../lib/papers";
-import { STAGE_LABEL, tabForStage } from "../lib/stages";
+import { STAGE_LABEL } from "../lib/stages";
 import type { Selection } from "./Profiles";
-
-const NONE = "—";
 
 export function Dashboard({ selection, stage, paper }: { selection: Selection; stage?: PipelineStage; paper?: string }) {
   const papersRes = usePapers();
   const lifeRes = useResource(ep.lifecycle, [selection.scope], ["lifecycle"]);
-  const drafts = useDrafts();
 
   const papers = papersRes.data ?? [];
   const activeProfile = selection.enabled
@@ -105,53 +102,7 @@ export function Dashboard({ selection, stage, paper }: { selection: Selection; s
           No papers are currently in {stage ? STAGE_LABEL[stage] : "this filter"}. <a href="#/dashboard">Show all papers</a>
         </p>
       ) : (
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Paper</th>
-                <th scope="col">Stage</th>
-                <th scope="col">Status</th>
-                <th scope="col">Persistence</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p) => {
-                const st = stageOf(p) as PipelineStage;
-                const tab = tabForStage(p.stage);
-                const unsavedStages = Object.keys(drafts[p.digest]?.unsaved ?? {});
-                const persistence =
-                  unsavedStages.length > 0 ? `Unsaved changes (${unsavedStages.join(", ")})` : p.current ? "Result written" : "Source saved";
-                const cls = { error: "failed", running: "", waiting: "review", done: "reviewed" }[p.status || "running"];
-                return (
-                  <tr key={p.digest}>
-                    <td>
-                      <span className="mono meta">
-                        PDF {shortId(p.sourceDigest || p.digest)} · {p.filename}
-                      </span>
-                      <a className="title-link" href={href({ screen: "paper", id: p.digest, tab })}>
-                        {p.title || p.filename}
-                      </a>
-                    </td>
-                    <td>
-                      {STAGE_LABEL[st]}
-                    </td>
-                    <td>
-                      <span className={"status " + cls}>{p.status || NONE}</span>
-                    </td>
-                    <td className={unsavedStages.length > 0 ? "status review" : ""}>{persistence}</td>
-                    <td>
-                      <a className="button" href={href({ screen: "paper", id: p.digest, tab })}>
-                        Open {STAGE_LABEL[tab]}
-                      </a>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <PaperTable papers={filtered} persistence />
       )}
     </>
   );

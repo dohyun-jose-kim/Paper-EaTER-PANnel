@@ -1,5 +1,6 @@
-// Home (#/home): the Peter Pan cover. Mascot, title, one card that continues
-// the active profile, and the other profiles. Profile setup arrives as a node.
+// Home (#/home): the Peter Pan cover. Mascot, title and the profiles.
+// Profiles in creation order, oldest first: the active one is the large card
+// that continues it, the others are small rows. Profile setup arrives as a node.
 import type { ReactNode } from "react";
 import mascotUrl from "../assets/mascot.svg";
 import { usePapers } from "../lib/papers";
@@ -25,7 +26,6 @@ export function Home({ s, busy, error, onRetry, onSelect, creating, onToggleCrea
   // LLM-Proposed: one word for all papers of the profile, priority error > running > waiting > done. No numbers.
   const word = papers.data ? worstStatus(papers.data.map((p) => p.status)) : "";
   const active = s.profiles.find((p) => p.id === s.active);
-  const others = s.profiles.filter((p) => p.id !== s.active);
   const showCreate = s.enabled && (!s.profiles.length || creating);
   return (
     <div className="profile-cover home-cover" data-testid="home">
@@ -62,31 +62,39 @@ export function Home({ s, busy, error, onRetry, onSelect, creating, onToggleCrea
             </button>
           </div>
         )}
-        {hasActive && (
-          <a className="home-continue" href="#/dashboard">
-            <span className="home-continue-text">Continue {s.enabled ? (active?.name ?? "") : "workspace"} →</span>
-            {/* The slot keeps its width when the word is empty or changes. */}
-            <span className="home-status" data-status={word || undefined}>
-              {word}
-            </span>
-          </a>
-        )}
-        {s.enabled && (
-          <div className="home-profiles" role="group" aria-label="Other profiles">
-            {others.map((p) => (
-              <button key={p.id} type="button" className="home-profile" disabled={busy} onClick={() => onSelect(p.id)}>
-                {p.name}
-              </button>
-            ))}
-            {s.profiles.length > 0 && (
-              <button type="button" className="home-profile home-new" aria-expanded={showCreate} onClick={onToggleCreate}>
-                {creating ? "Hide create form" : "New profile"}
-              </button>
+        {!s.enabled && <ContinueCard name="workspace" word={word} />}
+        {s.enabled && s.profiles.length > 0 && (
+          <div className="home-profiles" role="group" aria-label="Profiles">
+            {s.profiles.map((p) =>
+              p === active ? (
+                <ContinueCard key={p.id} name={p.name} word={word} />
+              ) : (
+                <button key={p.id} type="button" className="home-profile" disabled={busy} onClick={() => onSelect(p.id)}>
+                  {p.name}
+                </button>
+              ),
             )}
           </div>
+        )}
+        {s.enabled && s.profiles.length > 0 && (
+          <button type="button" className="home-profile home-new" aria-expanded={showCreate} onClick={onToggleCreate}>
+            {creating ? "Hide create form" : "New profile"}
+          </button>
         )}
         {showCreate && <div className="home-setup">{setup}</div>}
       </div>
     </div>
+  );
+}
+
+function ContinueCard({ name, word }: { name: string; word: string }) {
+  return (
+    <a className="home-continue" href="#/dashboard">
+      <span className="home-continue-text">Continue {name} →</span>
+      {/* The slot keeps its width when the word is empty or changes. */}
+      <span className="home-status" data-status={word || undefined}>
+        {word}
+      </span>
+    </a>
   );
 }

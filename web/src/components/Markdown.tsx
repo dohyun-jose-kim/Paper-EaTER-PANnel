@@ -605,6 +605,26 @@ function toBox(v: unknown): Box | undefined {
   return XMin < XMax && YMin < YMax ? { XMin, YMin, XMax, YMax } : undefined;
 }
 
+/** The usable position of every region entry in the text, by page. */
+export function regionBoxes(text: string): Map<number, Box[]> {
+  const out = new Map<number, Box[]>();
+  const lines = text.split(/\r\n|\r|\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const fence = FENCE.exec(lines[i].trimStart()); // a block inside a list is indented
+    if (!fence) continue;
+    const body: string[] = [];
+    for (i++; i < lines.length; i++) {
+      const t = lines[i].trim();
+      if (t.length >= fence[1].length && t === fence[1][0].repeat(t.length)) break;
+      body.push(lines[i]);
+    }
+    const r = fence[2].trim().toLowerCase() === "json" ? parseRegion(body.join("\n")) : undefined;
+    if (r?.page === undefined || !r.box) continue;
+    out.set(r.page, [...(out.get(r.page) ?? []), r.box]);
+  }
+  return out;
+}
+
 function Region({ region: r, context }: { region: RegionData; context: Context }) {
   const inPaper = r.page !== undefined && (!context.pages || r.page <= context.pages);
   return (

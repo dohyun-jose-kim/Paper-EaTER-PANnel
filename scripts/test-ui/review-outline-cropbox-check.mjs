@@ -54,21 +54,28 @@ async function prepare(pdf) {
   return id;
 }
 
+// The page of fig-1. The pane holds all pages; only page 1 is read here.
+const SHEET = '.doc-pdf [data-page="1"] .sheet';
+const CANVAS = SHEET + " canvas";
+
 // The outline relative to the canvas, as fractions of the canvas rectangle.
 const MEASURE = `(() => {
-  const c = document.querySelector(".doc-pdf .sheet canvas").getBoundingClientRect();
-  const marks = document.querySelectorAll(".doc-pdf .sheet i");
-  const o = marks[0].getBoundingClientRect();
+  const el = document.querySelector('${CANVAS}');
+  const c = el.getBoundingClientRect();
+  const marks = document.querySelectorAll(".doc-pdf .sheet i.source-outline");
+  const frac = (o) => [(o.left - c.left) / c.width, (o.top - c.top) / c.height, (o.right - c.left) / c.width, (o.bottom - c.top) / c.height];
   return {
     marks: marks.length,
     css: [c.width, c.height],
-    outline: [(o.left - c.left) / c.width, (o.top - c.top) / c.height, (o.right - c.left) / c.width, (o.bottom - c.top) / c.height],
+    pixels: [el.width, el.height],
+    outline: frac(document.querySelector('${SHEET} i.source-outline').getBoundingClientRect()),
+    regions: [...document.querySelectorAll('${SHEET} i.region-box')].map((r) => frac(r.getBoundingClientRect())),
   };
 })()`;
 
 // Luminance of the canvas pixel at each point, given in PDF points.
 const luminance = (points, size) => `(() => {
-  const c = document.querySelector(".doc-pdf .sheet canvas");
+  const c = document.querySelector('${CANVAS}');
   const g = c.getContext("2d");
   return ${JSON.stringify(points)}.map(([x, y]) => {
     const [r, gr, bl, a] = g.getImageData(Math.floor(x * c.width / ${size[0]}), Math.floor(y * c.height / ${size[1]}), 1, 1).data;
@@ -95,7 +102,7 @@ try {
       await b.wait(`!!(${press})`, "fig-1 entry", 30000);
       await b.eval(`(${press}).click(), true`);
       // The outline appears only after the page is on the canvas.
-      await b.wait(`!!document.querySelector(".doc-pdf .sheet i")`, "outline", 30000);
+      await b.wait(`!!document.querySelector('${SHEET} i.source-outline')`, "outline", 30000);
 
       const canvasWidth = {};
       for (const width of WIDTHS) {
@@ -106,7 +113,8 @@ try {
         const m = await b.eval(MEASURE);
         canvasWidth[width] = m.css[0];
         const [cw, ch] = m.css;
-        const off = Math.abs(cw / ch / (W / H) - 1);
+        const [pw, ph] = m.pixels;
+        const off = Math.max(Math.abs(cw / ch / (W / H) - 1), Math.abs(pw / ph / (W / H) - 1));
         check(`${tag} a: canvas aspect equals displayed size ${W}x${H}`, off <= 0.01, `canvas ${n(cw)}x${n(ch)} css px, off ${n(off * 100)}%`);
 
         const got = m.outline.map((v, i) => v * (i % 2 ? H : W));
@@ -118,6 +126,10 @@ try {
         const worstOn = Math.max(...got.map((v, i) => (onPage[i] ? Math.abs(v - FIG1[i]) : 0)));
         check(`${tag} b1: one outline; its on-page sides equal the fig-1 bbox`, m.marks === 1 && worstOn <= 1, `outline ${list(got)} pt, bbox ${list(FIG1)}, worst ${n(worstOn)} pt`);
         check(`${tag} b2: outline equals the fig-1 bbox clipped to the page`, worst(clip) <= 1, `outline ${list(got)} pt, clipped ${list(clip)}, worst ${n(worst(clip))} pt`);
+
+        // The red region boxes of page 1 include one on the fig-1 area.
+        const red = m.regions.map((r) => r.map((v, i) => v * (i % 2 ? H : W)));
+        check(`${tag} d: a region box equals the fig-1 bbox clipped to the page`, red.some((r) => r.every((v, i) => Math.abs(v - clip[i]) <= 1)), red.map(list).join(" "));
 
         const [x0, y0, x1, y1] = expected.square_fig_1;
         const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;

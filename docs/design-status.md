@@ -243,6 +243,21 @@ The user confirmed the run. All goals are implemented and committed locally; not
 - The native window lists each failed run as its own Run error row, so one paper can appear twice.
 - A restarted test data folder showed “Records and files disagree in 2 places … The entry folder is missing”. It is not investigated.
 
+### Fixes after the first release-build use — 2026-12-22 (`dev`)
+
+The user used the release build and asked for three changes, made on `dev`. The state before them is tagged `pre-real-use-fixes`.
+
+**Confirmed (user, 2026-12-22).**
+- **Home.** All profiles are listed from top to bottom in creation order. The active profile keeps the size of the main Continue box, in its own position. The other profiles are smaller rows.
+- **Import.** Import from the pipeline bar shows the papers already imported. The import box is on their left. Before, it showed only an empty import box.
+- **Review PDF.** The PDF pane scrolls through all pages. A red box over the PDF marks each region whose four coordinates the result gives, so the user sees which areas were cropped as images. The layout of PDF left and Markdown right stays.
+
+**LLM-Confirmed (2026-12-22).**
+- Creation order is the SQLite `rowid` order of `user_profiles`; profiles have no creation time. Profiles are only inserted and their settings updated, so the order holds. A database restored from a `VACUUM INTO` backup may renumber it. The Profile select in the top bar and the copy-settings list follow the same order.
+- The Import list is the Dashboard paper table (`PaperTable`) without the Persistence column, for all stages. With an open batch, the list sits below the batch rows. The single-workspace Import has the same layout. The two boxes stack at 960 px and below.
+- Red boxes cover figures, tables and display equations, because the app crops all three as images. Only pages near the visible area are drawn. The attention outline of “Show on page” is drawn 2 px outside the red box, so both stay visible.
+- Checks: `scripts/test` and `scripts/test-outline` with the fake CLI. The fake CLI's coordinates do not match the fixture PDFs, so the red boxes in test screenshots sit on body text.
+
 ## Standard parser pipeline — 2026-12-20
 
 **Confirmed (user).** The whole-paper pipeline of the LLM-feed protocol is the standard parser pipeline.

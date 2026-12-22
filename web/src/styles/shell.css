@@ -176,7 +176,9 @@ header.topbar { background: #ffffff; color: var(--ink); }
 .home-status[data-status="running"] { color: var(--cover-accent); }
 .home-status[data-status="waiting"] { color: var(--cover-ink); }
 .home-status[data-status="error"] { color: #ff9b94; }
-.home-profiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-height: 34px; }
+.home-profiles { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.home-profiles .home-profile { width: 100%; text-align: left; padding-inline: 16px; white-space: normal; overflow-wrap: anywhere; }
+.home-continue-text { min-width: 0; overflow-wrap: anywhere; }
 .home-profile {
   background: transparent;
   color: var(--cover-ink);

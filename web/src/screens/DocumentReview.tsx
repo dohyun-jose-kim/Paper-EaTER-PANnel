@@ -1,10 +1,10 @@
 // Review of a Markdown result: the source PDF on the left, the Markdown on the
 // right as a preview or as raw text. The Markdown is read-only.
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import type { DocumentView, ReviewModel } from "../api/review";
 import type { Box, PaperDetail } from "../api/types";
-import { Markdown } from "../components/Markdown";
-import { PdfPage } from "../components/PdfPage";
+import { Markdown, regionBoxes } from "../components/Markdown";
+import { PdfPane, type PdfTarget } from "../components/PdfPane";
 import { href, shortRun, type Resource } from "../lib/hooks";
 import { ReviewLoadError } from "./Review";
 
@@ -32,12 +32,17 @@ type Props = {
 export function DocumentReview({ paper, review, documents, callId, onCallId }: Props) {
   const newest = documents[documents.length - 1];
   const doc = documents.find((d) => d.callId === callId) ?? newest;
-  const [target, setTarget] = useState<{ page: number; boxes: Box[] }>({ page: 1, boxes: [] });
-  const pdf = useRef<HTMLDivElement>(null);
-  const show = useCallback((page: number, box?: Box) => {
-    if (pdf.current) pdf.current.scrollTop = 0;
-    setTarget({ page, boxes: box ? [box] : [] });
-  }, []);
+  const [target, setTarget] = useState<PdfTarget & { callId?: string }>({ page: 1, boxes: [] });
+  const show = useCallback(
+    (page: number, box?: Box) => setTarget({ page, boxes: box ? [box] : [], explicit: true, callId: doc.callId }),
+    [doc.callId],
+  );
+  // The outline belongs to the result that set it; another result shows none.
+  const shown = useMemo<PdfTarget>(
+    () => (target.callId === undefined || target.callId === doc.callId ? target : { page: target.page, boxes: [] }),
+    [target, doc.callId],
+  );
+  const regions = useMemo(() => regionBoxes(doc.status === "usable" ? (doc.text ?? "") : ""), [doc.status, doc.text]);
 
   return (
     <>
@@ -74,10 +79,7 @@ export function DocumentReview({ paper, review, documents, callId, onCallId }: P
       )}
       <div className="doc-grid">
         <section className="doc-pdf" aria-label="Source PDF">
-          <PageBar page={target.page} pages={paper.pages} onPage={show} />
-          <div ref={pdf} className="doc-scroll" tabIndex={0} role="group" aria-label="PDF page">
-            <PdfPage path={`${paper.digest}/source.pdf`} page={target.page} boxes={target.boxes} reveal />
-          </div>
+          <PdfPane path={`${paper.digest}/source.pdf`} pages={paper.pages} target={shown} regions={regions} />
         </section>
         <section className="doc-markdown" aria-label="Markdown result">
           {doc.status === "usable" ? (
@@ -100,46 +102,6 @@ function Approval({ paper, approved, newest }: { paper: PaperDetail; approved: b
     );
   if (!newest) return <p>This earlier result is not confirmed. Only the newest result can be confirmed.</p>;
   return <p>This result is not confirmed yet. Confirm it with the name above the document.</p>;
-}
-
-function PageBar({ page, pages, onPage }: { page: number; pages: number; onPage: (page: number) => void }) {
-  const [draft, setDraft] = useState<string>(); // set while the field is edited
-  const commit = () => {
-    const n = Number(draft);
-    if (draft && Number.isInteger(n) && n >= 1 && n <= pages && n !== page) onPage(n);
-    setDraft(undefined);
-  };
-  return (
-    <div className="doc-bar">
-      <button type="button" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-        Previous page
-      </button>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          commit();
-        }}
-      >
-        <label htmlFor="doc-page">Page</label>
-        <input
-          id="doc-page"
-          className="mono"
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          value={draft ?? page}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-        />
-        <span>
-          of <span className="mono">{pages}</span>
-        </span>
-      </form>
-      <button type="button" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-        Next page
-      </button>
-    </div>
-  );
 }
 
 function Result({ paper, text, onShow }: { paper: PaperDetail; text: string; onShow: (page: number, box?: Box) => void }) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as ep from "../api/endpoints";
+import { ImportedPapers } from "../components/PaperTable";
 import type { PaperRecord } from "../api/types";
 import { go, href, shortId, useResource } from "../lib/hooks";
 import { usePapers } from "../lib/papers";
@@ -207,33 +208,38 @@ export function Import() {
     }
   };
   return (
-    <div className="measure">
+    <>
       <h1>Import</h1>
-      <div
-        className="drop"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault();
-          void send(Array.from(e.dataTransfer.files));
-        }}
-      >
-        <h2>Drop PDFs here</h2>
-        <input
-          type="file"
-          accept="application/pdf,.pdf"
-          aria-label="Import PDFs"
-          multiple
-          disabled={!!busy}
-          onChange={(e) => {
-            const files = Array.from(e.target.files ?? []);
-            e.target.value = ""; // the same selection can be chosen again
-            void send(files);
+      <div className="import-layout">
+        <div
+          className="drop import-drop"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault();
+            void send(Array.from(e.dataTransfer.files));
           }}
-        />
+        >
+          <h2>Drop PDFs here</h2>
+          <input
+            type="file"
+            accept="application/pdf,.pdf"
+            aria-label="Import PDFs"
+            multiple
+            disabled={!!busy}
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = ""; // the same selection can be chosen again
+              void send(files);
+            }}
+          />
+        </div>
+        <div className="import-files">
+          {stopped && <SelectionStopped reason={stopped} />}
+          {busy && <p className="notice">{busy}</p>}
+          {error && <p className="notice error">{error}</p>}
+          <ImportedPapers />
+        </div>
       </div>
-      {stopped && <SelectionStopped reason={stopped} />}
-      {busy && <p className="notice">{busy}</p>}
-      {error && <p className="notice error">{error}</p>}
-    </div>
+    </>
   );
 }

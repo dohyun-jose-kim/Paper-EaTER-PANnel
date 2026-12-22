@@ -65,8 +65,10 @@ CREATE TABLE IF NOT EXISTS registrations(profile TEXT NOT NULL,request TEXT NOT 
 	return s, err
 }
 
+// Profiles lists the profiles in creation order, oldest first. Profiles are
+// never deleted, so the rowid order is the creation order.
 func (s *Store) Profiles(ctx context.Context) ([]Profile, error) {
-	rows, err := s.DB.Reader().QueryContext(ctx, "SELECT id,name FROM user_profiles ORDER BY name,id")
+	rows, err := s.DB.Reader().QueryContext(ctx, "SELECT id,name FROM user_profiles ORDER BY rowid")
 	if err != nil {
 		return nil, err
 	}

@@ -47,7 +47,7 @@ These values are the product's own starting point. They follow the principles ab
 - Sizes: 12, 13, 14, 16, 18, 20 px only. Body 14 px in dense views, 16 px in reading views. Titles bold, not larger than 20 px.
 - No italic accent words, no display serif, no letter-spaced uppercase labels above headings.
 
-**Color** — six roles, flat only
+**Color** — seven roles, flat only
 
 | Role | Value | Use |
 |---|---|---|
@@ -57,6 +57,7 @@ These values are the product's own starting point. They follow the principles ab
 | Link / primary | `#1a4fd6` | Links and the one primary action per screen |
 | Attention | `#9a5b00` on `#fff6e0` | Waiting reviews, long calls, holds |
 | Error | `#b3261e` on `#fdecea` | Failed or invalid calls, blocked actions |
+| Region | `#e0201b` | Box over each region that a result crops as an image, in the Review PDF (user, 2026-12-22) |
 
 Background is white. No gradients, no glass, no glow, no colored shadows. Status colors carry meaning only; never use them as decoration.
 
