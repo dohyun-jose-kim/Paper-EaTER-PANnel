@@ -46,6 +46,7 @@ Rules:
 | 12-20 | Three single runs compared model and effort. The user set the whole-paper default. Two more runs compared astra `low` and `medium` on a second paper. | Section 5 |
 | 12-21 | First real model call with the app, one astra `medium` run. The text was complete. | Section 5 |
 | 12-22 | Printed equation numbers counted in three user-chosen papers, without a model. | Section 6, [#43](https://github.com/dohyun-jose-kim/Paper-EaTER-PANnel/issues/43) |
+| 12-22 | The detector compared with the printed numbers (P2). `arxiv18` added to the loop as an unseen paper (P3). | Section 6, follow-up |
 
 ## 3. User decisions
 
@@ -237,6 +238,17 @@ An agent compared every wording difference with the PDF:
 **Not covered.** Equations in a two-column layout, numbers centred on multi-line equations, and a numbered table cell or list item near an equation. These stay open in #43.
 
 **Limits.** The detector finds candidates only. Its misses are not counted by hand.
+
+**Follow-up, 2026-12-22 (P1–P3).**
+
+- P1. `loop/prep_paper.sh` prepared `arxiv18` (`2606.11275v2.pdf`) in the local `inputs/`. Its `expect.json` requires sections 01–04 and 06–08. Section 09 is not required: whether its appendices belong in 09 is not settled (LLM-Proposed).
+- P2. Observation. The detector was compared with the printed numbers. No model call. Counts: [`equation-number-check-against-printed-numbers-without-model-2026-12-22.tsv`](000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROMPT-LOOP/scores/equation-number-check-against-printed-numbers-without-model-2026-12-22.tsv).
+  - natgen-review14: 0 printed, 0 found.
+  - `arxiv18`: 6 printed, 5 found, 0 false positives, 1 miss. The miss is number 2. The equation ends with a period 7.6 pt left of the number. The detector needs a gap above `COL_GAP` (15 pt) on both sides.
+  - natmeth24: 2 printed, 2 found, 0 false positives.
+- P2. Interpretation. A sentence period next to the number can hide a printed number from the detector. This is one case in one paper; the detector is not changed.
+- P2. Limits. The printed numbers come from a text search of the `pdftotext` output. Rendered pages were inspected only where a number was found or missed: `arxiv18` pages 3 and 17, natmeth24 page 10.
+- P3. `arxiv18` is an unseen paper (LLM-Confirmed, delegated). The local `inputs/split.tsv` gives it the role `holdout`, the role name of `loop/round.sh`. Basis: [GOAL.md](000_2-PUTATIVE--standard-protocol-for-LLM-Feeding/PROMPT-LOOP/GOAL.md) states that G3 for p008 or later needs unseen papers. The page inspection of P2 only counted numbers; no prompt was tuned on this paper.
 
 ## 7. Open items
 

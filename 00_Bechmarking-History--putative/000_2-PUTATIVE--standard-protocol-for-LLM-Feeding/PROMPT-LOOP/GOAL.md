@@ -29,6 +29,7 @@ A track is GO for a round when G1 and G2 pass on both dev papers. The loop is su
 | hold-out 2 (p007; user, 2026-12-15) | natcomm19 | Nature Communications, 19 p |
 | hold-out 2 (p007; user, 2026-12-15) | natmeth24 | Nature Methods, 24 p; Extended Data placement not scored |
 | dev from p008 (user, 2026-12-15) | nar10, biorxiv33, natcomm19, natmeth24 | The four used hold-out papers. They no longer test generalization; G3 for p008 or later needs unseen papers. Earlier split: `inputs/split-until-p007.tsv` |
+| unseen, role `holdout` (2026-12-22, LLM-Confirmed) | arxiv18 | arXiv preprint, 18 p, single column, 6 numbered display equations (#43) |
 | reserve | s41592-025-02816-x, cr4c00567 | Nature Methods 24 p; Chemical Reviews 118 p |
 
 Hold-out outputs are evaluated once, with the final prompt. The optimizer reads only their pass/fail summary.
