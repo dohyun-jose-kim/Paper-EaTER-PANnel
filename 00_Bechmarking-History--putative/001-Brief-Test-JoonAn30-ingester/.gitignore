@@ -1,9 +1,0 @@
-.pixi/
-.venv/
-.tmp/
-papers/
-out/
-logs/
-__pycache__/
-*.pyc
-.DS_Store
