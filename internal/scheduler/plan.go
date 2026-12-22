@@ -37,6 +37,7 @@ type Approval struct {
 type Call struct {
 	ID, Dir, Prompt, TaskKind, TaskRef string
 	PromptVersion, SchemaVersion       string      `json:",omitempty"`
+	PromptMode, PromptName, PromptText string      `json:",omitempty"` // custom prompt; empty for the standard prompt
 	Evidence                           []PageInput `json:",omitempty"`
 	Profile                            cli.Profile
 	Executable, ExecutableSHA256       string            // canonical absolute path and SHA-256

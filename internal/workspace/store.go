@@ -58,7 +58,7 @@ CREATE INDEX IF NOT EXISTS source_dois_doi ON source_dois(doi);
 CREATE TABLE IF NOT EXISTS profile_filenames(profile TEXT NOT NULL,source TEXT NOT NULL,name TEXT NOT NULL,PRIMARY KEY(profile,source));
 CREATE TABLE IF NOT EXISTS batch_decisions(profile TEXT NOT NULL,batch TEXT NOT NULL,row_id TEXT NOT NULL,source TEXT NOT NULL,decision TEXT NOT NULL,PRIMARY KEY(profile,batch,row_id));
 CREATE TABLE IF NOT EXISTS registrations(profile TEXT NOT NULL,request TEXT NOT NULL,payload TEXT NOT NULL,receipt TEXT NOT NULL,PRIMARY KEY(profile,request));
-`+usageSchema+namesSchema)
+`+usageSchema+namesSchema+promptsSchema)
 		return err
 	})
 	return s, err

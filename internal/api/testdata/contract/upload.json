@@ -15,6 +15,9 @@
     "reviewCounts": {
       "resolved": 0,
       "unresolved": 0
-    }
+    },
+    "stage": "",
+    "status": "",
+    "confirmed": false
   }
 }

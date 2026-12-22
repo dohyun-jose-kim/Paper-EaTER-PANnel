@@ -25,6 +25,23 @@ type PlanRequest struct {
 	Paper   string        `json:"paper"`
 	Routes  []RouteChoice `json:"routes"`
 	Repeats int           `json:"repeats,omitempty"`
+	Prompt  *PromptChoice `json:"prompt,omitempty"`
+}
+
+// PromptChoice selects a custom prompt: inline Mode and Text, or the ID of a
+// saved prompt of the active profile. Saved excludes Mode and Text.
+type PromptChoice struct {
+	Mode  string `json:"mode,omitempty"` // "add" | "replace"
+	Text  string `json:"text,omitempty"`
+	Saved string `json:"saved,omitempty"`
+}
+
+// DraftPrompt tells the Plan screen which prompt the draft uses.
+type DraftPrompt struct {
+	Mode        string `json:"mode"`
+	Name        string `json:"name,omitempty"`
+	BaseVersion string `json:"baseVersion"`
+	Warning     string `json:"warning,omitempty"`
 }
 type DraftResponse struct {
 	RunID     string          `json:"runId"`
@@ -32,6 +49,7 @@ type DraftResponse struct {
 	CallCount int             `json:"callCount"`
 	Calls     []RouteCount    `json:"calls"`
 	Benchmark []PlanBenchmark `json:"benchmark"`
+	Prompt    *DraftPrompt    `json:"prompt,omitempty"`
 }
 type RouteCount struct {
 	Kind string `json:"kind"`
@@ -82,6 +100,26 @@ type PaperRecord struct {
 	// It is empty when that run has no Markdown call.
 	DocumentStatus string         `json:"documentStatus,omitempty"`
 	ReviewCounts   map[string]int `json:"reviewCounts"`
+	// LLM-Proposed: lifecycle summary so aggregate screens need one request.
+	Stage     string        `json:"stage"`  // "import" | "plan" | "run" | "review" | "finalize" | "done"
+	Status    string        `json:"status"` // "running" | "waiting" | "error" | "done"
+	Confirmed bool          `json:"confirmed"`
+	Finalize  *FinalizeInfo `json:"finalize,omitempty"`
+	Current   *CurrentInfo  `json:"current,omitempty"`
+}
+
+// FinalizeInfo describes an approval whose Apply has not finished.
+type FinalizeInfo struct {
+	PreviewID string `json:"previewId"`
+	Remaining int    `json:"remaining"`
+	Blocked   string `json:"blocked,omitempty"`
+	Error     string `json:"error,omitempty"` // last Apply error sentence
+}
+
+// CurrentInfo names the revision that current.json points to.
+type CurrentInfo struct {
+	Revision string `json:"revision"`
+	Run      string `json:"run"`
 }
 type PaperDetail struct {
 	PaperRecord
@@ -147,18 +185,6 @@ type NameProposal struct {
 type NameState struct {
 	Current  *workspace.PaperName `json:"current"`
 	Proposal NameProposal         `json:"proposal"`
-}
-
-type NameCheckRequest struct {
-	Paper  string    `json:"paper"`
-	Fields NameInput `json:"fields"`
-}
-
-type NameSaveRequest struct {
-	Paper       string    `json:"paper"`
-	Fields      NameInput `json:"fields"`
-	DisplayName string    `json:"displayName"`
-	Expected    string    `json:"expected"`
 }
 
 type ExportState struct {

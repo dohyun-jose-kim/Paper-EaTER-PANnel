@@ -40,6 +40,7 @@ type Config struct {
 	DPI                                                     int // JSON calls only; the protocol prompt fixes the DPI of a Markdown call
 	Routes                                                  []Route
 	Repeats                                                 int
+	Custom                                                  *protocol.Custom // Markdown call only
 }
 type Draft struct {
 	Path, Digest string
@@ -90,6 +91,14 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 	// One call answers in the protocol's Markdown. The suspended 3 and 5 votes
 	// keep the JSON contract, because the vote code compares JSON candidates.
 	markdown := len(cfg.Routes)*cfg.Repeats == 1
+	if cfg.Custom != nil {
+		if !markdown {
+			return draft, fmt.Errorf("a custom prompt needs a single whole-paper call")
+		}
+		if err := cfg.Custom.Validate(); err != nil {
+			return draft, err
+		}
+	}
 	attach := markdown && cfg.Routes[0].Profile.CLI == cli.Codex
 	if markdown {
 		cfg.DPI = protocol.DPI
@@ -137,8 +146,11 @@ func Build(ctx context.Context, root, source string, cfg Config) (Draft, error) 
 		return draft, fmt.Errorf("source changed")
 	}
 	if markdown {
-		task.Prompt = protocol.Prompt(cfg.Routes[0].Profile.CLI, pages)
+		task.Prompt = protocol.PromptWith(cfg.Routes[0].Profile.CLI, pages, cfg.Custom)
 		task.PromptVersion, task.SchemaVersion = protocol.PromptVersion, scheduler.MarkdownSchema
+		if cfg.Custom != nil {
+			task.PromptMode, task.PromptName, task.PromptText = cfg.Custom.Mode, cfg.Custom.Name, cfg.Custom.Text
+		}
 		if !attach {
 			inputs[protocol.PDFName] = pdf
 		}

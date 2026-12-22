@@ -85,7 +85,7 @@ func (m *markdownRun) fail(at string) {
 	m.t.Cleanup(func() { applyStep = nil })
 }
 
-func TestApplyWritesRevisionAndRollsBack(t *testing.T) {
+func TestApplyWritesRevision(t *testing.T) {
 	m := finishedMarkdownRun(t)
 	if got := m.approve("yes"); got.ApplyError != "" {
 		t.Fatal(got.ApplyError)
@@ -137,24 +137,14 @@ func TestApplyWritesRevisionAndRollsBack(t *testing.T) {
 	if err != nil || prov.Revision != "0002" {
 		t.Fatal(prov, err)
 	}
-	use := func(id, revision, expected string, code int) {
-		m.command("/api/result/revision", UseRevisionRequest{id, m.paper, revision, &expected}, code, nil)
-	}
-	use("r1", "0002", "0001", 200)
-	if st := m.state(); st.Current.Revision != "0002" || st.Current.Markdown != "# Other" {
-		t.Fatal(st.Current)
-	}
-	use("r1", "0002", "0001", 200) // the same request again
-	use("r2", "0001", "0001", 409) // the expected revision is stale
-	use("r2", "0002", "0002", 400) // already current
-	use("r2", "0009", "0002", 400) // unknown
-	use("r2", "0001", "0002", 200)
+	// Rollback was removed (2026-12-22): the route is gone and the pointer stays.
+	m.send(m.request("POST", "/api/result/revision", "application/json", strings.NewReader(`{}`)), 404, nil)
 	st = m.state()
 	if st.Current.Revision != "0001" || len(st.Revisions) != 2 || st.Revisions[0].Revision != "0002" || !st.Revisions[1].Current {
 		t.Fatalf("%+v", st)
 	}
 	hist, err := m.s.history(m.paper)
-	if err != nil || len(hist.rollbacks) != 2 || len(hist.applications) != 1 {
+	if err != nil || len(hist.rollbacks) != 0 || len(hist.applications) != 1 {
 		t.Fatal(hist.rollbacks, hist.applications, err)
 	}
 	// A No never applies anything.

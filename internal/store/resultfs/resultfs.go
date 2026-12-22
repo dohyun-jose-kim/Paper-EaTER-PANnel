@@ -58,6 +58,9 @@ type Route struct {
 	PromptVersion string `json:"promptVersion,omitempty"`
 	SchemaVersion string `json:"schemaVersion,omitempty"`
 	PromptDigest  string `json:"promptDigest,omitempty"`
+	PromptMode    string `json:"promptMode,omitempty"` // custom prompt; PromptVersion stays the base version
+	PromptName    string `json:"promptName,omitempty"`
+	PromptText    string `json:"promptText,omitempty"`
 }
 
 // Provenance is the content of provenance.json.

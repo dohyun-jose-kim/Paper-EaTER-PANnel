@@ -26,6 +26,7 @@ import (
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/importer"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/plan"
+	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/pipeline/protocol"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/scheduler"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/store/paperfs"
 	"github.com/dohyun-jose-kim/Paper-EaTER-PANnel/internal/workspace"
@@ -73,6 +74,7 @@ func (s *Server) loopRoutes(m *http.ServeMux) {
 	s.resultRoutes(m)
 	s.nameRoutes(m)
 	s.exportRoutes(m)
+	s.promptRoutes(m)
 }
 func (s *Server) noticeRoutes(m *http.ServeMux) {
 	s.registerRoutes(m, map[string]handler{"GET /api/notices": s.notices, "POST /api/notices/ack": s.ackNotice})
@@ -395,6 +397,9 @@ func (s *Server) detail(ctx context.Context, p string) (PaperDetail, error) {
 			}
 		}
 	}
+	if e = s.fillStage(ctx, &d.PaperRecord, snap, h, filepath.Join(base, entry.Directory())); e != nil {
+		return d, e
+	}
 	return d, nil
 }
 func stateOf(id, digest string, results []scheduler.RunResults) RunState {
@@ -457,9 +462,13 @@ func (s *Server) createPlan(_ http.ResponseWriter, r *http.Request) (any, error)
 	if in.Repeats < 0 || in.Repeats > 5 || len(in.Routes) > 5 || !slices.Contains(s.voters(), len(in.Routes)*in.Repeats) {
 		return nil, invalid("choose one route and one run")
 	}
-	return s.build(r.Context(), in)
+	custom, e := s.resolvePrompt(r.Context(), in.Prompt)
+	if e != nil {
+		return nil, e
+	}
+	return s.build(r.Context(), in, custom)
 }
-func (s *Server) build(ctx context.Context, in PlanRequest) (any, error) {
+func (s *Server) build(ctx context.Context, in PlanRequest, custom *protocol.Custom) (any, error) {
 	if _, e := s.paper(in.Paper); e != nil {
 		return nil, e
 	}
@@ -467,7 +476,7 @@ func (s *Server) build(ctx context.Context, in PlanRequest) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	cfg := plan.Config{ExpectedPaper: entry.Source, RunID: in.Paper + "-" + randHex(16), Repeats: in.Repeats}
+	cfg := plan.Config{ExpectedPaper: entry.Source, RunID: in.Paper + "-" + randHex(16), Repeats: in.Repeats, Custom: custom}
 	if s.cfg.Workspace != nil {
 		cfg.PrivateRoot, cfg.EntryDirectory, cfg.LibraryEntry, cfg.OwnerProfile = base, entry.Directory(), entry.ID, entry.Profile
 	}
@@ -517,6 +526,12 @@ func (s *Server) build(ctx context.Context, in PlanRequest) (any, error) {
 				out.Benchmark = append(out.Benchmark, PlanBenchmark{row.Kind, row.CLI, row.Model, row.Calls, row.Outcomes, row.P50, row.P90, row.Max, row.Tokens, row.UsageSource, row.UsageCalls, row.Cohorts, row.Agreement, row.Scored, row.Accuracy})
 				break
 			}
+		}
+	}
+	if custom != nil {
+		out.Prompt = &DraftPrompt{Mode: custom.Mode, Name: custom.Name, BaseVersion: protocol.PromptVersion}
+		if custom.Mode == "replace" {
+			out.Prompt.Warning = replaceWarning
 		}
 	}
 	s.notify("plan", in.Paper, cfg.RunID)

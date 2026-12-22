@@ -24,9 +24,7 @@ func (s *Server) nameRoutes(m *http.ServeMux) {
 		return
 	}
 	s.registerRoutes(m, map[string]handler{
-		"GET /api/name":        s.getName,
-		"POST /api/name/check": s.checkName,
-		"POST /api/name":       s.saveName,
+		"GET /api/name": s.getName,
 	})
 }
 
@@ -285,65 +283,4 @@ func (s *Server) getName(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return NameState{Current: current, Proposal: prop}, nil
-}
-
-func (s *Server) checkName(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var in NameCheckRequest
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	if !digestID(in.Paper) {
-		return nil, invalid("invalid paper")
-	}
-	s.metadataMu.RLock()
-	defer s.metadataMu.RUnlock()
-	unlock := s.cfg.Loop.Scheduler.LockPaper(in.Paper)
-	defer unlock()
-	entry, md, err := s.currentResultMarkdown(in.Paper)
-	if err != nil {
-		return nil, err
-	}
-	return s.proposeName(r.Context(), entry, md, &in.Fields)
-}
-
-func (s *Server) saveName(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var in NameSaveRequest
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	if !digestID(in.Paper) {
-		return nil, invalid("invalid paper")
-	}
-	s.metadataMu.RLock()
-	defer s.metadataMu.RUnlock()
-	unlock := s.cfg.Loop.Scheduler.LockPaper(in.Paper)
-	defer unlock()
-	entry, md, err := s.currentResultMarkdown(in.Paper)
-	if err != nil {
-		return nil, err
-	}
-	saved, err := func() (workspace.PaperName, error) {
-		nameMu.Lock()
-		defer nameMu.Unlock()
-		prop, err := s.proposeName(r.Context(), entry, md, &in.Fields)
-		if err != nil {
-			return workspace.PaperName{}, err
-		}
-		if prop.DisplayName != in.DisplayName || prop.Expected != in.Expected {
-			return workspace.PaperName{}, stale(in.Paper)
-		}
-		if msg := nameRefusal(prop); msg != "" {
-			return workspace.PaperName{}, invalid(msg)
-		}
-		return s.cfg.Workspace.ApproveName(r.Context(), entry.ID, prop.Fields, prop.DisplayName, prop.Expected)
-	}()
-	if err != nil {
-		return nil, err
-	}
-	s.notify("result", in.Paper, "")
-	prop, err := s.proposeName(r.Context(), entry, md, nil)
-	if err != nil {
-		return nil, err
-	}
-	return NameState{Current: &saved, Proposal: prop}, nil
 }
