@@ -106,7 +106,7 @@ function queue(p){
 }
 function evidence(p,i){
  const [x,y,w,h]=i.region,src='assets/page-0'+i.page+'.png';
- const real=p.file===papers[0].file;
+ const real=false; // page images removed 2026-12-22: no third-party paper pages in the public repository
  const style=layout==='C'?'aspect-ratio:'+w*612+'/'+h*792+';':'aspect-ratio:612/792;';
  const img=real?'<img alt="Original PDF, page '+i.page+'" src="'+src+'" style="'+(layout==='C'?'width:'+100/w+'%;left:'+(-100*x/w)+'%;top:'+(-100*y/h)+'%;':'')+'">':'<span>Sample source region</span>';
  return '<section class="panel evidence"><div class="section-head"><h2>Source '+(layout==='C'?'crop':'page')+'</h2><small>Page '+mono(i.page)+'</small></div><div class="paper-stage"><div class="sheet" style="'+style+'">'+img+(layout==='C'?'':'<i style="left:'+100*x+'%;top:'+100*y+'%;width:'+100*w+'%;height:'+100*h+'%"></i>')+'</div></div></section>';

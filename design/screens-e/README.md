@@ -36,4 +36,4 @@ Pass means the rejection condition is absent. The comparison remains open for a 
 
 All variants read the same embedded copy of `mock.json` in `index.html` for local-file compatibility. Keep the copies synchronized when editing data. Reloading restores the three original papers. Estimates use synthetic timings and round batch durations up to minutes. Votes, responses, writes and history are simulated.
 
-The two source images reproduce pages 1–2 of *A standardized schema for automated meta-analysis of white-matter tracts literature* by Stephen Kiilu, Kimberly L. Ray, Austin J. Leigh and Franco Pestilli (arXiv 2612.13658v1, CC BY 4.0 per fixture manifest). The outline marks the review region. Other fixture papers use a labelled placeholder.
+The source pane shows a labelled placeholder for every paper. The page images of the first sample paper were removed on 2026-12-22, because that paper is not approved for publication in this repository. The outline marks the review region.
